@@ -265,7 +265,16 @@ def main():
                 _wave_bias = (cleaned.get('wave',{}) or {}).get('bias','')
                 _sf = float(cleaned.get('score_final', 0) or 0)
                 _dir = cleaned.get('signal_dir', cleaned.get('direction', 'NEUTRAL'))
-                if _wave_bias == 'LONG':   cleaned['bias'] = max(3, int(_sf/10))
+                # [P0-C 2026-11-04 苏摩111] wave偏见时效门控
+                # state年龄>4h时，wave字段过期，清零bias防止陈旧B_WAVE/SHORT渗透输出
+                import time as _tw
+                _snap_ts = float(cleaned.get('_snapshot_written_epoch', 0) or cleaned.get('ts', 0) or 0)
+                _state_age_h = (_tw.time() - _snap_ts) / 3600 if _snap_ts > 0 else 99
+                if _state_age_h > 4:
+                    # state过期，强制中性，不注入wave偏见
+                    cleaned['bias'] = 0
+                    cleaned['_wave_bias_cleared'] = f'age={_state_age_h:.1f}h>4h cleared'
+                elif _wave_bias == 'LONG':   cleaned['bias'] = max(3, int(_sf/10))
                 elif _wave_bias == 'SHORT': cleaned['bias'] = min(-3, -int(_sf/10))
                 else: cleaned['bias'] = int(_sf/10) if _dir=='LONG' else (-int(_sf/10) if _dir=='SHORT' else 0)
 

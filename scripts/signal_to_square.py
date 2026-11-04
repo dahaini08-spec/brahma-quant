@@ -155,7 +155,12 @@ def generate_content(signal: dict) -> str:
     if 'SHORT_BUILD' in _oi and direc == 'SHORT':
         _why_lines.append(f'OI SHORT_BUILD：空头主动建仓，资金方向做空')
     elif 'SHORT_SQUEEZE' in _oi and direc == 'SHORT':
-        _why_lines.append(f'OI SHORT_SQUEEZE：轧空行情中，挂单位置需要比止损墙更远')
+        # [P0-A 2026-11-04 苏摩111] SHORT_SQUEEZE=做多催化剂，与做空方向矛盾，强制拦截
+        raise ValueError(
+            '[P0-A] ⚠️ 信号矛盾已拦截：OI SHORT_SQUEEZE 期间禁止输出做空VIP\n'
+            'SHORT_SQUEEZE = 空头被强制平仓 = 做多催化信号，与做空方向不兼容。\n'
+            '请等待OI信号转为SHORT_BUILD或BEAR_BUILD后再考虑做空布局。'
+        )
     elif 'LONG_UNWIND' in _oi and direc == 'SHORT':
         _why_lines.append(f'OI LONG_UNWIND：多头在撤退，空头阻力减小')
     elif 'LONG_BUILD' in _oi and direc == 'LONG':

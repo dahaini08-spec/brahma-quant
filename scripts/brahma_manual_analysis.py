@@ -2172,6 +2172,25 @@ def step9_risk(d: dict) -> dict:
 
 # Step 10: VIP卡片（姓赵不宣格式）
 
+def _check_state_freshness(sym: str, d: dict) -> str:
+    """[P0-B 2026-11-04 苏摩111] state时效检测 - >2h警告 >4h禁出VIP"""
+    import time as _t
+    snap_ts = float(d.get('_snapshot_written_epoch', 0) or d.get('ts', 0) or 0)
+    if snap_ts == 0:
+        return '⚠️ [P0-B] STATE时间戳缺失，无法验证时效'
+    age_h = round((_t.time() - snap_ts) / 3600, 1)
+    if age_h > 4:
+        raise RuntimeError(
+            f'[P0-B] 🚨 {sym} STATE严重过期 {age_h}h！\n'
+            f'过期STATE = 错误分析基础 = 直接导致今日止损\n'
+            f'请先运行：python3 scripts/brahma_state_refresh.py --symbols {sym}\n'
+            f'刷新完成后再请求VIP分析。'
+        )
+    if age_h > 2:
+        return f'⚠️ [P0-B] STATE已过期{age_h}h（>2h警告），建议刷新后分析'
+    return ''
+
+
 def step10_vip(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk) -> str:
     bs      = d['bs']
     mom     = bs.get('momentum', {})
