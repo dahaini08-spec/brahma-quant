@@ -575,7 +575,7 @@ CONFIRM_WINDOWS = {
     ('BEAR_RECOVERY', 'CHOP_MID'):      2,  # [P1-A] 3→2
     ('BULL_TREND',    'BEAR_RECOVERY'): 2,  # [P1-A] 新增：牛市→熊市反弹快速确认
     ('BULL_TREND',    'BEAR_EARLY'):    2,  # [P1-A] 新增
-    ('CHOP_MID',      'BULL_TREND'):   3,  # [P1修复 2026-07-15] CHOP→BULL需草3次确认，避免震荡期过频切入牛市
+    ('CHOP_MID',      'BULL_TREND'):   2,  # [P1-⑥ 2026-11-04 苏摩111] 3→2：今日血泪教训CHOP→BULL需≥3h，price_shock豁免可绕过
     ('BULL_TREND',     'CHOP_MID'):    3,  # [P1修复 2026-07-15] BULL→CHOP需草3次确认，防止短暂回调误切震荡
 }
 DEFAULT_CONFIRM = 2  # [P1-A] 3→2
@@ -748,10 +748,14 @@ class RegimeStateMachine:
             s['switch_count_24h'] = 0
             s['last_sw_reset'] = now
 
-        if now - last_update_ts < MIN_UPDATE_INTERVAL:
+        # [P1-⑥ 2026-11-04 苏摩111] BRAHMA_PRICE_SHOCK=1时绕过防抖，急涨>1.5%紧急切换
+        _price_shock = __import__('os').environ.get('BRAHMA_PRICE_SHOCK', '0') == '1'
+        if now - last_update_ts < MIN_UPDATE_INTERVAL and not _price_shock:
             # 时间间隔不足，不允许计数更新，静默返回已确认体制
             # 注意：不重置 candidate/confirm_count，等待足够时间后继续
             return confirmed
+        elif _price_shock:
+            print(f'[P1-⑥ price_shock] MIN_UPDATE_INTERVAL防抖豁免，紧急体制重判', flush=True)
 
         # ── 情况2：在锁定期内，强制返回已确认体制 ─────────────────
         if now < s.get('locked_until', 0):

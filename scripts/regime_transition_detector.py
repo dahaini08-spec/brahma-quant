@@ -309,7 +309,48 @@ def _push_alert(results: list[dict]):
 # 主入口
 # ══════════════════════════════════════════════════════
 
+def _price_shock_check(symbols=('BTC', 'ETH')) -> list[str]:
+    """
+    [P1-④ 2026-11-04 苏摩111] 价格异动检测 → 触发紧急state_refresh
+    1H内涨跌>1.5% → 直接调用state_refresh，绕过MIN_UPDATE_INTERVAL防抖
+    今日血泪教训：13:44→14:45 BTC+$1,012(+1.29%)无任何警报
+    """
+    import urllib.request, ssl, json as _json, subprocess, sys
+    shocked = []
+    ctx = ssl.create_default_context()
+    for sym in symbols:
+        try:
+            S = f'{sym.upper()}USDT'
+            url = f'https://fapi.binance.com/fapi/v1/klines?symbol={S}&interval=1h&limit=2'
+            kl = _json.loads(urllib.request.urlopen(url, timeout=5, context=ctx).read())
+            if len(kl) < 2:
+                continue
+            prev_close = float(kl[-2][4])
+            curr_close = float(kl[-1][4])
+            chg_pct = (curr_close - prev_close) / prev_close * 100
+            if abs(chg_pct) >= 1.5:
+                shocked.append(sym.upper())
+                print(f'[P1-④ price_shock] {sym.upper()} 1H涨幅={chg_pct:+.2f}% ≥1.5% → 触发紧急state_refresh', flush=True)
+                # 紧急调用state_refresh（BRAHMA_PRICE_SHOCK=1绕过MIN_UPDATE_INTERVAL）
+                subprocess.Popen(
+                    [sys.executable, 'scripts/brahma_state_refresh.py',
+                     '--symbols', sym.upper()],
+                    env={**__import__('os').environ,
+                         'BRAHMA_NO_LLM': '1',
+                         'BRAHMA_PRICE_SHOCK': '1'},
+                    cwd=str(BASE),
+                )
+        except Exception as _e:
+            print(f'[WARN] price_shock_check {sym}: {_e}', flush=True)
+    return shocked
+
+
 def main(symbols=('BTC', 'ETH'), push=True, quiet=False):
+    # [P1-④ 2026-11-04 苏摩111] 先检测价格异动，触发紧急state_refresh
+    _shocked = _price_shock_check(symbols)
+    if _shocked and not quiet:
+        print(f'[P1-④] 紧急state_refresh已触发: {_shocked}', flush=True)
+
     results = []
     for sym in symbols:
         r = calc_transition_score(sym)

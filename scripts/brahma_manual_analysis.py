@@ -532,10 +532,14 @@ def step1_fvg(d: dict) -> dict:
         tf_fvg_map = {}  # {tf: [fvg,...]}
         for tf, fvgs in fvg_map.items():
             # 过滤：距离现价>8%的FVG是历史遗留，不参与近期决策
+            # [P1-⑤ 2026-11-04 苏摩111] FVG突破失效：price > fvg_hi = FVG已被穿越 = 自动注销
+            # 今日教训：FVG mid $79,396被误当绝对阻力，实际被突破后仍计入空头票
             valid = [f for f in fvgs
                      if not f.get('filled')
                      and price_lo <= f['mid'] <= price_hi
-                     and abs(f.get('mid', price) - price) / price <= 0.08]
+                     and abs(f.get('mid', price) - price) / price <= 0.08
+                     and not (f.get('type') == 'BEAR' and price > f.get('hi', price * 2))
+                     and not (f.get('type') == 'BULL' and price < f.get('lo', 0))]
             if valid:
                 # 每个周期取距离现价最近的一个
                 valid.sort(key=lambda x: abs(x['mid'] - price))
