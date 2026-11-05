@@ -392,3 +392,6 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 
 # [三仓库落地 P1 2026-11-05] SMC Pine导出器
 */30 * * * * cd /root/.openclaw/workspace/trading-system && python3 scripts/smc_pine_exporter.py >> logs/smc_pine.log 2>&1
+
+# [方案A 2026-11-05] Qdrant预热（每小时第5分钟，state_refresh后）
+5 * * * * cd /root/.openclaw/workspace/trading-system && python3 -c "import sys; sys.path.insert(0,"brahma_brain"); from fangcang_engine import FangcangEngine; FangcangEngine()" >> logs/fangcang_warmup.log 2>&1

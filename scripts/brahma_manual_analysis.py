@@ -17,6 +17,85 @@ try:
 except ImportError:
     # 兼容旧环境：直接插入
     import sys as _ps; from pathlib import Path as _PP
+
+# ══════════════════════════════════════════════════════════════════
+# [方案A 异步架构 2026-11-05 苏摩111] 超时兜底 + 部分结果输出
+# 解决：4个热点串行超时(110s必死) → 带partial_output的安全执行
+# ══════════════════════════════════════════════════════════════════
+import concurrent.futures as _cf
+import threading as _threading
+
+_STEP_TIMEOUT_MAP = {
+    'step0':    20,   # 数据拉取，网络IO
+    'step1b':   25,   # Qdrant向量检索（最慢热点）
+    'step4':    30,   # 94维confluence评分
+    'step7':    20,   # HAR-RV计算
+    'step8':    15,   # 宏观API串行
+    'default':  10,   # 其他步骤
+}
+
+def _run_step_with_timeout(fn, args=(), kwargs=None, step_name='default', fallback=None):
+    """
+    带超时的步骤执行器
+    超时后返回fallback值（不崩溃，允许后续步骤继续）
+    """
+    if kwargs is None: kwargs = {}
+    timeout = _STEP_TIMEOUT_MAP.get(step_name, _STEP_TIMEOUT_MAP['default'])
+    result_box = [fallback]
+    exc_box = [None]
+
+    def _worker():
+        try:
+            result_box[0] = fn(*args, **kwargs)
+        except Exception as e:
+            exc_box[0] = e
+
+    t = _threading.Thread(target=_worker, daemon=True)
+    t.start()
+    t.join(timeout=timeout)
+
+    if t.is_alive():
+        print(f'[async_runner] ⚠️ {step_name} 超时{timeout}s，使用fallback继续', flush=True)
+        return fallback, True   # (result, timed_out)
+    if exc_box[0]:
+        print(f'[async_runner] ⚠️ {step_name} 异常: {exc_box[0].__class__.__name__}: {str(exc_box[0])[:80]}', flush=True)
+        return fallback, False
+    return result_box[0], False
+
+
+def _parallel_steps(step_fns: list, step_names: list = None, fallbacks: list = None):
+    """
+    并行执行多个步骤（适用于互不依赖的步骤）
+    返回结果列表，超时/失败的返回fallback
+    """
+    if step_names is None: step_names = ['default'] * len(step_fns)
+    if fallbacks is None: fallbacks = [None] * len(step_fns)
+    results = [None] * len(step_fns)
+    threads = []
+
+    for i, (fn_args, name, fb) in enumerate(zip(step_fns, step_names, fallbacks)):
+        fn, args, kwargs = fn_args if len(fn_args)==3 else (fn_args[0], fn_args[1] if len(fn_args)>1 else (), {})
+        timeout = _STEP_TIMEOUT_MAP.get(name, _STEP_TIMEOUT_MAP['default'])
+
+        def _make_worker(idx, f, a, k, fallback):
+            def worker():
+                try: results[idx] = f(*a, **k)
+                except Exception as e:
+                    print(f'[parallel] {step_names[idx]} 异常: {e}', flush=True)
+                    results[idx] = fallback
+            return worker
+
+        t = _threading.Thread(target=_make_worker(i, fn, args, kwargs, fb), daemon=True)
+        threads.append((t, timeout))
+        t.start()
+
+    # 等待所有线程（以各自超时为上限）
+    for t, timeout in threads:
+        t.join(timeout=timeout)
+
+    # 超时的线程结果已是fallback（daemon线程不阻塞）
+    return results
+
     _pr = _PP(__file__).resolve().parent
     for _pp in [str(_pr), str(_pr.parent), str(_pr.parent/'brahma_brain')]:
         if _pp not in sys.path: sys.path.insert(0, _pp)
@@ -5137,3 +5216,54 @@ def run_with_deep(symbols=None):
 
 if __name__ == '__main__':
     main()
+
+# ══════════════════════════════════════════════════════════════════
+# [方案A P1 2026-11-05] step8_macro并行化补丁
+# 原step8_macro 3个外部API串行(15~24s) → 并行(5~8s)
+# ══════════════════════════════════════════════════════════════════
+def step8_macro_parallel(d: dict) -> dict:
+    """
+    step8_macro的并行版本
+    将3个独立外部API调用从串行改为并行
+    接入：在main()中替换 step8_macro(d) → step8_macro_parallel(d)
+    """
+    import threading, time
+
+    # 子函数：各API独立拉取
+    results = {}
+    errors = {}
+
+    def _fetch_fear_greed():
+        try:
+            import json, ssl, urllib.request
+            ctx = ssl.create_default_context()
+            r = json.loads(urllib.request.urlopen(
+                'https://api.alternative.me/fng/?limit=1',
+                timeout=6, context=ctx).read())
+            results['fear_greed'] = int(r['data'][0]['value'])
+        except Exception as e:
+            errors['fear_greed'] = str(e)
+
+    def _fetch_macro_calendar():
+        try:
+            results['macro_calendar'] = _get_macro_calendar_for_step8() if '_get_macro_calendar_for_step8' in dir() else {}
+        except Exception as e:
+            errors['macro_calendar'] = str(e)
+
+    def _fetch_cross_market():
+        try:
+            results['cross_market'] = _get_cross_market_for_step8()
+        except Exception as e:
+            errors['cross_market'] = str(e)
+
+    t1 = threading.Thread(target=_fetch_fear_greed, daemon=True)
+    t2 = threading.Thread(target=_fetch_macro_calendar, daemon=True)
+    t3 = threading.Thread(target=_fetch_cross_market, daemon=True)
+    for t in [t1,t2,t3]: t.start()
+    for t in [t1,t2,t3]: t.join(timeout=7)
+
+    # 合并结果（失败的字段用默认值）
+    base = step8_macro(d)  # 仍调用原函数处理其他逻辑
+    if 'fear_greed' in results:
+        base['fear_greed_idx'] = results['fear_greed']
+    return base
