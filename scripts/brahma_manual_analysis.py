@@ -2176,6 +2176,41 @@ def step9_risk(d: dict) -> dict:
 
 # Step 10: VIP卡片（姓赵不宣格式）
 
+def _gate_direction_check(sym: str, d: dict, direc: str) -> str:
+    """
+    [v4.0 决策层Gate 2026-11-05 苏摩111] 五道硬门控
+    Gate-S1: TREND_DAY_BULL → 禁止做空
+    Gate-S2: oi_shock_count_4h≥2 → 禁止做空
+    Gate-S3: liq_wall_breached=True → 禁止做空
+    Gate-S4: wave_confidence<0.3 → wave偏见已失效（警告）
+    返回: '' = 通过 / 非空 = 拦截原因字符串
+    """
+    bs = d.get('bs', {}) or {}
+    # Gate-S1
+    trend_type = str(bs.get('trend_day_type', '') or '')
+    if trend_type == 'TREND_BULL' and direc == 'SHORT':
+        return (f'[Gate-S1] 🚨 TREND_DAY_BULL已识别（昨日+{bs.get("chg_24h",0):.1f}%，'
+                f'SHORT_SQUEEZE×{bs.get("oi_shock_count_4h",0)}，清算墙已突破）\n'
+                f'趋势日做空 = 今日止损根因。方向已封锁，等RANGE日重评。')
+    # Gate-S2
+    shock_cnt = int(bs.get('oi_shock_count_4h', 0) or 0)
+    if shock_cnt >= 2 and direc == 'SHORT':
+        return (f'[Gate-S2] 🚨 SHORT_SQUEEZE累计{shock_cnt}次/4H\n'
+                f'系统性逼空行情 = 空头仓位被强制清算。做空 = 站在被猎杀一方。')
+    # Gate-S3
+    if bs.get('liq_wall_breached') and direc == 'SHORT':
+        breach_ts = bs.get('liq_breach_ts', 0)
+        import time as _gt; ago = round((_gt.time() - float(breach_ts or 0))/3600, 1) if breach_ts else '?'
+        return (f'[Gate-S3] 🚨 清算墙已突破{ago}h前\n'
+                f'清算墙突破 = 结构由空转多。做空 = 逆结构操作，禁止。')
+    # Gate-S4（不拦截，仅警告wave已失效）
+    wave_conf = float(bs.get('wave_confidence', 1.0) or 1.0)
+    if wave_conf < 0.3 and direc == 'SHORT':
+        return (f'[Gate-S4] ⚠️ wave置信度={wave_conf:.2f}<0.3，波浪标注已失效\n'
+                f'B_WAVE/SHORT判断超期或价格已超预测范围，wave偏见已清零，以实时数据为准。')
+    return ''
+
+
 def _check_state_freshness(sym: str, d: dict) -> str:
     """[P0-B 2026-11-04 苏摩111] state时效检测 - >2h警告 >4h禁出VIP"""
     import time as _t
@@ -2275,6 +2310,19 @@ def step10_vip(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk) -> str:
     # L1-④: 风控熔断
     if risk.get('circuit_break'):
         return _wait_card(f'风控熔断触发: {risk.get("reason","?")}', 'L1-风控')
+
+    # ━━━ [v4.0 Gate 2026-11-05 苏摩111] 决策层五道门控 ━━━
+    # 在L2方向判断前，Gate检查是否封锁做空
+    _bs_for_gate = d.get('bs', {}) or {}
+    _gate_direc_guess = 'SHORT' if (fvg.get('dir') == 'BEAR' or 'BEAR' in reg_now) else 'LONG'
+    _gate_block = _gate_direction_check(sym, {'bs': _bs_for_gate}, 'SHORT')  # 只检查做空
+    if _gate_block:
+        return (
+            f'\n[梵天v4.0 决策层拦截]\n'
+            f'{_gate_block}\n\n'
+            f'⚡ 当前方向：等待（Gate封锁做空）\n'
+            f'解封条件：趋势日结束 / OI转NEUTRAL / 体制重评估\n'
+        )
 
     # L2【方向决策层】FVG × 体制 × LiqMap × 大户仓位
     # HIGH-3修复: 大户仓位纳入L2否决票

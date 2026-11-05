@@ -1097,6 +1097,94 @@ def _inject_realtime_fields_to_state():
                         state['cvd_1h'] = float(_cd.get('cvd_1h') or _cd.get('value') or 0)
             except Exception: pass
 
+            # ━━━ [v4.0 2026-11-05 苏摩111] 五大感知字段注入 ━━━
+            # 接入位置：_inject_realtime_fields_to_state() 末尾
+            try:
+                import math as _m2, ssl as _s2, json as _j2, urllib.request as _ur2
+                _ctx2 = _ssl.create_default_context()
+                _px_st = float(state.get('price', 0) or 0)
+
+                # 字段① oi_shock_count_4h：4H内SHORT_SQUEEZE次数
+                _oi4 = _j.loads(_ur.urlopen(
+                    f'https://fapi.binance.com/futures/data/openInterestHist?symbol={sym_usdt}&period=1h&limit=6',
+                    timeout=5, context=_ctx).read())
+                _kl4c = _j.loads(_ur.urlopen(
+                    f'https://fapi.binance.com/fapi/v1/klines?symbol={sym_usdt}&interval=1h&limit=6',
+                    timeout=5, context=_ctx).read())
+                _shock_n = 0
+                for _si in range(1, min(len(_oi4), len(_kl4c))):
+                    _oi_c = float(_oi4[_si]['sumOpenInterest'])
+                    _oi_p = float(_oi4[_si-1]['sumOpenInterest'])
+                    _oi_d = (_oi_c - _oi_p) / _oi_p * 100 if _oi_p else 0
+                    _px_c = float(_kl4c[_si][4]); _px_p = float(_kl4c[_si-1][4])
+                    _px_d = (_px_c - _px_p) / _px_p * 100 if _px_p else 0
+                    if _oi_d < -0.5 and _px_d > 0:
+                        _shock_n += 1
+                state['oi_shock_count_4h'] = _shock_n
+
+                # 字段② trend_day_type：行情类型状态机
+                _chg24 = float(state.get('chg_24h', 0) or 0)
+                if not _chg24:
+                    try:
+                        _st24 = _j.loads(_ur.urlopen(
+                            f'https://fapi.binance.com/fapi/v1/ticker/24hr?symbol={sym_usdt}',
+                            timeout=4, context=_ctx).read())
+                        _chg24 = float(_st24.get('priceChangePercent', 0))
+                        state['chg_24h'] = round(_chg24, 3)
+                    except Exception: pass
+                _liq_up = float(state.get('liq_short', 0) or 0)
+                _hurst_v = float(state.get('hurst', 0.5) or 0.5)
+                _trend_conds = [
+                    abs(_chg24) >= 3.0,           # C1: 24H涨幅>3%
+                    _shock_n >= 2,                 # C2: SHORT_SQUEEZE累计≥2次
+                    _liq_up > 0 and _px_st > _liq_up,  # C3: 价格站上清算墙
+                    _hurst_v > 0.9,               # C4: Hurst极强趋势
+                ]
+                _trend_score = sum(_trend_conds)
+                if _trend_score >= 3 and _chg24 > 0:
+                    state['trend_day_type'] = 'TREND_BULL'
+                elif _trend_score >= 3 and _chg24 < 0:
+                    state['trend_day_type'] = 'TREND_BEAR'
+                elif _trend_score <= 1:
+                    state['trend_day_type'] = 'RANGE'
+                else:
+                    state['trend_day_type'] = 'NEUTRAL'
+                state['trend_day_score'] = _trend_score
+
+                # 字段③ liq_wall_breached + liq_breach_ts
+                _prev_breached = state.get('liq_wall_breached', False)
+                if _liq_up > 0 and _px_st > _liq_up:
+                    if not _prev_breached:
+                        state['liq_wall_breached'] = True
+                        state['liq_breach_ts'] = _t.time()
+                        print(f'[v4.0 T2] {sym_key} 清算墙${_liq_up:,.0f}已突破！→ liq_wall_breached=True', flush=True)
+                    # 已突破保持True（不回撤，除非价格跌回清算墙下方超过2%）
+                elif _liq_up > 0 and _px_st < _liq_up * 0.98:
+                    state['liq_wall_breached'] = False  # 跌回清算墙2%以下=重置
+                    state['liq_breach_ts'] = 0
+
+                # 字段④ wave_confidence：波浪置信度自动衰减
+                _wave_d = state.get('wave', {}) or {}
+                _snap_ts = float(state.get('_snapshot_written_epoch', 0) or 0)
+                _age_h = (_t.time() - _snap_ts) / 3600 if _snap_ts > 0 else 0
+                _prev_conf = float(state.get('wave_confidence', 1.0) or 1.0)
+                # 时间衰减：每小时-0.05
+                _new_conf = max(0.0, _prev_conf - _age_h * 0.05)
+                # 价格偏差衰减：wave预测顶部=liq_short（B浪顶部假设）
+                _wave_b = str(_wave_d.get('wave', '') or '')
+                _wave_bias = str(_wave_d.get('bias', '') or '')
+                if 'B_WAVE' in _wave_b and _wave_bias == 'SHORT' and _liq_up > 0:
+                    _overshoot = (_px_st - _liq_up) / _liq_up * 100 if _px_st > _liq_up else 0
+                    if _overshoot >= 2.0:   _new_conf = 0.0   # 超出清算墙2%=完全失效
+                    elif _overshoot >= 1.0: _new_conf = min(_new_conf, 0.2)
+                    elif _overshoot >= 0.5: _new_conf = min(_new_conf, 0.5)
+                state['wave_confidence'] = round(_new_conf, 3)
+                state['wave_overshoot_pct'] = round((_px_st - _liq_up) / _liq_up * 100, 3) if _liq_up > 0 else 0
+
+                print(f'[v4.0 fields] {sym_key}: oi_shock={_shock_n} trend={state["trend_day_type"]}({_trend_score}/4) liq_breach={state["liq_wall_breached"]} wave_conf={state["wave_confidence"]:.2f}', flush=True)
+            except Exception as _ve:
+                print(f'[v4.0 fields] {sym_key} err: {_ve}', flush=True)
+
             # 原子写入
             state['ts'] = _t.time()
             tmp = state_f.with_suffix('.tmp')

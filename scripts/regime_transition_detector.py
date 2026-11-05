@@ -310,6 +310,91 @@ def _push_alert(results: list[dict]):
 # ══════════════════════════════════════════════════════
 
 def _price_shock_check(symbols=('BTC', 'ETH')) -> list[str]:
+    """[已升级为_sense_layer_check的兼容别名]"""
+    return _sense_layer_check(symbols)
+
+
+def _sense_layer_check(symbols=('BTC', 'ETH')) -> list[str]:
+    """
+    [v4.0 感知层 2026-11-05 苏摩111] T1~T4四大触发器
+    T1 price_shock:  单根1H>1.5% OR 累计2H>2%
+    T2 liq_breach:   价格穿越liq_short/liq_long
+    T3 oi_shock_x2:  4H内SHORT_SQUEEZE累计≥2次
+    T4 taker_surge:  连续3根5m Taker>1.3
+    任意触发 → 紧急state_refresh
+    """
+    import urllib.request, ssl, json as _json, subprocess, sys, time as _t
+    shocked = []
+    ctx = ssl.create_default_context()
+    for sym in symbols:
+        try:
+            S = f'{sym.upper()}USDT'
+            # T1: 单根1H>1.5% OR 累计2H>2%
+            kl = _json.loads(urllib.request.urlopen(
+                f'https://fapi.binance.com/fapi/v1/klines?symbol={S}&interval=1h&limit=3',
+                timeout=5, context=ctx).read())
+            chg_1h = (float(kl[-1][4]) - float(kl[-2][4])) / float(kl[-2][4]) * 100 if len(kl)>=2 else 0
+            chg_2h = (float(kl[-1][4]) - float(kl[-3][4])) / float(kl[-3][4]) * 100 if len(kl)>=3 else 0
+            t1_hit = abs(chg_1h) >= 1.5 or abs(chg_2h) >= 2.0
+            if t1_hit:
+                shocked.append(sym.upper())
+                print(f'[v4.0 T1] {sym.upper()} price_shock 1H={chg_1h:+.2f}% 2H={chg_2h:+.2f}% → 紧急刷新', flush=True)
+
+            # T2: liq_wall突破检测
+            try:
+                import json as _jj; from pathlib import Path as _P
+                _st = _jj.load(open(_P(BASE) / f'data/brahma_state_{sym.lower()}.json'))
+                _liq_up = float(_st.get('liq_short', 0) or 0)
+                _liq_dn = float(_st.get('liq_long', 0) or 0)
+                _px = float(kl[-1][4])
+                _breached = _st.get('liq_wall_breached', False)
+                if _liq_up > 0 and _px > _liq_up and not _breached:
+                    if sym.upper() not in shocked: shocked.append(sym.upper())
+                    print(f'[v4.0 T2] {sym.upper()} 清算墙${_liq_up:,.0f}突破！→ 紧急刷新', flush=True)
+                elif _liq_dn > 0 and _px < _liq_dn and not _breached:
+                    if sym.upper() not in shocked: shocked.append(sym.upper())
+                    print(f'[v4.0 T2] {sym.upper()} 跌穿清算池${_liq_dn:,.0f}！→ 紧急刷新', flush=True)
+            except Exception as _t2e: print(f'[WARN] T2 {sym}: {_t2e}', flush=True)
+
+            # T3: OI SHORT_SQUEEZE累计≥2次/4H
+            try:
+                _oi4 = _json.loads(urllib.request.urlopen(
+                    f'https://fapi.binance.com/futures/data/openInterestHist?symbol={S}&period=1h&limit=5',
+                    timeout=5, context=ctx).read())
+                _shock_n = 0
+                _kl4 = _json.loads(urllib.request.urlopen(
+                    f'https://fapi.binance.com/fapi/v1/klines?symbol={S}&interval=1h&limit=5',
+                    timeout=5, context=ctx).read())
+                for _si in range(1, min(len(_oi4), len(_kl4))):
+                    _odc = (float(_oi4[_si]['sumOpenInterest'])-float(_oi4[_si-1]['sumOpenInterest'])) / float(_oi4[_si-1]['sumOpenInterest']) * 100
+                    _pdc = (float(_kl4[_si][4])-float(_kl4[_si-1][4])) / float(_kl4[_si-1][4]) * 100
+                    if _odc < -0.5 and _pdc > 0: _shock_n += 1
+                if _shock_n >= 2:
+                    if sym.upper() not in shocked: shocked.append(sym.upper())
+                    print(f'[v4.0 T3] {sym.upper()} SHORT_SQUEEZE×{_shock_n}次/4H → 紧急刷新', flush=True)
+            except Exception as _t3e: print(f'[WARN] T3 {sym}: {_t3e}', flush=True)
+
+            # T4: Taker 5m连续≥3根>1.3
+            try:
+                _tk = _json.loads(urllib.request.urlopen(
+                    f'https://fapi.binance.com/futures/data/takerlongshortRatio?symbol={S}&period=5m&limit=6',
+                    timeout=5, context=ctx).read())
+                _strong_buy = sum(1 for t in _tk if float(t['buySellRatio']) > 1.3)
+                if _strong_buy >= 3:
+                    if sym.upper() not in shocked: shocked.append(sym.upper())
+                    print(f'[v4.0 T4] {sym.upper()} Taker强买{_strong_buy}/6根 → 紧急刷新', flush=True)
+            except Exception as _t4e: print(f'[WARN] T4 {sym}: {_t4e}', flush=True)
+
+            # 触发紧急刷新
+            if sym.upper() in shocked:
+                subprocess.Popen(
+                    [sys.executable, 'scripts/brahma_state_refresh.py', '--symbols', sym.upper()],
+                    env={**__import__('os').environ, 'BRAHMA_NO_LLM':'1', 'BRAHMA_PRICE_SHOCK':'1'},
+                    cwd=str(BASE),
+                )
+        except Exception as _e:
+            print(f'[WARN] sense_layer {sym}: {_e}', flush=True)
+    return shocked
     """
     [P1-④ 2026-11-04 苏摩111] 价格异动检测 → 触发紧急state_refresh
     1H内涨跌>1.5% → 直接调用state_refresh，绕过MIN_UPDATE_INTERVAL防抖
