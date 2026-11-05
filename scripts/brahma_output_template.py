@@ -306,12 +306,98 @@ def format_full_report(sym: str, d: dict) -> str:
 
     h   = d.get('hurst', 0.0)
 
-    # ── FVG ──
-    fvg_votes  = d.get('fvg_votes', {})   # {'1D':'BULL','4H':'BEAR','1H':'BEAR','15M':'BEAR'}
+    # ── [P0-① 2026-11-05 苏摩111] FVG实时重算 ──
+    # fvg_votes在state中为None时，从extra._k1h_raw实时计算FVG投票
+    def _calc_fvg_votes_from_klines(d_inner):
+        """从state内嵌K线实时计算FVG投票，填补fvg_votes=None的缺口"""
+        import math as _math
+        _extra = d_inner.get('extra') or {}
+        _px = float(d_inner.get('price', 0) or 0)
+        _result = {}
+        _magnet = 0.0
+        _bear_total = 0; _bull_total = 0
+        tf_kline_map = {
+            '15M': '_klines_15m',
+            '1H':  '_k1h_raw',
+            '4H':  '_k4h_closes',
+        }
+        for tf, key in tf_kline_map.items():
+            klines = _extra.get(key, [])
+            # _k4h_closes是只有收盘价的列表，无法算FVG，跳过
+            if not klines or not isinstance(klines[0], (list, tuple)):
+                continue
+            # 取最近30根
+            klines = klines[-30:]
+            hi_ = [float(k[2]) for k in klines]
+            lo_ = [float(k[3]) for k in klines]
+            bull_fvg = []; bear_fvg = []
+            for i in range(2, len(klines)):
+                if lo_[i] > hi_[i-2]:  # Bull FVG
+                    mid = (hi_[i-2] + lo_[i]) / 2
+                    bull_fvg.append(mid)
+                if hi_[i] < lo_[i-2]:  # Bear FVG
+                    mid = (hi_[i] + lo_[i-2]) / 2
+                    bear_fvg.append(mid)
+            if not bull_fvg and not bear_fvg:
+                _result[tf] = 'NONE'
+            elif bull_fvg and not bear_fvg:
+                _result[tf] = 'BULL'; _bull_total += 1
+                _magnet = bull_fvg[-1]  # 最近的磁铁
+            elif bear_fvg and not bull_fvg:
+                _result[tf] = 'BEAR'; _bear_total += 1
+                _magnet = bear_fvg[-1]
+            else:
+                # 取最近的FVG方向
+                if bear_fvg[-1] > _px:  # Bear FVG在价格上方=阻力=BEAR
+                    _result[tf] = 'BEAR'; _bear_total += 1; _magnet = bear_fvg[-1]
+                else:
+                    _result[tf] = 'BULL'; _bull_total += 1; _magnet = bull_fvg[-1]
+        # 补齐magnet字段
+        for tf2 in ['15M','1H','4H','1D','1W']:
+            mk = f'fvg_{tf2.lower()}_magnet'
+            if not d_inner.get(mk):
+                if tf2 in _result:
+                    d_inner[mk] = _magnet
+        return _result, ('BEAR' if _bear_total > _bull_total else 'BULL' if _bull_total > _bear_total else 'NEUTRAL'), _magnet
+
+    fvg_votes  = d.get('fvg_votes') or {}
     fvg_dir    = d.get('fvg_consensus', 'NEUTRAL')
     fvg_magnet = d.get('fvg_magnet', 0.0)
+    # P0-① 修复：fvg_votes为空时实时重算
+    if not fvg_votes:
+        fvg_votes, fvg_dir, _recalc_magnet = _calc_fvg_votes_from_klines(d)
+        if not fvg_magnet and _recalc_magnet:
+            fvg_magnet = _recalc_magnet
     bull_v     = sum(1 for v in fvg_votes.values() if v == 'BULL')
     bear_v     = sum(1 for v in fvg_votes.values() if v == 'BEAR')
+
+    # ── [P0-② 2026-11-05 苏摩111] SL/TP自动注入 ──
+    # sl=None/0时，基于ATR自动计算，确保Step11 G8 RR正常运行
+    _p_now = float(d.get('price', 0) or 0)
+    _atr1h = float(d.get('atr_1h', 500) or 500)
+    _sig_dir = d.get('direction', d.get('signal_dir', 'LONG'))
+    _liq_short_raw = float(d.get('liq_short', 0) or 0)
+    _liq_long_raw  = float(d.get('liq_long', 0) or 0)
+    if not d.get('sl') or float(d.get('sl') or 0) == 0:
+        if _sig_dir == 'SHORT':
+            d['sl'] = round(_p_now + _atr1h * 1.5, 1)   # 空单SL在上方
+            # SHORT TP: 优先用liq_long，要求TP至少在入场价下方2×ATR，否则用5%目标
+            _tp_short = _liq_long_raw if (_liq_long_raw and _liq_long_raw < _p_now - _atr1h * 2) else round(_p_now * 0.95, 1)
+            _tp_val = _tp_short
+        else:  # LONG
+            d['sl'] = round(_p_now - _atr1h * 1.5, 1)   # 多单SL在下方
+            # LONG TP: 优先用liq_short，要求TP在入场价上方2×ATR，否则用5%目标
+            _tp_long = _liq_short_raw if (_liq_short_raw and _liq_short_raw > _p_now + _atr1h * 2) else round(_p_now * 1.05, 1)
+            _tp_val = _tp_long
+        d['tp']  = _tp_val
+        d['tp1'] = _tp_val  # Step11 G8用tp1字段计算RR
+        # entry_lo: SHORT方向入场为当前价小幅扬高位，LONG方向为当前价
+        if _sig_dir == 'SHORT':
+            d['entry_lo'] = round(_p_now * 1.001, 1)  # SHORT入场区在当前价上方
+            d['entry_hi'] = round(_p_now * 1.003, 1)
+        else:
+            d['entry_lo'] = round(_p_now * 0.997, 1)  # LONG入场区在当前价下方
+            d['entry_hi'] = round(_p_now * 0.999, 1)
 
     # ── OB ──
     obs        = d.get('ob_list', [])  # list of {tf, side, age, lo, hi, valid, dist_pct}
