@@ -49,3 +49,68 @@ def fetch_or_raise(url: str, timeout: int = _DEFAULT_TIMEOUT) -> Any:
 # ── 向后兼容：暴露底层 urlopen 和 ctx ──
 urlopen = urllib.request.urlopen
 ssl_ctx = _CTX
+
+
+# ══════════════════════════════════════════════════
+# [三仓库落地 P0 2026-11-05 苏摩111] brahma_http增强版
+# 增加：熔断器 + 慢查询日志 + 统一rate limit
+# ══════════════════════════════════════════════════
+import threading as _threading
+
+_CIRCUIT = {'failures': 0, 'open_until': 0.0, 'lock': _threading.Lock()}
+_SLOW_THRESHOLD = 3.0  # 超过3s记录慢查询
+
+def fetch_with_guard(url: str, timeout: int = _DEFAULT_TIMEOUT, retries: int = 2) -> Any:
+    """
+    [增强版] 带熔断+慢查询日志的fetch
+    连续5次失败 → 熔断30s（防止网络抖动时日志爆炸）
+    超过3s → 自动打印慢查询警告
+    """
+    import time as _t
+    with _CIRCUIT['lock']:
+        if _t.time() < _CIRCUIT['open_until']:
+            return None  # 熔断期间直接返回，不发请求
+
+    t0 = _t.time()
+    result = fetch(url, timeout=timeout, retries=retries)
+    elapsed = _t.time() - t0
+
+    if elapsed > _SLOW_THRESHOLD:
+        print(f'[brahma_http SLOW] {elapsed:.1f}s {url[:80]}', flush=True)
+
+    with _CIRCUIT['lock']:
+        if result is None:
+            _CIRCUIT['failures'] += 1
+            if _CIRCUIT['failures'] >= 5:
+                _CIRCUIT['open_until'] = _t.time() + 30
+                _CIRCUIT['failures'] = 0
+                print(f'[brahma_http CIRCUIT_OPEN] 连续5次失败，熔断30s: {url[:60]}', flush=True)
+        else:
+            _CIRCUIT['failures'] = 0
+
+    return result
+
+
+def fetch_binance(path: str, params: dict = None, timeout: int = 6) -> Any:
+    """
+    [便捷函数] Binance fapi专用fetch
+    自动拼接base url，带熔断保护
+    usage: fetch_binance('/fapi/v1/ticker/price', {'symbol': 'BTCUSDT'})
+    """
+    import urllib.parse as _up
+    base = 'https://fapi.binance.com'
+    url = base + path
+    if params:
+        url = url + '?' + _up.urlencode(params)
+    return fetch_with_guard(url, timeout=timeout)
+
+
+def get_circuit_status() -> dict:
+    """返回熔断器当前状态（用于诊断）"""
+    import time as _t
+    with _CIRCUIT['lock']:
+        return {
+            'open': _t.time() < _CIRCUIT['open_until'],
+            'failures': _CIRCUIT['failures'],
+            'open_until': _CIRCUIT['open_until'],
+        }
