@@ -511,7 +511,7 @@ def detect_events(data, prev_state, sym):
         if _bb11 not in _sys_e11.path:
             _sys_e11.path.insert(0, _bb11)
         from liq_density_engine import get_liq_density as _get_ld_e11
-        _ld11 = _get_ld_e11(symbol, price)
+        _ld11 = _get_ld_e11(sym, price)
         _ab11 = _ld11.get('above_walls', [])
         _bl11 = _ld11.get('below_walls', [])
         for _wp11, _wv11 in (_ab11 + _bl11):
