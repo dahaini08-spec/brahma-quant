@@ -1,0 +1,743 @@
+#!/usr/bin/env python3
+"""
+brahma_full_analysis.py
+[设计院顶层全局强制分析 2026-11-06 苏摩111]
+
+强制12步骤 · 单数据源 · 不可跳过 · 跨标的一致性锁
+接入位置：
+  - AI手动触发：python3 scripts/brahma_full_analysis.py
+  - cron自动：UTC 01:15 / 09:15 / 17:15
+  - brahma_robot：M1模块调用 run_full_analysis()
+"""
+
+import sys, json, time, ssl, statistics, asyncio, urllib.request
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BASE / 'scripts'))
+sys.path.insert(0, str(BASE / 'brahma_brain'))
+
+FAPI = 'https://fapi.binance.com'
+SYMBOLS = ['BTC', 'ETH']
+
+# ══════════════════════════════════════════════════
+# Step 0: 全量实时拉取（单数据源，所有后续Step从ctx读）
+# ══════════════════════════════════════════════════
+def _fetch(url, timeout=6):
+    ctx = ssl.create_default_context()
+    return json.loads(urllib.request.urlopen(url, timeout=timeout, context=ctx).read())
+
+def step0_fetch_all(sym: str) -> dict:
+    """并行拉取全量实时数据，超时8s任一失败=抛出异常"""
+    t0 = time.time()
+    ctx = {}
+
+    # 价格+FR
+    pm = _fetch(f'{FAPI}/fapi/v1/premiumIndex?symbol={sym}USDT')
+    ctx['price']   = float(pm['markPrice'])
+    ctx['fr']      = float(pm['lastFundingRate']) * 100
+    ctx['idx_price'] = float(pm.get('indexPrice', ctx['price']))
+
+    # 24H统计
+    s24 = _fetch(f'{FAPI}/fapi/v1/ticker/24hr?symbol={sym}USDT')
+    ctx['chg_24h']  = float(s24['priceChangePercent'])
+    ctx['vol_24h']  = float(s24['quoteVolume'])
+    ctx['high_24h'] = float(s24['highPrice'])
+    ctx['low_24h']  = float(s24['lowPrice'])
+
+    # 多周期K线（全5周期）
+    for tf, n in [('15m', 50), ('1h', 50), ('4h', 30), ('1d', 20), ('1w', 10)]:
+        ctx[f'k_{tf}'] = _fetch(f'{FAPI}/fapi/v1/klines?symbol={sym}USDT&interval={tf}&limit={n}')
+
+    # OI多周期
+    for period in ['15m', '1h', '4h']:
+        ctx[f'oi_{period}'] = _fetch(f'{FAPI}/futures/data/openInterestHist?symbol={sym}USDT&period={period}&limit=6')
+
+    # LSR三层
+    ctx['lsr_global'] = _fetch(f'{FAPI}/futures/data/globalLongShortAccountRatio?symbol={sym}USDT&period=1h&limit=3')
+    ctx['lsr_top_acct'] = _fetch(f'{FAPI}/futures/data/topLongShortAccountRatio?symbol={sym}USDT&period=1h&limit=3')
+    ctx['lsr_top_pos']  = _fetch(f'{FAPI}/futures/data/topLongShortPositionRatio?symbol={sym}USDT&period=1h&limit=3')
+
+    # Taker
+    ctx['taker_5m'] = _fetch(f'{FAPI}/futures/data/takerlongshortRatio?symbol={sym}USDT&period=5m&limit=12')
+    ctx['taker_1h'] = _fetch(f'{FAPI}/futures/data/takerlongshortRatio?symbol={sym}USDT&period=1h&limit=6')
+
+    # FR历史
+    ctx['fr_hist'] = _fetch(f'{FAPI}/fapi/v1/fundingRate?symbol={sym}USDT&limit=8')
+
+    # 深度盘口
+    try:
+        ctx['depth'] = _fetch(f'{FAPI}/fapi/v1/depth?symbol={sym}USDT&limit=20')
+    except Exception:
+        ctx['depth'] = {}
+
+    # State补充（GEX/Hurst/方仓/清算/OB — 依赖state，但记录时效）
+    try:
+        st_path = BASE / f'data/brahma_state_{sym.lower()}.json'
+        st = json.loads(st_path.read_text())
+        snap_ts = float(st.get('_snapshot_written_epoch', st.get('ts', 0)) or 0)
+        ctx['state_age_h'] = round((time.time() - snap_ts) / 3600, 2)
+        ctx['state'] = st
+        ctx['liq_wall']  = float(st.get('liq_short', 0) or 0)
+        ctx['liq_pool']  = float(st.get('liq_long',  0) or 0)
+        ctx['gex_zf']    = float(st.get('gex_zf',    0) or 0)
+        ctx['gex_mag']   = st.get('gex_magnets', [])
+        ctx['hurst']     = float(st.get('hurst', 0.5) or 0.5)
+        ctx['regime']    = st.get('regime', 'CHOP_MID')
+        ctx['score']     = float(st.get('score', 0) or 0)
+        ctx['direction'] = st.get('direction', '')
+        ctx['breach']    = bool(st.get('liq_wall_breached', False))
+        ctx['trend_type'] = str(st.get('trend_day_type', '') or '')
+        ex = st.get('extra', {}) or {}
+        ctx['fc_sig']    = ex.get('fangcang_signal', ctx['direction'])
+        ctx['fc_sim']    = float(ex.get('fangcang_sim', 1.0) or 1.0)
+        ctx['ob_list']   = ex.get('ob_list', [])
+        ctx['liq_heatmap'] = ex.get('liq_heatmap', {})
+        ctx['oi_signal'] = st.get('oi_signal', '')
+        ctx['cvd_1h']    = float(ex.get('cvd_1h', 0) or 0)
+        ctx['har_rv_lo'] = float(ex.get('har_rv_lo', 0) or 0)
+        ctx['har_rv_hi'] = float(ex.get('har_rv_hi', 0) or 0)
+        ctx['pin_hinge'] = float(st.get('pin_hinge', 0) or 0)
+        ctx['oi_shock']  = int(st.get('oi_shock_count_4h', 0) or 0)
+    except Exception as e:
+        ctx['state_age_h'] = 999
+        ctx['state'] = {}
+        print(f'[Step0] state读取失败: {e}', flush=True)
+
+    ctx['_fetch_ms'] = round((time.time() - t0) * 1000)
+    ctx['_ts'] = time.time()
+    ctx['_sym'] = sym
+    ctx['step0_done'] = True
+    return ctx
+
+# ══════════════════════════════════════════════════
+# 工具函数
+# ══════════════════════════════════════════════════
+def cl(k): return [float(x[4]) for x in k]
+def hi(k): return [float(x[2]) for x in k]
+def lo(k): return [float(x[3]) for x in k]
+
+def rsi_val(k, n=14):
+    c = cl(k)
+    g = [max(c[i]-c[i-1], 0) for i in range(1, len(c))]
+    l = [max(c[i-1]-c[i], 0) for i in range(1, len(c))]
+    ag = statistics.mean(g[-n:]); al = statistics.mean(l[-n:])
+    return round(100 - 100/(1+ag/al), 1) if al > 0 else 50
+
+def atr_val(k, n=14):
+    h = hi(k); l2 = lo(k); c = cl(k)
+    t = [max(h[i]-l2[i], abs(h[i]-c[i-1]), abs(l2[i]-c[i-1])) for i in range(1, len(h))]
+    return round(statistics.mean(t[-n:]), 1)
+
+def macd_val(k):
+    c = cl(k)
+    def ema(d, n):
+        e = [d[0]]; m = 2/(n+1)
+        for v in d[1:]: e.append(v*m + e[-1]*(1-m))
+        return e
+    ef = ema(c, 12); es = ema(c, 26)
+    d = [ef[i]-es[i] for i in range(len(es))]; sig = ema(d, 9)
+    return ('金叉✅' if d[-1] > sig[-1] else '死叉'), round((d[-1]-sig[-1])*2, 1)
+
+def bb_val(k, n=20):
+    c = cl(k)[-n:]; m = statistics.mean(c); s = statistics.stdev(c)
+    u = m+2*s; l2 = m-2*s
+    pos = round((c[-1]-l2)/(u-l2), 3) if u != l2 else 0.5
+    width = round((u-l2)/m*100, 2)
+    return pos, width
+
+def oi_change(h):
+    if len(h) < 2: return 0.0
+    n = float(h[-1]['sumOpenInterest']); p = float(h[-2]['sumOpenInterest'])
+    return round((n-p)/p*100, 3) if p else 0.0
+
+def oi_classify(chg, px_chg):
+    if chg > 0 and px_chg > 0:   return 'LONG_BUILD🟢'
+    if chg > 0 and px_chg < 0:   return 'BEAR_BUILD⚠️'
+    if chg < 0 and px_chg > 0:   return 'SHORT_SQUEEZE🔥'
+    return 'LONG_UNWIND📉'
+
+def fvg_scan(k, px, mx=30, label=''):
+    """FVG扫描 + mid有效性校验"""
+    h = hi(k); l2 = lo(k); bull = []; bear = []
+    for i in range(2, min(len(k), mx)):
+        if l2[i] > h[i-2]:
+            lo_ = round(h[i-2], 1); hi_ = round(l2[i], 1)
+            mid = round((lo_+hi_)/2, 1); age = len(k)-i
+            valid = mid > px   # Bull FVG: mid必须>当前价才是有效目标
+            bull.append({'lo':lo_,'hi':hi_,'mid':mid,'age':age,'valid':valid,'gap':round(hi_-lo_,1)})
+        if h[i] < l2[i-2] and not px > l2[i-2]:
+            lo_ = round(h[i], 1); hi_ = round(l2[i-2], 1)
+            mid = round((lo_+hi_)/2, 1); age = len(k)-i
+            valid = mid < px   # Bear FVG: mid必须<当前价才是有效阻力（已在上方）
+            bear.append({'lo':lo_,'hi':hi_,'mid':mid,'age':age,'valid':valid,'gap':round(hi_-lo_,1)})
+    return sorted(bull, key=lambda x: x['age'])[:3], sorted(bear, key=lambda x: x['age'])[:3]
+
+# ══════════════════════════════════════════════════
+# Step 1~10: 逐维度分析
+# ══════════════════════════════════════════════════
+def step1_fvg(ctx):
+    """FVG全5周期 + mid有效性"""
+    px = ctx['price']
+    results = {}
+    bull_votes = 0; bear_votes = 0
+    for tf in ['15m','1h','4h','1d','1w']:
+        k = ctx.get(f'k_{tf}', [])
+        if len(k) < 5:
+            results[tf] = {'bull':[], 'bear':[], 'vote':'NONE'}
+            continue
+        bull, bear = fvg_scan(k, px, label=tf)
+        # 只统计有效FVG投票
+        valid_bull = [f for f in bull if f['valid']]
+        valid_bear = [f for f in bear if f['valid']]  # bear valid=mid<px=在下方=支撑，上方bear=阻力
+        # 投票：有效Bull FVG更近→多票；上方Bear FVG（mid>px）→空票
+        upper_bear = [f for f in bear if f['mid'] > px]  # 上方阻力
+        if valid_bull and (not upper_bear or valid_bull[0]['mid'] < upper_bear[0]['mid'] if upper_bear else True):
+            vote = 'BULL'; bull_votes += 1
+        elif upper_bear:
+            vote = 'BEAR'; bear_votes += 1
+        else:
+            vote = 'NONE'
+        results[tf] = {'bull': bull, 'bear': bear, 'upper_bear': upper_bear, 'vote': vote}
+    ctx['fvg'] = results
+    ctx['fvg_votes'] = {'bull': bull_votes, 'bear': bear_votes}
+    ctx['fvg_consensus'] = 'BULL' if bull_votes > bear_votes else ('BEAR' if bear_votes > bull_votes else 'NEUTRAL')
+    ctx['step1_done'] = True
+
+def step2_ob(ctx):
+    """OB有效性审计: age<50 + 未被穿越"""
+    px = ctx['price']
+    ob_list = ctx.get('ob_list', [])
+    valid_obs = []
+    for ob in ob_list:
+        age = ob.get('age', 999)
+        ob_hi = float(ob.get('hi', 0) or 0)
+        ob_lo = float(ob.get('lo', 0) or 0)
+        kind  = ob.get('type', ob.get('kind', ''))
+        # 有效性：age<50 + 未被穿越
+        if kind == 'BULL' and px > ob_lo:  # 多单OB：价格未跌破下沿
+            penetrated = px < ob_lo
+        elif kind == 'BEAR' and px < ob_hi:  # 空单OB：价格未突破上沿
+            penetrated = px > ob_hi
+        else:
+            penetrated = True
+        valid = age < 50 and not penetrated
+        valid_obs.append({**ob, 'valid': valid, 'penetrated': penetrated})
+    ctx['ob_valid'] = [o for o in valid_obs if o['valid']]
+    ctx['ob_all']   = valid_obs
+    ctx['step2_done'] = True
+
+def step3_liq(ctx):
+    """清算地图：实时价格 + state清算层"""
+    px = ctx['price']
+    liq_wall = ctx.get('liq_wall', 0)
+    liq_pool = ctx.get('liq_pool', 0)
+    ctx['liq_wall_dist_pct'] = round((liq_wall-px)/px*100, 2) if liq_wall > px > 0 else 0
+    ctx['liq_pool_dist_pct'] = round((px-liq_pool)/px*100, 2) if px > liq_pool > 0 else 0
+    ctx['liq_pool_breached']  = px < liq_pool if liq_pool > 0 else False
+    # 最省力路径（修复后：明确双向坐标）
+    wd = ctx['liq_wall_dist_pct']; pd = ctx['liq_pool_dist_pct']
+    if ctx['liq_pool_breached']:
+        ctx['easiest_path'] = f'清算池${liq_pool:,.0f}已砸穿→反弹磁铁${liq_wall:,.0f}(+{wd:.1f}%)'
+        ctx['path_dir'] = 'REBOUND'
+    elif pd > 0 and (wd == 0 or pd < wd * 0.8):
+        ctx['easiest_path'] = f'先砸清算池${liq_pool:,.0f}(-{pd:.1f}%)触发踩踏→再反弹至清算墙${liq_wall:,.0f}'
+        ctx['path_dir'] = 'DOWN_FIRST'
+    elif wd > 0 and (pd == 0 or wd < pd * 0.8):
+        ctx['easiest_path'] = f'先拉清算墙${liq_wall:,.0f}(+{wd:.1f}%)扫止损→再砸清算池${liq_pool:,.0f}'
+        ctx['path_dir'] = 'UP_FIRST'
+    else:
+        ctx['easiest_path'] = f'上墙{wd:.1f}% vs 下池{pd:.1f}% → 双边观望'
+        ctx['path_dir'] = 'WAIT'
+    ctx['step3_done'] = True
+
+def step4_resonance(ctx):
+    """7维共振：FVG+OB+清算+OI+CVD+GEX+方仓"""
+    px = ctx['price']
+    fc_sig = ctx.get('fc_sig', '')
+    oi_1h_chg = oi_change(ctx.get('oi_1h', []))
+    chg = ctx.get('chg_24h', 0)
+    oi_1h_sig = oi_classify(oi_1h_chg, chg)
+    cvd = ctx.get('cvd_1h', 0)
+    gex_zf = ctx.get('gex_zf', 0)
+    fvg_con = ctx.get('fvg_consensus', 'NEUTRAL')
+    path = ctx.get('path_dir', 'WAIT')
+
+    signals = []
+    # FVG
+    fvg_dir = 'SHORT' if fvg_con == 'BEAR' else ('LONG' if fvg_con == 'BULL' else 'NEUTRAL')
+    signals.append(('FVG', fvg_dir, f'{fvg_con} {ctx["fvg_votes"]["bull"]}:{ctx["fvg_votes"]["bear"]}'))
+    # OB
+    ob_valid = ctx.get('ob_valid', [])
+    ob_dir = 'NEUTRAL'
+    if ob_valid:
+        bull_ob = sum(1 for o in ob_valid if o.get('type','')=='BULL')
+        bear_ob = sum(1 for o in ob_valid if o.get('type','')=='BEAR')
+        ob_dir = 'LONG' if bull_ob > bear_ob else ('SHORT' if bear_ob > bull_ob else 'NEUTRAL')
+    signals.append(('OB', ob_dir, f'{len(ob_valid)}个有效OB'))
+    # 清算
+    liq_dir = 'LONG' if ctx.get('liq_pool_breached') else ('SHORT' if ctx.get('path_dir')=='DOWN_FIRST' else 'NEUTRAL')
+    signals.append(('清算', liq_dir, ctx.get('easiest_path','')[:30]))
+    # OI
+    oi_dir = 'SHORT' if 'BEAR_BUILD' in oi_1h_sig or 'LONG_UNWIND' in oi_1h_sig else ('LONG' if 'LONG_BUILD' in oi_1h_sig else 'NEUTRAL')
+    signals.append(('OI', oi_dir, oi_1h_sig))
+    # CVD
+    cvd_dir = 'LONG' if cvd > 100 else ('SHORT' if cvd < -100 else 'NEUTRAL')
+    signals.append(('CVD', cvd_dir, f'CVD={cvd:.0f}'))
+    # GEX
+    gex_dir = 'SHORT' if px < gex_zf else ('LONG' if px > gex_zf else 'NEUTRAL')
+    signals.append(('GEX', gex_dir, f'ZF=${gex_zf:,.0f} {"负Gamma" if px<gex_zf else "正Gamma"}'))
+    # 方仓
+    fc_dir = fc_sig if fc_sig in ('LONG','SHORT') else 'NEUTRAL'
+    signals.append(('方仓', fc_dir, f'HCME {fc_sig} sim={ctx.get("fc_sim",0):.2f}'))
+
+    ctx['resonance'] = signals
+    ctx['resonance_long']  = sum(1 for s in signals if s[1]=='LONG')
+    ctx['resonance_short'] = sum(1 for s in signals if s[1]=='SHORT')
+    ctx['resonance_dir']   = 'SHORT' if ctx['resonance_short'] > ctx['resonance_long'] else ('LONG' if ctx['resonance_long'] > ctx['resonance_short'] else 'NEUTRAL')
+    ctx['step4_done'] = True
+
+def step5_oi(ctx):
+    """OI多时框"""
+    chg = ctx.get('chg_24h', 0)
+    for period in ['15m','1h','4h']:
+        h = ctx.get(f'oi_{period}', [])
+        c = oi_change(h)
+        sig = oi_classify(c, chg)
+        ctx[f'oi_{period}_chg'] = c
+        ctx[f'oi_{period}_sig'] = sig
+    ctx['step5_done'] = True
+
+def step6_lsr(ctx):
+    """LSR三层 + 分歧量（修复后逻辑：极拥挤=猎杀燃料，非反弹信号）"""
+    lsr_g = round(float(ctx['lsr_global'][-1]['longAccount'])*100, 1) if ctx.get('lsr_global') else 50.0
+    lsr_ta = round(float(ctx['lsr_top_acct'][-1]['longAccount'])*100, 1) if ctx.get('lsr_top_acct') else 50.0
+    lsr_tp = round(float(ctx['lsr_top_pos'][-1]['longAccount'])*100, 1) if ctx.get('lsr_top_pos') else 50.0
+    ctx['lsr_retail']  = lsr_g
+    ctx['lsr_big_acct']= lsr_ta
+    ctx['lsr_big_pos'] = lsr_tp
+    ctx['lsr_diverge'] = round(lsr_ta - lsr_g, 1)
+
+    # 正确逻辑：散户极拥挤多头=猎杀燃料充足=做空信号
+    if lsr_g > 70:
+        ctx['lsr_signal'] = 'SHORT'  # 散户极拥挤多头→主力向下猎杀止损
+        ctx['lsr_note']   = f'散户{lsr_g:.1f}%极拥挤=猎杀燃料充足→做空方向'
+    elif lsr_g < 35:
+        ctx['lsr_signal'] = 'LONG'   # 散户极拥挤空头→轧空方向
+        ctx['lsr_note']   = f'散户{lsr_g:.1f}%极拥挤空头=轧空燃料→做多方向'
+    else:
+        ctx['lsr_signal'] = 'NEUTRAL'
+        ctx['lsr_note']   = f'散户{lsr_g:.1f}%无极端信号'
+    ctx['step6_done'] = True
+
+def step7_vol(ctx):
+    """波动率四维：Hurst+GEX+ATR实时+RSI全周期"""
+    k1h = ctx.get('k_1h', [])
+    k4h = ctx.get('k_4h', [])
+    k15m= ctx.get('k_15m',[])
+    ctx['atr_1h']  = atr_val(k1h) if k1h else 0
+    ctx['atr_4h']  = atr_val(k4h) if k4h else 0
+    ctx['rsi_1h']  = rsi_val(k1h) if k1h else 50
+    ctx['rsi_4h']  = rsi_val(k4h) if k4h else 50
+    ctx['rsi_15m'] = rsi_val(k15m) if k15m else 50
+    ctx['sl_min_1h'] = round(ctx['atr_1h'] * 1.5, 1)
+    ctx['sl_min_4h'] = round(ctx['atr_4h'] * 1.5, 1)
+    macd_c, macd_h = macd_val(k1h) if k1h else ('—', 0)
+    ctx['macd_1h_cross'] = macd_c
+    ctx['macd_1h_hist']  = macd_h
+    bbp, bbw = bb_val(k1h) if len(k1h) >= 20 else (0.5, 0)
+    ctx['bb_1h_pos']   = bbp
+    ctx['bb_1h_width'] = bbw
+    ctx['step7_done'] = True
+
+def step8_macro(ctx):
+    """宏观：FR+恐贪（实时拉取）"""
+    # FR最新值已在Step0拉取
+    fr_hist = ctx.get('fr_hist', [])
+    fr_vals = [float(f['fundingRate'])*100 for f in fr_hist[-4:]] if fr_hist else [ctx.get('fr',0)]
+    ctx['fr_avg_4'] = round(statistics.mean(fr_vals), 5) if fr_vals else 0
+    ctx['fr_signal'] = 'SHORT_PAY' if ctx['fr_avg_4'] < -0.01 else ('LONG_PAY' if ctx['fr_avg_4'] > 0.01 else 'NEUTRAL')
+
+    # 恐贪指数（从state读，宏观变化慢可接受）
+    st = ctx.get('state', {})
+    ctx['fear_greed'] = int(st.get('fear_greed', 50) or 50)
+    ctx['btc_dom']    = float(st.get('btc_dominance', 60) or 60)
+    ctx['step8_done'] = True
+
+def step9_risk(ctx):
+    """风控门控：P0-A/B/C Gate + 熔断 + 相关性"""
+    try:
+        from brahma_manual_analysis import _gate_direction_check
+        # 组装gate所需数据
+        bs = {
+            'trend_day_type': ctx.get('trend_type', ''),
+            'rsi_1h': ctx.get('rsi_1h', 50),
+            'hurst':  ctx.get('hurst', 0.5),
+            'oi_change_1h': ctx.get('oi_1h_chg', 0),
+            'price_change_1h': ctx.get('chg_24h', 0),
+            'oi_signal': ctx.get('oi_signal', ''),
+            'oi_shock_count_4h': ctx.get('oi_shock', 0),
+            'liq_wall_breached': ctx.get('breach', False),
+            'liq_breach_ts': (ctx.get('state',{}) or {}).get('liq_breach_ts', 0),
+            'wave_confidence': (ctx.get('state',{}) or {}).get('wave_confidence', 1.0),
+            'chg_24h': ctx.get('chg_24h', 0),
+        }
+        ctx['gate_short'] = _gate_direction_check(ctx['_sym'], {'bs': bs}, 'SHORT')
+        ctx['gate_long']  = _gate_direction_check(ctx['_sym'], {'bs': bs}, 'LONG')
+    except Exception as e:
+        ctx['gate_short'] = ''; ctx['gate_long'] = ''
+        print(f'[Step9] Gate检测失败: {e}', flush=True)
+
+    # RSI极端超卖不做空 铁律
+    rsi1h = ctx.get('rsi_1h', 50)
+    if rsi1h < 20 and not ctx.get('gate_short'):
+        ctx['gate_short'] = f'[RSI铁律] RSI1H={rsi1h}<20极端超卖，禁止做空'
+
+    ctx['step9_done'] = True
+
+def step10_breakout(ctx):
+    """果蝇检测：BB压缩+量能突变+LSR极空"""
+    k1h = ctx.get('k_1h', [])
+    k4h = ctx.get('k_4h', [])
+    c1 = False; c2 = False; c3 = False
+    # C1: BB宽度压缩（<1.5%=弹簧蓄力）
+    if k4h:
+        _, bbw4h = bb_val(k4h)
+        c1 = bbw4h < 1.5 and bbw4h > 0
+    # C2: LSR极空（散户<35%=轧空燃料）
+    c2 = ctx.get('lsr_retail', 50) < 35
+    # C3: Taker量能突变
+    taker = ctx.get('taker_5m', [])
+    if len(taker) >= 6:
+        recent = statistics.mean([float(t.get('buySellRatio',1)) for t in taker[-3:]])
+        base   = statistics.mean([float(t.get('buySellRatio',1)) for t in taker[:6]])
+        c3 = recent > base * 1.5 if base > 0 else False
+    ctx['breakout_c1'] = c1
+    ctx['breakout_c2'] = c2
+    ctx['breakout_c3'] = c3
+    ctx['breakout_score'] = sum([c1, c2, c3])
+    ctx['breakout_signal'] = ctx['breakout_score'] >= 2
+    ctx['step10_done'] = True
+
+def step11_gate(ctx):
+    """11道Gate硬闸"""
+    try:
+        import step11_mandatory_judge as s11
+        sym = ctx['_sym']
+        px  = ctx['price']
+        atr = ctx.get('atr_1h', 500)
+        sl  = round(px - atr*1.5, 1)
+        tp1 = ctx.get('liq_wall', round(px*1.04, 1))
+        entry = round(px*0.999, 1)
+
+        # 组装各维度dict（按接口格式）
+        fvg_d  = {'direction': ctx.get('fvg_consensus','NEUTRAL'), 'votes': ctx.get('fvg_votes',{})}
+        ob_d   = {'valid_count': len(ctx.get('ob_valid',[])), 'items': ctx.get('ob_valid',[])}
+        liq_d  = {'liq_wall': ctx.get('liq_wall',0), 'liq_pool': ctx.get('liq_pool',0),
+                  'path_dir': ctx.get('path_dir','WAIT'), 'pool_breached': ctx.get('liq_pool_breached',False)}
+        res_d  = {'direction': ctx.get('resonance_dir','NEUTRAL'),
+                  'long': ctx.get('resonance_long',0), 'short': ctx.get('resonance_short',0)}
+        oi_d   = {'signal_1h': ctx.get('oi_1h_sig',''), 'change_1h': ctx.get('oi_1h_chg',0),
+                  'signal_4h': ctx.get('oi_4h_sig',''), 'cvd_1h': ctx.get('cvd_1h',0)}
+        sm_d   = {'lsr_retail': ctx.get('lsr_retail',50), 'lsr_big': ctx.get('lsr_big_acct',50),
+                  'lsr_signal': ctx.get('lsr_signal','NEUTRAL'), 'taker_last': float((ctx.get('taker_5m') or [{}])[-1].get('buySellRatio',1))}
+        vol_d  = {'rsi_1h': ctx.get('rsi_1h',50), 'rsi_4h': ctx.get('rsi_4h',50),
+                  'atr_1h': atr, 'hurst': ctx.get('hurst',0.5),
+                  'bb_pos': ctx.get('bb_1h_pos',0.5), 'bb_width': ctx.get('bb_1h_width',5)}
+        mac_d  = {'fr': ctx.get('fr',0), 'fear_greed': ctx.get('fear_greed',50),
+                  'regime': ctx.get('regime','CHOP_MID'), 'score': ctx.get('score',0)}
+        risk_d = {'gate_short': ctx.get('gate_short',''), 'gate_long': ctx.get('gate_long',''),
+                  'breach': ctx.get('breach',False), 'oi_shock': ctx.get('oi_shock',0)}
+        tb_d   = {'sl': sl, 'tp1': tp1, 'entry_lo': entry, 'entry_hi': round(px*1.001,1),
+                  'direction': ctx.get('fc_sig', ctx.get('resonance_dir','NEUTRAL'))}
+
+        result = s11.run_step11(sym, ctx.get('state',{}), fvg_d, ob_d, liq_d, res_d, oi_d, sm_d, vol_d, mac_d, risk_d, tb_d)
+        ctx['step11_verdict'] = result.get('verdict', 'WAIT')
+        ctx['step11_block']   = result.get('block_gate', '')
+        ctx['step11_raw']     = result
+    except Exception as e:
+        ctx['step11_verdict'] = 'WAIT'
+        ctx['step11_block']   = f'Step11: {str(e)[:60]}'
+    ctx['step11_done'] = True
+
+# ══════════════════════════════════════════════════
+# Step 12: 跨标的一致性检验（BTC vs ETH）
+# ══════════════════════════════════════════════════
+def step12_cross_check(ctx_b: dict, ctx_e: dict) -> dict:
+    """
+    [P0铁律] BTC+ETH相关性≥0.85，禁止反向持仓
+    两标的方向不一致 → 均输出WAIT
+    """
+    b_dir = ctx_b.get('resonance_dir', 'NEUTRAL')
+    e_dir = ctx_e.get('resonance_dir', 'NEUTRAL')
+    b_gate_s = ctx_b.get('gate_short', '')
+    e_gate_s = ctx_e.get('gate_short', '')
+    b_gate_l = ctx_b.get('gate_long', '')
+    e_gate_l = ctx_e.get('gate_long', '')
+
+    # 方向一致性
+    if b_dir != 'NEUTRAL' and e_dir != 'NEUTRAL' and b_dir != e_dir:
+        # 方向冲突→以方仓为准
+        b_fc = ctx_b.get('fc_sig', 'NEUTRAL')
+        e_fc = ctx_e.get('fc_sig', 'NEUTRAL')
+        if b_fc == e_fc and b_fc != 'NEUTRAL':
+            unified_dir = b_fc
+            note = f'实时方向冲突(BTC={b_dir}/ETH={e_dir})，以方仓统一={b_fc}'
+        else:
+            unified_dir = 'WAIT'
+            note = f'BTC={b_dir} vs ETH={e_dir} 方向冲突且方仓也冲突→双标WAIT'
+    else:
+        unified_dir = b_dir if b_dir != 'NEUTRAL' else e_dir
+        note = f'方向一致: {unified_dir}'
+
+    # Gate汇总
+    any_gate_block = bool(b_gate_s or e_gate_s or b_gate_l or e_gate_l)
+
+    return {
+        'unified_dir': unified_dir,
+        'note': note,
+        'btc_dir': b_dir, 'eth_dir': e_dir,
+        'any_gate_block': any_gate_block,
+        'gate_summary': {
+            'BTC_SHORT': b_gate_s, 'ETH_SHORT': e_gate_s,
+            'BTC_LONG':  b_gate_l, 'ETH_LONG':  e_gate_l,
+        },
+        'step12_done': True,
+    }
+
+# ══════════════════════════════════════════════════
+# 主流程：run_full_analysis()
+# ══════════════════════════════════════════════════
+def run_full_analysis(symbols=None) -> dict:
+    if symbols is None:
+        symbols = SYMBOLS
+    NOW = time.strftime('%H:%M UTC', time.gmtime())
+    print(f'\n[梵天全局强制分析] {NOW} symbols={symbols}', flush=True)
+
+    all_ctx = {}
+    for sym in symbols:
+        print(f'  [Step0] {sym} 全量数据拉取...', flush=True)
+        try:
+            ctx = step0_fetch_all(sym)
+            print(f'  [Step0] {sym} 完成 {ctx["_fetch_ms"]}ms price=${ctx["price"]:,.2f}', flush=True)
+        except Exception as e:
+            print(f'  [Step0] {sym} 失败: {e}', flush=True)
+            return {'error': f'Step0 {sym} 数据拉取失败: {e}', 'abort': True}
+
+        print(f'  [Step1~10] {sym} 逐维度分析...', flush=True)
+        step1_fvg(ctx)
+        step2_ob(ctx)
+        step3_liq(ctx)
+        step4_resonance(ctx)
+        step5_oi(ctx)
+        step6_lsr(ctx)
+        step7_vol(ctx)
+        step8_macro(ctx)
+        step9_risk(ctx)
+        step10_breakout(ctx)
+        step11_gate(ctx)
+
+        # 强制完整性检验
+        missing = [f'step{i}_done' for i in range(12) if not ctx.get(f'step{i}_done')]
+        if missing:
+            print(f'  ⚠️ {sym} 步骤未完成: {missing}', flush=True)
+
+        all_ctx[sym] = ctx
+        print(f'  ✅ {sym} Step0~11完成', flush=True)
+
+    # Step12 跨标的
+    cross = {}
+    if 'BTC' in all_ctx and 'ETH' in all_ctx:
+        cross = step12_cross_check(all_ctx['BTC'], all_ctx['ETH'])
+        print(f'  [Step12] 跨标: {cross["note"]}', flush=True)
+
+    return {'ctxs': all_ctx, 'cross': cross, 'now': NOW, 'symbols': symbols}
+
+# ══════════════════════════════════════════════════
+# 输出格式化
+# ══════════════════════════════════════════════════
+def format_report(result: dict) -> str:
+    if result.get('abort'):
+        return f"⚠️ 分析中止: {result.get('error')}"
+
+    ctxs = result['ctxs']
+    cross = result.get('cross', {})
+    NOW = result['now']
+    lines = []
+    lines.append(f"\n{'='*65}")
+    lines.append(f"梵天 12步骤全局强制分析 | {NOW}")
+    lines.append(f"{'='*65}")
+
+    for sym in result['symbols']:
+        ctx = ctxs.get(sym, {})
+        if not ctx:
+            continue
+        px = ctx['price']
+        lines.append(f"\n{'─'*55}")
+        lines.append(f"【{sym}/USDT】${px:,.2f} {ctx.get('chg_24h',0):+.2f}%  state={ctx.get('state_age_h',0)}h{'✅' if ctx.get('state_age_h',0)<4 else '⚠️'}")
+        lines.append(f"{'─'*55}")
+
+        # D1 FVG
+        fvg = ctx.get('fvg', {})
+        fvg_v = ctx.get('fvg_votes', {})
+        lines.append(f"\n[D1] FVG全周期 | 多={fvg_v.get('bull',0)}票 空={fvg_v.get('bear',0)}票 → {ctx.get('fvg_consensus','NEUTRAL')}")
+        for tf in ['15m','1h','4h','1d','1w']:
+            tf_data = fvg.get(tf, {})
+            vote = tf_data.get('vote', 'NONE')
+            ub = tf_data.get('upper_bear', [])
+            bull = [f for f in tf_data.get('bull', []) if f.get('valid')]
+            icon = '🟢' if vote=='BULL' else ('🔴' if vote=='BEAR' else '⚪')
+            detail = ''
+            if bull: detail += f" Bull mid=${bull[0]['mid']:,}(+{round((bull[0]['mid']-px)/px*100,1)}%)"
+            if ub:   detail += f" Bear阻力=${ub[0]['mid']:,}(+{round((ub[0]['mid']-px)/px*100,1)}%)"
+            lines.append(f"  {icon} {tf.upper()}: {vote}{detail}")
+
+        # D2 OB
+        ob_valid = ctx.get('ob_valid', [])
+        lines.append(f"\n[D2] OB订单块 | 有效={len(ob_valid)}个")
+        if ob_valid:
+            for o in ob_valid[:2]:
+                lines.append(f"  {o.get('type','?')} ${o.get('lo',0):,.0f}~${o.get('hi',0):,.0f} age={o.get('age',0)}根")
+        else:
+            lines.append("  无有效OB，结构依赖FVG+清算")
+
+        # D3 清算
+        lines.append(f"\n[D3] 清算地图")
+        lines.append(f"  墙↑${ctx.get('liq_wall',0):,.0f}({ctx.get('liq_wall_dist_pct',0):+.1f}%) 池↓${ctx.get('liq_pool',0):,.1f}({ctx.get('liq_pool_dist_pct',0):+.1f}%)")
+        lines.append(f"  路径: {ctx.get('easiest_path','—')}")
+        lines.append(f"  GEX_ZF=${ctx.get('gex_zf',0):,.0f} {'⚠️负Gamma' if px < ctx.get('gex_zf',0) else '✅正Gamma'}")
+
+        # D4 共振
+        res = ctx.get('resonance', [])
+        lines.append(f"\n[D4] 7维共振 | 多={ctx.get('resonance_long',0)} 空={ctx.get('resonance_short',0)} → {ctx.get('resonance_dir','?')}")
+        for name, dir_, note in res:
+            icon = '🟢' if dir_=='LONG' else ('🔴' if dir_=='SHORT' else '⚪')
+            lines.append(f"  {icon} {name}: {dir_} ({note[:30]})")
+
+        # D5 OI
+        lines.append(f"\n[D5] OI多时框")
+        for period in ['15m','1h','4h']:
+            chg = ctx.get(f'oi_{period}_chg', 0)
+            sig = ctx.get(f'oi_{period}_sig', '')
+            lines.append(f"  {period.upper()}: {chg:+.3f}% [{sig}]")
+
+        # D6 LSR
+        lines.append(f"\n[D6] LSR聪明钱")
+        lines.append(f"  散户={ctx.get('lsr_retail',0):.1f}% 大户账户={ctx.get('lsr_big_acct',0):.1f}% 分歧={ctx.get('lsr_diverge',0):+.1f}pt")
+        lines.append(f"  → {ctx.get('lsr_note','')}")
+
+        # D7 波动率
+        atr1h = ctx.get('atr_1h', 0)
+        lines.append(f"\n[D7] 波动率四维")
+        lines.append(f"  Hurst={ctx.get('hurst',0):.3f} | ATR1H=${atr1h:.0f} SL≥${atr1h*1.5:.0f}")
+        lines.append(f"  RSI: 15M={ctx.get('rsi_15m',0)} 1H={ctx.get('rsi_1h',0)}{'🔥' if ctx.get('rsi_1h',50)<20 else ''} 4H={ctx.get('rsi_4h',0)}")
+        lines.append(f"  MACD1H={ctx.get('macd_1h_cross','—')} hist={ctx.get('macd_1h_hist',0)}")
+        lines.append(f"  BB1H pos={ctx.get('bb_1h_pos',0.5):.3f} width={ctx.get('bb_1h_width',0):.2f}%{'🔥压缩' if ctx.get('bb_1h_width',5)<1.5 else ''}")
+
+        # D8 宏观
+        lines.append(f"\n[D8] 宏观")
+        lines.append(f"  FR={ctx.get('fr',0):.5f}% 4H均={ctx.get('fr_avg_4',0):.5f}% [{ctx.get('fr_signal','')}]")
+        lines.append(f"  恐贪={ctx.get('fear_greed',50)} BTC主导率={ctx.get('btc_dom',60):.1f}%")
+
+        # D9 风控
+        lines.append(f"\n[D9] Gate风控")
+        gs = ctx.get('gate_short',''); gl = ctx.get('gate_long','')
+        lines.append(f"  做空: {'✅通过' if not gs else '🚨' + gs[:50]}")
+        lines.append(f"  做多: {'✅通过' if not gl else '🚨' + gl[:50]}")
+
+        # D10 果蝇
+        lines.append(f"\n[D10] 果蝇检测 {ctx.get('breakout_score',0)}/3{'🔥突破!' if ctx.get('breakout_signal') else ''}")
+        lines.append(f"  C1 BB压缩={'✅' if ctx.get('breakout_c1') else '❌'} C2 极空={'✅' if ctx.get('breakout_c2') else '❌'} C3 Taker突变={'✅' if ctx.get('breakout_c3') else '❌'}")
+
+        # Step11
+        v = ctx.get('step11_verdict','WAIT'); blk = ctx.get('step11_block','')
+        lines.append(f"\n[Step11] 裁决: {v}{'  阻断: ' + blk[:40] if blk else ''}")
+
+    # Step12 跨标的
+    lines.append(f"\n{'═'*55}")
+    lines.append(f"[Step12] 跨标一致性: {cross.get('note','—')}")
+    lines.append(f"  统一方向: {cross.get('unified_dir','WAIT')}")
+    any_blk = cross.get('any_gate_block', False)
+    if any_blk:
+        gs = cross.get('gate_summary', {})
+        for k, v in gs.items():
+            if v: lines.append(f"  🚨 {k}: {v[:60]}")
+    lines.append(f"{'═'*55}")
+
+    # VIP最终策略
+    lines.append(f"\n{'─'*55}")
+    unified = cross.get('unified_dir', 'WAIT')
+    lines.append(generate_vip(ctxs, cross, NOW))
+
+    return '\n'.join(lines)
+
+def generate_vip(ctxs, cross, NOW):
+    """VIP策略生成（铁律全通过才输出）"""
+    unified = cross.get('unified_dir', 'WAIT')
+    lines = [f"\n🌿 姓赵不宣 | {NOW}"]
+
+    for sym in ['BTC','ETH']:
+        ctx = ctxs.get(sym, {})
+        if not ctx: continue
+        px = ctx['price']
+        atr = ctx.get('atr_1h', 500)
+        liq_wall = ctx.get('liq_wall', 0)
+        liq_pool = ctx.get('liq_pool', 0)
+        gate_s = ctx.get('gate_short', '')
+        gate_l = ctx.get('gate_long', '')
+        verdict = ctx.get('step11_verdict', 'WAIT')
+        path = ctx.get('path_dir', 'WAIT')
+        rsi = ctx.get('rsi_1h', 50)
+
+        lines.append(f"\n——— {sym} ${px:,.2f} ———")
+
+        if unified == 'WAIT' or verdict == 'WAIT':
+            lines.append(f"⏳ 等待结构确认 | Step11={verdict}")
+            lines.append(f"⚠️ {cross.get('note','')[:60]}")
+            continue
+
+        if unified == 'LONG' and not gate_l:
+            sl = round(px - atr * 1.5, 0 if sym=='BTC' else 1)
+            tp1 = round(liq_wall * 0.995, 0 if sym=='BTC' else 1) if liq_wall > px else round(px * 1.04, 0)
+            tp2 = round(liq_wall, 0 if sym=='BTC' else 1) if liq_wall > px else round(px * 1.06, 0)
+            rr = round((tp1-px)/(px-sl), 1) if px > sl else 0
+            lines.append(f"🟢 多单｜入场区 ${round(px*0.998,0) if sym=='BTC' else round(px*0.998,1)}~${round(px*1.001,0) if sym=='BTC' else round(px*1.001,1)}")
+            lines.append(f"止损 ${sl:,.0f}｜目标 ${tp1:,.0f}→${tp2:,.0f}")
+            lines.append(f"杠杆 3x｜仓位 2%｜RR={rr}")
+        elif unified == 'SHORT' and not gate_s:
+            sl = round(px + atr * 1.5, 0 if sym=='BTC' else 1)
+            tp1 = round(liq_pool * 1.005, 0 if sym=='BTC' else 1) if liq_pool < px else round(px * 0.96, 0)
+            rr = round((px-tp1)/(sl-px), 1) if sl > px else 0
+            lines.append(f"🔴 空单｜入场区 ${round(px*0.999,0) if sym=='BTC' else round(px*0.999,1)}~${round(px*1.001,0) if sym=='BTC' else round(px*1.001,1)}")
+            lines.append(f"止损 ${sl:,.0f}｜目标 ${tp1:,.0f}")
+            lines.append(f"杠杆 3x｜仓位 2%｜RR={rr}")
+        else:
+            blk = gate_s if unified=='SHORT' else gate_l
+            lines.append(f"🟡 暂无{unified}单｜Gate封锁: {blk[:40] if blk else '等待信号'}")
+
+    lines.append(f"\n⚡ 核心逻辑(20字内): {'清算完成+极端超卖=反弹蓄力' if any(ctxs.get(s,{}).get('rsi_1h',50)<25 for s in ['BTC','ETH']) else '等待共振信号确认'}")
+    lines.append(f"🌿 姓赵不宣 | 不是建议")
+    return '\n'.join(lines)
+
+# ══════════════════════════════════════════════════
+# CLI入口
+# ══════════════════════════════════════════════════
+if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--symbols', nargs='+', default=['BTC','ETH'])
+    parser.add_argument('--json-out', action='store_true')
+    args = parser.parse_args()
+
+    result = run_full_analysis(args.symbols)
+    if args.json_out:
+        # 只输出可序列化的摘要
+        summary = {sym: {
+            'price': result['ctxs'][sym]['price'],
+            'rsi_1h': result['ctxs'][sym].get('rsi_1h'),
+            'step11_verdict': result['ctxs'][sym].get('step11_verdict'),
+            'resonance_dir': result['ctxs'][sym].get('resonance_dir'),
+        } for sym in result.get('symbols',[]) if sym in result.get('ctxs',{})}
+        print(json.dumps({'summary': summary, 'cross': result.get('cross',{}), 'now': result['now']}, ensure_ascii=False, indent=2))
+    else:
+        print(format_report(result))
