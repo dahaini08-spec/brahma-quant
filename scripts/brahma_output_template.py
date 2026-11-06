@@ -221,8 +221,8 @@ def format_full_report(sym: str, d: dict) -> str:
     _reasons = []
     if _cvd_pre > 200: _up_prob += 10; _reasons.append('CVD买方')
     elif _cvd_pre < -300: _up_prob -= 15; _reasons.append('CVD卖方')
-    if _lsr_pre > 70: _up_prob -= 8; _reasons.append('LSR散户极多→反向')
-    elif _lsr_pre < 35: _up_prob += 8; _reasons.append('LSR散户极空→反向')
+    if _lsr_pre > 70: _up_prob -= 8; _reasons.append('LSR散户极拥挤=猎杀燃料→做空信号')
+    elif _lsr_pre < 35: _up_prob += 8; _reasons.append('LSR散户极空=轧空燃料→做多信号')
     if _fr_pre < -0.005: _up_prob += 5; _reasons.append('FR空头付费')
     if p > 0 and _gex_zf > 0 and p < _gex_zf: _up_prob -= 5; _reasons.append('负Gamma区')
     elif p > 0 and _gex_zf > 0 and p > _gex_zf: _up_prob += 5; _reasons.append('正Gamma区')
@@ -262,8 +262,8 @@ def format_full_report(sym: str, d: dict) -> str:
     # 第二问：散户在哪里（LSR）
     _q2_lsr    = (_lsr_pre)
     _q2_side   = ('极度偏多' if _q2_lsr > 70 else '极度偏空' if _q2_lsr < 30 else '中性')
-    _q2_fuel   = ('做空燃料充足→主力可能反向猎杀' if _q2_lsr > 70 else
-              '做多燃料充足→主力可能反向拉升' if _q2_lsr < 30 else '无极端信号')
+    _q2_fuel   = ('做空燃料充足→主力向下猎杀多头止损' if _q2_lsr > 70 else
+              '轧空燃料充足→主力向上轧空空头止损' if _q2_lsr < 30 else '无极端信号')
     _q2        = f'散户{_q2_lsr:.0f}%多头（{_q2_side}），{_q2_fuel}'
 
     # 第三问：最省力路径（清算密度决定）
@@ -271,7 +271,11 @@ def format_full_report(sym: str, d: dict) -> str:
               else '下方清算池' if _liq_l_pct > 0 else '方向待确认')
     _q3_target = (f'${_liq_s_pre:,.0f}(+{_liq_s_pct:.1f}%)' if '上方' in _q3_near
               else f'${_liq_l_pre:,.0f}(-{_liq_l_pct:.1f}%)' if '下方' in _q3_near else '—')
-    _q3        = f'最省力路径→先去{_q3_near}{_q3_target}触发连锁清算，再反向'
+    # [P1-④ 2026-11-06 苏摩111] Q3补全反向坐标，方向链完整
+    _q3_back   = (f'下方清算池${_liq_l_pre:,.0f}' if '上方' in _q3_near and _liq_l_pre > 0
+              else f'上方清算墙${_liq_s_pre:,.0f}' if '下方' in _q3_near and _liq_s_pre > 0
+              else '另一侧清算区')
+    _q3        = f'最省力路径→先去{_q3_near}{_q3_target}触发连锁清算，再反向拉{_q3_back}'
 
     # 第四问：我在哪里等（OB锚点）
     _q4_a      = (f'A线：${_liq_l_pre:,.0f}清洗后 1H收阳+OI止跌 → 做多' if _liq_l_pct > 0
@@ -853,7 +857,8 @@ def format_full_report(sym: str, d: dict) -> str:
         '```',
         '',
         f'> ⚔️ 交易员：{"散户" + f"{lsr_retail:.0f}%" + "多头=定时炸弹，止损集中在支撑池下方。主力下一步=向下猎杀。" if lsr_retail > 70 else "LSR无极端信号，等待。"}',
-        f'> 📐 达摩院：{"散户拥挤+大户减仓=向下猎杀概率>65%，统计支持做空。" if lsr_retail > 70 and d.get("lsr_big_trend")=="REDUCING_LONG" else "数据支持等待。"}',
+        # [P1-⑦ 2026-11-06 苏摩111] 达摩院D6：lsr_big_trend字段经常为空，改用大户vs散户分歧判断
+        f'> 📐 达摩院：{"散户" + f"{lsr_retail:.0f}" + "%极拥挤+大户分歧" + f"{round(lsr_big-lsr_retail,1):+.1f}" + "pt=猎杀燃料充足，统计支持做空方向。" if lsr_retail > 70 else "散户" + f"{lsr_retail:.0f}" + "%极空=轧空燃料充足，统计支持做多方向。" if lsr_retail < 35 else "LSR无极端信号，等待方向确认。"}',
         '',
         '---',
         '',
