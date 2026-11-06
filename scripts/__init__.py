@@ -1,1 +1,0 @@
-# brahma scripts package
