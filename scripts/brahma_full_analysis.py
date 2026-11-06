@@ -1255,6 +1255,25 @@ def format_report(result: dict, verbose: bool = False) -> str:
         if verbose and bs >= 2:
             lines.append(f"  【推演】果蝇{bs}/3条件满足 → BB压缩后突破临近，Taker方向决定爆发方向")
 
+
+        # ══ D11: 周线/月线宏观结构 [2026-11-06 苏摩111] ══
+        if ctx.get('w_high', 0) > 0:
+            w_h = ctx['w_high']; w_l = ctx['w_low']
+            w_pos = ctx.get('w_pos_pct', 50)
+            w_trend = ctx.get('w_trend', '?')
+            w_rng = ctx.get('w_range_pct', 0)
+            m_h = ctx.get('m_high', 0); m_l = ctx.get('m_low', 0); m_mid = ctx.get('m_mid', 0)
+            pos_label = '高位区⚠️' if w_pos > 75 else ('低位区✅' if w_pos < 25 else '中间区')
+            lines.append(f"\n[D11] 周线/月线宏观结构")
+            lines.append(f"  周线: 高=${w_h:,.{fmt0}f} 低=${w_l:,.{fmt0}f} 趋势={w_trend} 幅度={w_rng:.1f}%")
+            lines.append(f"  周线位置: {w_pos:.1f}%[{pos_label}] (0%=周线低点 100%=周线高点)")
+            if m_h > 0:
+                lines.append(f"  月线: 高=${m_h:,.0f} 低=${m_l:,.0f} 中轴=${m_mid:,.0f}")
+                above_mid = '高于月线中轴↑(多头区)' if px > m_mid else '低于月线中轴↓(空头区)'
+                lines.append(f"  当前价${px:,.{fmt0}f} {above_mid}")
+        else:
+            lines.append(f"\n[D11] 周线/月线: K线数据不足（k_1w根数={len(ctx.get('k_1w', []))}）待快照刷新")
+
         # ══ Step11 裁决 ══
         blk = ctx.get('step11_block','')
         lines.append(f"\n[Step11] 裁决: {verdict}{'  阻断: '+blk[:45] if blk else ''}")
@@ -1264,7 +1283,7 @@ def format_report(result: dict, verbose: bool = False) -> str:
             elif verdict == 'ENTER':
                 lines.append(f"  【推演】ENTER：所有Gate通过+共振满足 → 执行VIP策略")
 
-        # ══ D11: 40年实战总推演（verbose专属）══
+        # ══ D12: 40年实战总推演（verbose专属）══
         if verbose:
             lines.append(f"\n[D11] 40年实战推演总结（{sym}）")
             lines.append(f"  ─ 结构 ─")
