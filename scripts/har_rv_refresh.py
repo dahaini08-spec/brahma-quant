@@ -14,7 +14,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 def main():
-    from brahma_brain.har_rv_engine import get_har_rv
+    # [修复 2026-11-06 苏摩111] ModuleNotFoundError: brahma_brain.har_rv_engine
+    # sys.path已包含brahma_brain目录，直接import即可
+    try:
+        from brahma_brain.har_rv_engine import get_har_rv
+    except ImportError:
+        from har_rv_engine import get_har_rv
     ok = []
     for sym in ['BTCUSDT', 'ETHUSDT']:
         try:

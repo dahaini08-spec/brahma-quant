@@ -69,6 +69,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # liqmap OKX REST轮询 — :09每2h（替代常驻WS）
 # [TRIM 2026-10-04 苏摩111 精简至40任务 OKX清算数据低优先级，liq_heatmap已有Binance数据] 09 */2 * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/liq_okx_fetcher.py >> logs/liqmap.log 2>&1
 # HAR-RV缓存独立刷新 — :11每4h（[9.27HAR-RV cron挂回 苏摩111] 防分析链懒加载失活；原子写已修并发根因）
+13 */4 * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/hurst_refresh.py >> logs/hurst_refresh.log 2>&1  # [封印 2026-11-06 苏摩111] Hurst多周期每4H刷新
 11 */4 * * * cd /root/.openclaw/workspace/trading-system && timeout 300 python3 scripts/har_rv_refresh.py >> logs/har_rv_refresh.log 2>&1
 # 依赖自愈兜底 — 每15min（[9.27wheelhouse 苏摩111] overlaybd重置回滚dist-packages，wheelhouse持久层恢复）
 # [TRIM 2026-10-04 苏摩111 精简至40任务 依赖检查每日1次足够，已注释掉独立cron] 0 * * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/ensure_deps.py  >> logs/ensure_deps.log 2>&1 # [2.0降频 15min→1h]
