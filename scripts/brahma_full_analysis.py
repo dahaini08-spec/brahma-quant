@@ -28,48 +28,82 @@ def _fetch(url, timeout=6):
     return json.loads(urllib.request.urlopen(url, timeout=timeout, context=ctx).read())
 
 def step0_fetch_all(sym: str) -> dict:
-    """并行拉取全量实时数据，超时8s任一失败=抛出异常"""
+    """全量数据拉取：优先market_snapshot快照，降级实时API
+    [P3阶段三 2026-11-06 苏摩111] 接入统一数据总线
+    """
     t0 = time.time()
     ctx = {}
 
-    # 价格+FR
-    pm = _fetch(f'{FAPI}/fapi/v1/premiumIndex?symbol={sym}USDT')
-    ctx['price']   = float(pm['markPrice'])
-    ctx['fr']      = float(pm['lastFundingRate']) * 100
-    ctx['idx_price'] = float(pm.get('indexPrice', ctx['price']))
-
-    # 24H统计
-    s24 = _fetch(f'{FAPI}/fapi/v1/ticker/24hr?symbol={sym}USDT')
-    ctx['chg_24h']  = float(s24['priceChangePercent'])
-    ctx['vol_24h']  = float(s24['quoteVolume'])
-    ctx['high_24h'] = float(s24['highPrice'])
-    ctx['low_24h']  = float(s24['lowPrice'])
-
-    # 多周期K线（全5周期）
-    for tf, n in [('15m', 50), ('1h', 50), ('4h', 30), ('1d', 20), ('1w', 10)]:
-        ctx[f'k_{tf}'] = _fetch(f'{FAPI}/fapi/v1/klines?symbol={sym}USDT&interval={tf}&limit={n}')
-
-    # OI多周期
-    for period in ['15m', '1h', '4h']:
-        ctx[f'oi_{period}'] = _fetch(f'{FAPI}/futures/data/openInterestHist?symbol={sym}USDT&period={period}&limit=6')
-
-    # LSR三层
-    ctx['lsr_global'] = _fetch(f'{FAPI}/futures/data/globalLongShortAccountRatio?symbol={sym}USDT&period=1h&limit=3')
-    ctx['lsr_top_acct'] = _fetch(f'{FAPI}/futures/data/topLongShortAccountRatio?symbol={sym}USDT&period=1h&limit=3')
-    ctx['lsr_top_pos']  = _fetch(f'{FAPI}/futures/data/topLongShortPositionRatio?symbol={sym}USDT&period=1h&limit=3')
-
-    # Taker
-    ctx['taker_5m'] = _fetch(f'{FAPI}/futures/data/takerlongshortRatio?symbol={sym}USDT&period=5m&limit=12')
-    ctx['taker_1h'] = _fetch(f'{FAPI}/futures/data/takerlongshortRatio?symbol={sym}USDT&period=1h&limit=6')
-
-    # FR历史
-    ctx['fr_hist'] = _fetch(f'{FAPI}/fapi/v1/fundingRate?symbol={sym}USDT&limit=8')
-
-    # 深度盘口
+    # [P3] 优先从市场快照读取（每分钟刷新，减少95% API调用）
+    _snap = {}
     try:
-        ctx['depth'] = _fetch(f'{FAPI}/fapi/v1/depth?symbol={sym}USDT&limit=20')
+        _snap_path = BASE / f'data/market_snapshot_{sym.lower()}.json'
+        if _snap_path.exists():
+            _snap = json.loads(_snap_path.read_text())
+            _snap_age = time.time() - float(_snap.get('ts', 0))
+            if _snap_age > 120:  # 超2分钟降级补拉
+                _snap = {}
     except Exception:
-        ctx['depth'] = {}
+        _snap = {}
+
+    def _from_snap_or_api(snap_val, api_url, parser=None):
+        """优先快照，快照无效时实时拉取"""
+        if snap_val is not None and snap_val != [] and snap_val != {}:
+            return snap_val
+        r = _fetch(api_url)
+        return parser(r) if parser else r
+
+    # 价格+FR（快照优先）
+    if _snap.get('price', 0) > 0:
+        ctx['price']     = float(_snap['price'])
+        ctx['fr']        = float(_snap.get('fr', 0))
+        ctx['idx_price'] = float(_snap.get('index_price', _snap['price']))
+        ctx['chg_24h']   = float(_snap.get('chg_24h', 0))
+        ctx['vol_24h']   = float(_snap.get('vol_24h', 0))
+        ctx['high_24h']  = float(_snap.get('high_24h', 0))
+        ctx['low_24h']   = float(_snap.get('low_24h', 0))
+    else:
+        pm = _fetch(f'{FAPI}/fapi/v1/premiumIndex?symbol={sym}USDT')
+        ctx['price']   = float(pm['markPrice'])
+        ctx['fr']      = float(pm['lastFundingRate']) * 100
+        ctx['idx_price'] = float(pm.get('indexPrice', ctx['price']))
+        s24 = _fetch(f'{FAPI}/fapi/v1/ticker/24hr?symbol={sym}USDT')
+        ctx['chg_24h']  = float(s24['priceChangePercent'])
+        ctx['vol_24h']  = float(s24['quoteVolume'])
+        ctx['high_24h'] = float(s24['highPrice'])
+        ctx['low_24h']  = float(s24['lowPrice'])
+
+    # K线（快照优先）
+    _klines = _snap.get('klines', {})
+    for tf, n, snap_key in [('15m',50,'15m'),('1h',50,'1h'),('4h',30,'4h'),('1d',20,'1d')]:
+        ctx[f'k_{tf}'] = _klines.get(snap_key) or _fetch(f'{FAPI}/fapi/v1/klines?symbol={sym}USDT&interval={tf}&limit={n}')
+    # 1w不在快照里，直接拉
+    ctx['k_1w'] = _fetch(f'{FAPI}/fapi/v1/klines?symbol={sym}USDT&interval=1w&limit=10')
+
+    # OI多周期（快照优先）
+    _oi = _snap.get('oi', {})
+    for period in ['15m', '1h', '4h']:
+        ctx[f'oi_{period}'] = _oi.get(period) or _fetch(f'{FAPI}/futures/data/openInterestHist?symbol={sym}USDT&period={period}&limit=6')
+
+    # LSR三层（快照优先）
+    _lsr = _snap.get('lsr', {})
+    ctx['lsr_global']   = _lsr.get('global')   or _fetch(f'{FAPI}/futures/data/globalLongShortAccountRatio?symbol={sym}USDT&period=1h&limit=3')
+    ctx['lsr_top_acct'] = _lsr.get('top_acct') or _fetch(f'{FAPI}/futures/data/topLongShortAccountRatio?symbol={sym}USDT&period=1h&limit=3')
+    ctx['lsr_top_pos']  = _lsr.get('top_pos')  or _fetch(f'{FAPI}/futures/data/topLongShortPositionRatio?symbol={sym}USDT&period=1h&limit=3')
+
+    # Taker（快照优先）
+    _tk = _snap.get('taker', {})
+    ctx['taker_5m'] = _tk.get('5m') or _fetch(f'{FAPI}/futures/data/takerlongshortRatio?symbol={sym}USDT&period=5m&limit=12')
+    ctx['taker_1h'] = _tk.get('1h') or _fetch(f'{FAPI}/futures/data/takerlongshortRatio?symbol={sym}USDT&period=1h&limit=6')
+
+    # FR历史（快照优先）
+    ctx['fr_hist'] = _snap.get('fr_hist') or _fetch(f'{FAPI}/fapi/v1/fundingRate?symbol={sym}USDT&limit=8')
+
+    # 深度盘口（快照优先）
+    ctx['depth'] = _snap.get('depth') or {}
+    if not ctx['depth']:
+        try: ctx['depth'] = _fetch(f'{FAPI}/fapi/v1/depth?symbol={sym}USDT&limit=20')
+        except Exception: pass
 
     # State补充（GEX/Hurst/方仓/清算/OB — 依赖state，但记录时效）
     try:
