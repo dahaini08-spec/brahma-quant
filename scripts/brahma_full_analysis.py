@@ -75,7 +75,7 @@ def step0_fetch_all(sym: str) -> dict:
     try:
         st_path = BASE / f'data/brahma_state_{sym.lower()}.json'
         st = json.loads(st_path.read_text())
-        snap_ts = float(st.get('_snapshot_written_epoch', st.get('ts', 0)) or 0)
+        snap_ts = float(st.get('_snapshot_written_epoch') or st.get('price_ts') or st.get('ts') or (time.time()-43200))
         ctx['state_age_h'] = round((time.time() - snap_ts) / 3600, 2)
         ctx['state'] = st
         ctx['liq_wall']  = float(st.get('liq_short', 0) or 0)
