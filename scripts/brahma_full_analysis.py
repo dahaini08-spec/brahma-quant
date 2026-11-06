@@ -77,6 +77,14 @@ def step0_fetch_all(sym: str) -> dict:
         st = json.loads(st_path.read_text())
         snap_ts = float(st.get('_snapshot_written_epoch') or st.get('price_ts') or st.get('ts') or (time.time()-43200))
         ctx['state_age_h'] = round((time.time() - snap_ts) / 3600, 2)
+
+        # [P0-C 修复 2026-11-06] 清算数据liq=0时标记为缺失，不输出$0
+        if float(st.get('liq_short', 0) or 0) == 0:
+            ctx['liq_wall']   = 0
+            ctx['liq_wall_missing'] = True
+        if float(st.get('liq_long', 0) or 0) == 0:
+            ctx['liq_pool']   = 0
+            ctx['liq_pool_missing'] = True
         ctx['state'] = st
         ctx['liq_wall']  = float(st.get('liq_short', 0) or 0)
         ctx['liq_pool']  = float(st.get('liq_long',  0) or 0)
@@ -667,9 +675,18 @@ def format_report(result: dict, verbose: bool = False) -> str:
         wall_pct = ctx.get('liq_wall_dist_pct',round((liq_wall-px)/px*100,1) if liq_wall>px else 0)
         pool_pct = ctx.get('liq_pool_dist_pct',round((px-liq_pool)/px*100,1) if liq_pool>0 else 0)
         lines.append(f"\n[D3] 清算地图")
-        lines.append(f"  墙↑${liq_wall:,.0f}({wall_pct:+.1f}%) 池↓${liq_pool:,.1f}({'已穿✅' if pool_breached else f'{pool_pct:+.1f}%'})")
+        liq_wall_miss = ctx.get('liq_wall_missing', liq_wall==0)
+        liq_pool_miss = ctx.get('liq_pool_missing', liq_pool==0)
+        if liq_wall_miss or liq_pool_miss:
+            lines.append(f"  ⚠️ 清算数据待刷新（brahma_robot每6H更新）")
+            lines.append(f"  墙↑{'待刷新' if liq_wall_miss else f'${liq_wall:,.0f}({wall_pct:+.1f}%)'} 池↓{'待刷新' if liq_pool_miss else f'${liq_pool:,.1f}'}")
+        else:
+            lines.append(f"  墙↑${liq_wall:,.0f}({wall_pct:+.1f}%) 池↓${liq_pool:,.1f}({'已穿✅' if pool_breached else f'{pool_pct:+.1f}%'})")
         lines.append(f"  路径: {ctx.get('easiest_path','—')}")
-        lines.append(f"  GEX_ZF=${gex_zf:,.0f} {'⚠️负Gamma波动放大' if px < gex_zf else '✅正Gamma稳定区'}")
+        if gex_zf > 0:
+            lines.append(f"  GEX_ZF=${gex_zf:,.0f} {'⚠️负Gamma波动放大' if px < gex_zf else '✅正Gamma稳定区'}")
+        else:
+            lines.append(f"  GEX_ZF=待刷新（state缺失）")
         if verbose:
             if pool_breached:
                 lines.append(f"  【推演】清算池已穿 → 下方多头止损已大量触发 → 下行动能减弱")
@@ -731,7 +748,8 @@ def format_report(result: dict, verbose: bool = False) -> str:
         rsi_trend = '趋势一致' if (rsi15>50)==(rsi1h>50)==(rsi4h>50) else '周期背离⚠️'
         rsi_dir   = '偏强' if rsi1h>55 else ('偏弱' if rsi1h<45 else '中性')
         lines.append(f"  RSI: 15M={rsi15}{'🔥' if rsi15<20 else ''} | 1H={rsi1h}{'🔥' if rsi1h<20 else ''}({'已解锁做空' if rsi1h>25 else 'G3封锁做空'}) | 4H={rsi4h} | {rsi_trend}")
-        lines.append(f"  MACD1H={'金叉✅' if macd_h>0 else '死叉❌'} hist={macd_h:.1f}")
+        macd_src = '实时' if ctx.get('macd_1h_realtime') else 'state'
+        lines.append(f"  MACD1H={'金叉✅' if macd_h>0 else ('死叉❌' if macd_h<0 else '待计算⚠️')} hist={macd_h:.1f}[{macd_src}]")
         lines.append(f"  BB1H pos={bb_pos:.3f} width={bb_w:.2f}%{'🔥压缩<5%' if bb_w<5 else ''}")
         if verbose:
             # RSI背离判断

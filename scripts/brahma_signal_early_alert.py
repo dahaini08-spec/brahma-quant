@@ -50,6 +50,7 @@ def get_signal_snapshot(sym: str) -> dict:
             'taker':    ex.submit(fetch, f'https://fapi.binance.com/futures/data/takerlongshortRatio?symbol={s}&period=15m&limit=4'),
             'taker_1h': ex.submit(fetch, f'https://fapi.binance.com/futures/data/takerlongshortRatio?symbol={s}&period=1h&limit=3'),
             'lsr':    ex.submit(fetch, f'https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol={s}&period=5m&limit=3'),
+            'lsr_big': ex.submit(fetch, f'https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol={s}&period=5m&limit=3'),
             'depth':  ex.submit(fetch, f'https://fapi.binance.com/fapi/v1/depth?symbol={s}&limit=10'),
         }
         raw = {k: f.result(timeout=10) for k, f in futs.items()}
@@ -98,10 +99,22 @@ def get_signal_snapshot(sym: str) -> dict:
     tak_now = tak_vals[-1] if tak_vals else 1
     tak_trend = round(tak_vals[-1] - tak_vals[0], 3) if len(tak_vals) >= 2 else 0
 
-    # LSR趋势
+    # LSR趋势 [修复 2026-11-06 苏摩111]
+    # lsr_now = longAccount百分比（0~100），不是ratio
+    # ratio=longShortRatio=多/空比；longAccount=多头占比（Binance直接提供）
     lsr_list = raw['lsr'] if isinstance(raw['lsr'], list) else []
-    lsr_now = round(float(lsr_list[-1]['longShortRatio']), 3) if lsr_list else 1
-    lsr_trend = round(float(lsr_list[-1]['longShortRatio']) - float(lsr_list[0]['longShortRatio']), 3) if len(lsr_list) >= 2 else 0
+    if lsr_list and 'longAccount' in lsr_list[-1]:
+        lsr_now = round(float(lsr_list[-1]['longAccount']) * 100, 1)   # 0~100%
+        lsr_trend = round(float(lsr_list[-1]['longAccount']) - float(lsr_list[0]['longAccount']), 3) * 100
+    elif lsr_list and 'longShortRatio' in lsr_list[-1]:
+        # fallback: ratio转百分比
+        ratio = float(lsr_list[-1]['longShortRatio'])
+        lsr_now = round(ratio / (1 + ratio) * 100, 1)
+        r0 = float(lsr_list[0]['longShortRatio'])
+        lsr0 = r0 / (1 + r0) * 100
+        lsr_trend = round(lsr_now - lsr0, 3)
+    else:
+        lsr_now = 50.0; lsr_trend = 0.0
 
     # 盘口深度比
     depth = raw['depth']
@@ -136,6 +149,7 @@ def get_signal_snapshot(sym: str) -> dict:
         'oi_rate': oi_rate,
         'tak': tak_now, 'tak_trend': tak_trend,
         'lsr': lsr_now, 'lsr_trend': lsr_trend,
+        'lsr_big': round(float(raw.get('lsr_big', [{}])[-1].get('longAccount', 0.5)) * 100, 1) if isinstance(raw.get('lsr_big'), list) and raw['lsr_big'] else lsr_now,
         'ba': ba, 'session': session,
         'liq_up_pct': liq_up_pct, 'liq_dn_pct': liq_dn_pct,
     }
@@ -159,12 +173,12 @@ def detect_early_signals(curr: dict, prev: dict) -> list:
             f"BB宽度={curr['bb_width']:.3f}(收窄⚡) = 突破临近，Taker={curr['tak']}决定方向"))
 
     # B. LSR猎杀池满溢
-    if curr['lsr'] >= 3.0:
+    if curr['lsr'] >= 70.0:  # [P0-A修复] longAccount百分比，原ratio>3.0=75%
         signals.append(('LSR_HUNT_CRITICAL', 3,
-            f"LSR={curr['lsr']}(>3.0⚡⚡⚡) = 猎杀池满溢，清算触发概率极高"))
-    elif curr['lsr'] >= 2.5 and curr['lsr_trend'] > 0.1:
+            f"LSR散户={curr['lsr']:.1f}%(>70%⚡⚡⚡) = 猎杀燃料充足，散户止损池高度集中"))
+    elif curr['lsr'] >= 65.0 and curr['lsr_trend'] > 0.5:  # [P0-A修复] 65%+上升趋势
         signals.append(('LSR_HUNT_BUILDING', 2,
-            f"LSR={curr['lsr']}↑趋势+{curr['lsr_trend']:.3f} = 猎杀结构快速积累"))
+            f"LSR散户={curr['lsr']:.1f}%↑趋势+{curr['lsr_trend']:.1f}pt = 散户做多持续加仓"))
 
     # C. OI速率异常（主力快速建仓）
     if abs(curr['oi_rate']) >= 0.5:
@@ -323,31 +337,51 @@ def _push_alerts(alerts: list, now_str: str):
             # ── 猎杀目标计算 ──
             atr_est = px * 0.007  # 1H ATR近似（约0.7%）
             if direction == 'SHORT':
-                hunt1 = round(liq_pool, 0) if liq_pool > 0 and liq_pool < px else round(px * 0.970, 0)
-                hunt2 = round(px * 0.955, 0)
+                # [P0-B 修复] liq=0时禁止用固定比例伪造目标
+                if liq_pool > 0 and liq_pool < px:
+                    hunt1 = round(liq_pool, 0)
+                    hunt2 = round(liq_pool * 0.985, 0)
+                    liq_ok = True
+                else:
+                    hunt1 = 0; hunt2 = 0; liq_ok = False
                 entry_hi = round(px * 1.018, 0)  # 等反弹至FVG阻力
                 entry_lo = round(px * 1.016, 0)
                 sl       = round(entry_hi * 1.015, 0)
                 rr       = round((entry_lo - hunt1)/(sl - entry_lo), 1) if sl > entry_lo > hunt1 else '—'
                 hunt_desc = (f"空方猎杀下方多头止损池 ${hunt1:,.0f}"
                             f"（散户{lsr_val:.0f}%多头止损聚集地）")
-                op_line  = (f"\n🔴 做空方向（空{sv}:多{lv}票）"
-                           f"\n   等反弹至FVG阻力 ${entry_lo:,}~${entry_hi:,}"
-                           f"\n   止损 ${sl:,} | 目标① ${hunt1:,}→② ${hunt2:,}"
-                           f"\n   RR={rr} | 杠杆3x | 仓位2%")
+                if liq_ok:
+                    op_line  = (f"\n🔴 做空方向（空{sv}:多{lv}票）"
+                               f"\n   等反弹至FVG阻力 ${entry_lo:,}~${entry_hi:,}"
+                               f"\n   止损 ${sl:,} | 目标① ${hunt1:,}→② ${hunt2:,}"
+                               f"\n   RR={rr} | 杠杆3x | 仓位2%")
+                else:
+                    op_line  = (f"\n🔴 做空预警（空{sv}:多{lv}票）"
+                               f"\n   等清算池数据刷新后确认目标 | 等反弹至FVG阻力入场"
+                               f"\n   ⚠️ 运行梵天完整分析获取精确清算结构")
             elif direction == 'LONG':
-                hunt1 = round(liq_wall, 0) if liq_wall > px else round(px * 1.030, 0)
-                hunt2 = round(px * 1.050, 0)
+                # [P0-B 修复] liq=0时禁止用固定比例伪造目标
+                if liq_wall > px:
+                    hunt1 = round(liq_wall, 0)
+                    hunt2 = round(liq_wall * 1.015, 0)
+                    liq_ok = True
+                else:
+                    hunt1 = 0; hunt2 = 0; liq_ok = False
                 entry_hi = round(px, 0)
                 entry_lo = round(px * 0.997, 0)
                 sl       = round(entry_lo * 0.985, 0)
                 rr       = round((hunt1 - entry_hi)/(entry_hi - sl), 1) if entry_hi > sl and hunt1 > entry_hi else '—'
                 hunt_desc = (f"多头轧空上方空头止损墙 ${hunt1:,.0f}"
                             f"（散户{lsr_val:.0f}%空头止损聚集地）")
-                op_line  = (f"\n🟢 做多方向（多{lv}:空{sv}票）"
-                           f"\n   当前价附近 ${entry_lo:,}~${entry_hi:,}"
-                           f"\n   止损 ${sl:,} | 目标① ${hunt1:,}→② ${hunt2:,}"
-                           f"\n   RR={rr} | 杠杆3x | 仓位2%")
+                if liq_ok:
+                    op_line  = (f"\n🟢 做多方向（多{lv}:空{sv}票）"
+                               f"\n   当前价附近 ${entry_lo:,}~${entry_hi:,}"
+                               f"\n   止损 ${sl:,} | 目标① ${hunt1:,}→② ${hunt2:,}"
+                               f"\n   RR={rr} | 杠杆3x | 仓位2%")
+                else:
+                    op_line  = (f"\n🟢 做多预警（多{lv}:空{sv}票）"
+                               f"\n   等清算池数据刷新后确认目标"
+                               f"\n   ⚠️ 运行梵天完整分析获取精确清算结构")
             else:
                 hunt_desc = "信号冲突，方向未明确"
                 op_line   = f"\n⚪ 信号冲突（空{sv}:多{lv}），WAIT等待对齐"
