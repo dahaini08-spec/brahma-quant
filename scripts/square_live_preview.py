@@ -110,7 +110,7 @@ def build_live_preview() -> str:
         '21:00 准时，不见不散。',
         '',
         '关注我，每晚21:00直播+SMC教学',
-        '注册享20%手续费折扣 bsmkweb.cc/register?ref=XZBX666',
+        '',
         '🌿 姓赵不宣 | 不是建议',
         '$BTC $ETH #直播预告 #BTC #合约交易',
     ]

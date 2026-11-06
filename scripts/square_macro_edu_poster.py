@@ -197,7 +197,7 @@ def build_post(topic: dict) -> str:
         body,
         '',
         '关注我，每晚21:00直播+SMC教学',
-        '注册享20%手续费折扣 🔗 www.bsmkweb.cc/register?ref=XZBX666',
+        '',
         '🐂 牛来PRO | 仅供参考',
         '$BTC $ETH #宏观 #交易教育 #合约交易 #永续合约',
         '',

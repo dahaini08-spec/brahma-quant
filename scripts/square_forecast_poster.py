@@ -84,7 +84,6 @@ ETH：震荡区间 ${eth_dn:,.2f}~${eth_up:,.2f}
 你这周的判断是什么？评论说说——A（看涨突破）B（区间震荡）C（看跌下破）
 
 关注我，每晚21:00直播+SMC教学
-注册享20%手续费折扣 🔗 www.bsmkweb.cc/register?ref=XZBX666
 $BTC $ETH #BTC #ETH #合约交易 #永续合约
 🌿 姓赵不宣 | 仅供参考"""
 
@@ -123,7 +122,6 @@ ETH ${eth_now:,.2f}（{eth_chg:+.1f}%）
 下周一09:00我会发新一轮存档。
 
 关注我，每晚21:00直播+SMC教学
-注册享20%手续费折扣 🔗 www.bsmkweb.cc/register?ref=XZBX666
 $BTC $ETH #BTC #ETH #合约交易 #永续合约
 🌿 姓赵不宣 | 仅供参考"""
 

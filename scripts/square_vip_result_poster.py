@@ -41,7 +41,7 @@ SQUARE_KEY = _get_sq_key('auto_post')
 SQUARE_URL = 'https://www.binance.com/bapi/composite/v1/public/pgc/openApi/content/add'
 _ctx = ssl.create_default_context()
 
-REFERRAL = '注册享20%手续费折扣 🔗 www.bsmkweb.cc/register?ref=XZBX666'
+REFERRAL = ''
 
 
 def load_posted() -> set:

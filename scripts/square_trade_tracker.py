@@ -77,7 +77,7 @@ def build_open_post(trade: dict) -> str:
         ]),
         '',
         '关注我，每晚21:00直播+SMC教学',
-        '注册享20%手续费折扣 🔗 www.bsmkweb.cc/register?ref=XZBX666',
+        '',
         '🌿 姓赵不宣 | 仅供参考',
         f'${sym} #实盘追踪 #合约交易 #永续合约',
     ]
@@ -120,7 +120,7 @@ def build_close_post(trade: dict) -> str:
         '所有实盘记录公开，不选择性展示。',
         '',
         '关注我，每晚21:00直播+SMC教学',
-        '注册享20%手续费折扣 🔗 www.bsmkweb.cc/register?ref=XZBX666',
+        '',
         '🌿 姓赵不宣 | 仅供参考',
         f'${sym} #实盘追踪 #合约交易 #永续合约',
     ]
@@ -154,7 +154,7 @@ def build_position_update(positions: list) -> str:
         ]),
         '',
         '关注我，每晚21:00直播+SMC教学',
-        '注册享20%手续费折扣 🔗 www.bsmkweb.cc/register?ref=XZBX666',
+        '',
         '🌿 姓赵不宣 | 仅供参考',
         '$BTC $ETH #实盘追踪 #合约交易 #永续合约',
     ]

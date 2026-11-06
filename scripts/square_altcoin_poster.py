@@ -184,7 +184,7 @@ def build_altcoin_post(item):
         random.choice(_CLOSERS),
         '',
         '关注我，每晚21:00直播+SMC教学',
-        '注册享20%手续费折扣 🔗 www.bsmkweb.cc/register?ref=XZBX666',
+        '',
         '💙 蓝桉VS释怀鸟 | 仅供参考',
         f'${base} #合约交易 #山寨币 #永续合约',
         '',

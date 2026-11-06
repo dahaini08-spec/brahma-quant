@@ -197,7 +197,7 @@ def generate_content(signal: dict) -> str:
         f"📚 方仓数据：n={n:,}笔 | WR={wr:.1f}% | EV=+{ev:.3f}%/笔",
         f"",
         f"关注我，每晚21:00直播+SMC教学",
-        f"注册享20%手续费折扣 bsmkweb.cc/register?ref=XZBX666",
+        f"",
         f"🌿 姓赵不宣 | 不是建议",
         f"$BTC $ETH #{base} #合约交易 #永续合约",
     ]

@@ -77,8 +77,9 @@ def step0_fetch_all(sym: str) -> dict:
     _klines = _snap.get('klines', {})
     for tf, n, snap_key in [('15m',50,'15m'),('1h',50,'1h'),('4h',30,'4h'),('1d',20,'1d')]:
         ctx[f'k_{tf}'] = _klines.get(snap_key) or _fetch(f'{FAPI}/fapi/v1/klines?symbol={sym}USDT&interval={tf}&limit={n}')
-    # 1w不在快照里，直接拉
-    ctx['k_1w'] = _fetch(f'{FAPI}/fapi/v1/klines?symbol={sym}USDT&interval=1w&limit=10')
+    # 1w/1M 从快照读取（新增）
+    ctx['k_1w'] = _klines.get('1w') or _fetch(f'{FAPI}/fapi/v1/klines?symbol={sym}USDT&interval=1w&limit=52')
+    ctx['k_1M'] = _klines.get('1M') or _fetch(f'{FAPI}/fapi/v1/klines?symbol={sym}USDT&interval=1M&limit=24')
 
     # OI多周期（快照优先）
     _oi = _snap.get('oi', {})
@@ -243,6 +244,35 @@ def oi_classify(chg, px_chg):
     if chg > 0 and px_chg < 0:   return 'BEAR_BUILD⚠️'
     if chg < 0 and px_chg > 0:   return 'SHORT_SQUEEZE🔥'
     return 'LONG_UNWIND📉'
+
+def analyze_weekly_structure(klines_1w, klines_1M, px):
+    """周线/月线宏观结构分析 [全周期K线扩充 2026-11-06 苏摩111]"""
+    result = {}
+    # 周线：近8根
+    if len(klines_1w) >= 4:
+        w_highs = [float(k[2]) for k in klines_1w[-8:]]
+        w_lows  = [float(k[3]) for k in klines_1w[-8:]]
+        w_close = [float(k[4]) for k in klines_1w[-8:]]
+        w_high = max(w_highs)
+        w_low  = min(w_lows)
+        w_range_pct = round((w_high-w_low)/w_low*100, 1)
+        # 周线趋势（近4根收盘）
+        w_trend = 'UP' if w_close[-1] > w_close[-4] else 'DOWN'
+        # 当前价在周线区间的位置
+        w_pos = round((px-w_low)/(w_high-w_low)*100, 1) if w_high>w_low else 50
+        result['w_high'] = w_high
+        result['w_low']  = w_low
+        result['w_trend']= w_trend
+        result['w_range_pct'] = w_range_pct
+        result['w_pos_pct'] = w_pos  # 0%=近周线低点 100%=近周线高点
+    # 月线锚点
+    if len(klines_1M) >= 3:
+        m_highs = [float(k[2]) for k in klines_1M[-6:]]
+        m_lows  = [float(k[3]) for k in klines_1M[-6:]]
+        result['m_high'] = round(max(m_highs), 0)
+        result['m_low']  = round(min(m_lows), 0)
+        result['m_mid']  = round((result['m_high']+result['m_low'])/2, 0)
+    return result
 
 def fvg_scan(k, px, mx=30, label=''):
     """FVG扫描 + mid有效性校验"""
@@ -603,10 +633,11 @@ def step7_vol(ctx):
         ctx['vwap_1w_dist'] = 0
 
     # [新维度-Volume Profile POC 2026-11-06 苏摩111]
-    k1h_vp = ctx.get('k_1h', [])
+    # Volume Profile改用k_1d（90天）代替k_1h（只札2天），更有代表性
+    k1h_vp = ctx.get('k_1d', ctx.get('k_1h', []))
     if len(k1h_vp) >= 4:
         _px_vp = ctx.get('price', 0)
-        _k24   = k1h_vp[-24:]
+        _k24   = k1h_vp[-90:]  # 最多90天日线
         _pr_max = max(float(k[2]) for k in _k24)
         _pr_min = min(float(k[3]) for k in _k24)
         _pr_rng = _pr_max - _pr_min
@@ -844,6 +875,9 @@ def run_full_analysis(symbols=None) -> dict:
         step10_breakout(ctx)
         step11_gate(ctx)
 
+        # 周线/月线宏观结构注入（全周期K线扩充 2026-11-06 苏摩111）
+        w_struct = analyze_weekly_structure(ctx.get('k_1w', []), ctx.get('k_1M', []), ctx.get('price', 0))
+        ctx.update(w_struct)
         # 强制完整性检验
         missing = [f'step{i}_done' for i in range(12) if not ctx.get(f'step{i}_done')]
         if missing:

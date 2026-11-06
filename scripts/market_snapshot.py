@@ -20,12 +20,14 @@ market_snapshot.py — 统一数据快照（数据总线核心）
     "low_24h": 75158.0,
     "vol_24h": 21.7e9,
     "klines": {
-        "1m":  [...],  # OHLCV, 最近60根
-        "5m":  [...],  # 最近60根
-        "15m": [...],  # 最近60根
-        "1h":  [...],  # 最近48根
-        "4h":  [...],  # 最近30根
-        "1d":  [...],  # 最近14根
+        "1m":  [...],  # OHLCV, 200根(3.3H)
+        "5m":  [...],  # 200根(16.7H)
+        "15m": [...],  # 150根(37.5H)
+        "1h":  [...],  # 200根(8.3D)
+        "4h":  [...],  # 150根(25D)
+        "1d":  [...],  # 90根(90D)
+        "1w":  [...],  # 52根(1年) 新增
+        "1M":  [...],  # 24根(2年) 新增
     },
     "oi": {
         "15m": [...],  # sumOpenInterest近16根
@@ -87,20 +89,26 @@ def build_snapshot(sym: str) -> dict:
     endpoints = {
         'pm':       f'https://fapi.binance.com/fapi/v1/premiumIndex?symbol={S}',
         'ticker':   f'https://fapi.binance.com/fapi/v1/ticker/24hr?symbol={S}',
-        'k1m':      f'https://fapi.binance.com/fapi/v1/klines?symbol={S}&interval=1m&limit=60',
-        'k5m':      f'https://fapi.binance.com/fapi/v1/klines?symbol={S}&interval=5m&limit=60',
-        'k15m':     f'https://fapi.binance.com/fapi/v1/klines?symbol={S}&interval=15m&limit=60',
-        'k1h':      f'https://fapi.binance.com/fapi/v1/klines?symbol={S}&interval=1h&limit=48',
-        'k4h':      f'https://fapi.binance.com/fapi/v1/klines?symbol={S}&interval=4h&limit=30',
-        'k1d':      f'https://fapi.binance.com/fapi/v1/klines?symbol={S}&interval=1d&limit=14',
+        # 扩充K线（Binance单次最大1500根）
+        'k1m':      f'https://fapi.binance.com/fapi/v1/klines?symbol={S}&interval=1m&limit=200',   # 3.3H
+        'k5m':      f'https://fapi.binance.com/fapi/v1/klines?symbol={S}&interval=5m&limit=200',   # 16.7H
+        'k15m':     f'https://fapi.binance.com/fapi/v1/klines?symbol={S}&interval=15m&limit=150',  # 37.5H
+        'k1h':      f'https://fapi.binance.com/fapi/v1/klines?symbol={S}&interval=1h&limit=200',   # 8.3D
+        'k4h':      f'https://fapi.binance.com/fapi/v1/klines?symbol={S}&interval=4h&limit=150',   # 25D
+        'k1d':      f'https://fapi.binance.com/fapi/v1/klines?symbol={S}&interval=1d&limit=90',    # 90D
+        'k1w':      f'https://fapi.binance.com/fapi/v1/klines?symbol={S}&interval=1w&limit=52',    # 1年（新增）
+        'k1M':      f'https://fapi.binance.com/fapi/v1/klines?symbol={S}&interval=1M&limit=24',    # 2年（新增）
+        # OI扩充历史深度
         'oi15m':    f'https://fapi.binance.com/futures/data/openInterestHist?symbol={S}&period=15m&limit=16',
-        'oi1h':     f'https://fapi.binance.com/futures/data/openInterestHist?symbol={S}&period=1h&limit=12',
-        'oi4h':     f'https://fapi.binance.com/futures/data/openInterestHist?symbol={S}&period=4h&limit=8',
-        'lsr_g':    f'https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol={S}&period=1h&limit=8',
-        'lsr_tp':   f'https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol={S}&period=1h&limit=8',
-        'lsr_ta':   f'https://fapi.binance.com/futures/data/topLongShortAccountRatio?symbol={S}&period=1h&limit=8',
-        'tk5m':     f'https://fapi.binance.com/futures/data/takerlongshortRatio?symbol={S}&period=5m&limit=16',
-        'tk1h':     f'https://fapi.binance.com/futures/data/takerlongshortRatio?symbol={S}&period=1h&limit=12',
+        'oi1h':     f'https://fapi.binance.com/futures/data/openInterestHist?symbol={S}&period=1h&limit=24',   # 从12扩到24
+        'oi4h':     f'https://fapi.binance.com/futures/data/openInterestHist?symbol={S}&period=4h&limit=16',   # 从8扩到16
+        # LSR扩充历史
+        'lsr_g':    f'https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol={S}&period=1h&limit=24',  # 从8扩到24
+        'lsr_tp':   f'https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol={S}&period=1h&limit=24',
+        'lsr_ta':   f'https://fapi.binance.com/futures/data/topLongShortAccountRatio?symbol={S}&period=1h&limit=24',
+        # Taker扩充
+        'tk5m':     f'https://fapi.binance.com/futures/data/takerlongshortRatio?symbol={S}&period=5m&limit=48',  # 从16扩到48
+        'tk1h':     f'https://fapi.binance.com/futures/data/takerlongshortRatio?symbol={S}&period=1h&limit=24',  # 从12扩到24
         'depth':    f'https://fapi.binance.com/fapi/v1/depth?symbol={S}&limit=20',
         'fr_hist':  f'https://fapi.binance.com/fapi/v1/fundingRate?symbol={S}&limit=8',
     }
@@ -130,6 +138,8 @@ def build_snapshot(sym: str) -> dict:
             '1h':  raw.get('k1h',  []) if isinstance(raw.get('k1h'), list)  else [],
             '4h':  raw.get('k4h',  []) if isinstance(raw.get('k4h'), list)  else [],
             '1d':  raw.get('k1d',  []) if isinstance(raw.get('k1d'), list)  else [],
+            '1w':  raw.get('k1w',  []) if isinstance(raw.get('k1w'), list)  else [],   # 新增
+            '1M':  raw.get('k1M',  []) if isinstance(raw.get('k1M'), list)  else [],   # 新增
         },
         'oi': {
             '15m': raw.get('oi15m', []) if isinstance(raw.get('oi15m'), list) else [],

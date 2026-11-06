@@ -51,9 +51,9 @@ _KEY1_FORBIDDEN = ['梵天', '姓赵不宣', '设计院', '量化系统', 'brahm
 _KEY2_FORBIDDEN = ['梵天', '姓赵不宣', '设计院', '量化系统', 'brahma', '蓝桉', '释怀鸟']
 
 # [2026-10-03 苏摩111] 三账号统一签名尾区：邀请码+折扣+仅供参考+$BTC $ETH
+# [2026-11-06 苏摩111] 新规移除返佣链接
 _SHARED_TAIL = (
     '关注我，每晚21:00直播+SMC教学\n'
-    '注册享20%手续费折扣 🔗 www.bsmkweb.cc/register?ref=XZBX666\n'
     '{brand_line}\n'
     '$BTC $ETH #BTC #ETH #合约交易 #永续合约'
 )

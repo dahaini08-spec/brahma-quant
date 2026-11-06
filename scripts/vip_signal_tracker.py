@@ -225,7 +225,7 @@ def generate_trade_result_post(sym: str, direction: str, entry: float,
         f'止据墙区域上方挂空，OI全周期 SHORT_BUILD，散户多头拥挤→主力猾杀目标。',
         '系统找到共振点入场，硬止据出。',
         '',
-        '🔗 www.bsmkweb.cc/register?ref=XZBX666',
+        '',
         '🌿 姓赵不宣 | 不是建议',
         '#实盘战绩 #合约交易 #BTC',
     ]

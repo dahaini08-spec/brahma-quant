@@ -140,7 +140,7 @@ def build_opinion_post(data: dict) -> str:
         closer,
         '',
         '关注我，每晚21:00直播+SMC教学',
-        '注册享20%手续费折扣 🔗 www.bsmkweb.cc/register?ref=XZBX666',
+        '',
         '🌿 姓赵不宣 | 仅供参考',
         '$BTC $ETH #BTC #ETH #合约交易 #永续合约',
     ]
