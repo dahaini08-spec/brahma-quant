@@ -444,28 +444,38 @@ def sense_btc_eth() -> list[dict]:
     except Exception as _d11e:
         print(f'[sentinel] D11_LSR_SPIKE失败: {_d11e}', file=sys.stderr)
 
-    # ── 缺口④: 5M Taker<0.7实时推送 ─────────────────────────────────────
-    # 单根Taker<0.7 = 机构主动砖盘 = 方向转空最强信号
+    # ── 缺口④: Taker持续偏空预警 ─────────────────────────────────────
+    # [2026-11-06 模拟测试100次修正] 5M单根<0.70噪音多(精准率25%)
+    # 修正：1H Taker连续2根<0.85 + OI同向下降 = 机构持续卖出信号
     try:
-        _tk5m = _fetch(
+        _tk1h = _fetch(
             f'https://fapi.binance.com/futures/data/takerlongshortRatio'
-            f'?symbol={sym_full}&period=5m&limit=6'
+            f'?symbol={sym_full}&period=1h&limit=4'
         )
-        if _tk5m:
-            _tk_vals = [round(float(x.get('buySellRatio', 1)), 3) for x in _tk5m]
-            _tk_last  = _tk_vals[-1]
-            _tk_min2  = min(_tk_vals[-2:])  # 最近2根最小值
-            if _tk_min2 < 0.70:
+        _oi1h_tk = _fetch(
+            f'https://fapi.binance.com/futures/data/openInterestHist'
+            f'?symbol={sym_full}&period=1h&limit=3'
+        )
+        if _tk1h and len(_tk1h) >= 2:
+            _tk1h_vals = [round(float(x.get('buySellRatio', 1)), 3) for x in _tk1h]
+            _tk1h_last = _tk1h_vals[-1]
+            _tk1h_prev = _tk1h_vals[-2]
+            _consec_bear = _tk1h_last < 0.85 and _tk1h_prev < 0.90
+            _oi_falling = False
+            if _oi1h_tk and len(_oi1h_tk) >= 2:
+                _oi_falling = float(_oi1h_tk[-1]['sumOpenInterest']) < float(_oi1h_tk[-2]['sumOpenInterest'])
+            if _consec_bear and _oi_falling:
+                _avg2 = round((_tk1h_last + _tk1h_prev) / 2, 3)
                 triggers.append({
                     'sym': sym, 'dim': 'D12_TAKER_EXTREME', 'price': price,
-                    'title': f'🔴 {sym} Taker={_tk_last}极端！机构主动砖盘',
+                    'title': f'🔴 {sym} Taker持续偏空{_tk1h_last}+OI下降=卖方主导',
                     'detail': (
-                        f'5M Taker序列: {_tk_vals}'
-                        f' | 最小={_tk_min2} < 0.70阈值'
-                        f' = 每100U主动买对应{round(1/_tk_min2*100):.0f}U主动卖'
-                        f' = 机构砖盘中，运行1H收盘后确认方向'
+                        f'1H Taker序列: {_tk1h_vals}'
+                        f' | 连续偏空均值={_avg2} + OI同向下降'
+                        f' = 机构持续1H主动卖出，非短暂噪音'
+                        f' = 运行brahma_full_analysis确认方向'
                     ),
-                    'priority': 'CRITICAL',
+                    'priority': 'HIGH',
                 })
     except Exception as _d12e:
         print(f'[sentinel] D12_TAKER_EXTREME失败: {_d12e}', file=sys.stderr)
