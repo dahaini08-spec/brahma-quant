@@ -78,16 +78,41 @@ def step0_fetch_all(sym: str) -> dict:
         snap_ts = float(st.get('_snapshot_written_epoch') or st.get('price_ts') or st.get('ts') or (time.time()-43200))
         ctx['state_age_h'] = round((time.time() - snap_ts) / 3600, 2)
 
-        # [P0-C 修复 2026-11-06] 清算数据liq=0时标记为缺失，不输出$0
-        if float(st.get('liq_short', 0) or 0) == 0:
-            ctx['liq_wall']   = 0
-            ctx['liq_wall_missing'] = True
-        if float(st.get('liq_long', 0) or 0) == 0:
-            ctx['liq_pool']   = 0
-            ctx['liq_pool_missing'] = True
+        # [P0修复 2026-11-06 苏摩111] liq_wall/liq_pool四级fallback
+        # state里liq_short/liq_long由brahma_robot写入，但链路可能断裂
+        # fallback: 从liq_heatmap_{sym}usdt.json实时读取
+        liq_wall_v = float(st.get('liq_short', 0) or 0)
+        liq_pool_v = float(st.get('liq_long',  0) or 0)
+
+        if liq_wall_v == 0 or liq_pool_v == 0:
+            # 尝试从liq_heatmap读取真实清算位
+            liq_hm_path = BASE / 'data' / f'liq_heatmap_{sym.lower()}usdt.json'
+            if liq_hm_path.exists():
+                try:
+                    lhm = json.load(open(liq_hm_path))
+                    sell_walls = lhm.get('sell_walls', [])  # 空头止损 = 上方清算墙
+                    buy_walls  = lhm.get('buy_walls',  [])  # 多头止损 = 下方清算池
+                    px_now     = float(st.get('price', lhm.get('current_px', 0)) or 0)
+                    if sell_walls and liq_wall_v == 0:
+                        # 取最大空头止损聚集位（距当前价最近且在上方）
+                        above = [w for w in sell_walls if w['price'] > px_now*0.99]
+                        if above:
+                            liq_wall_v = round(above[0]['price'], 2)
+                    if buy_walls and liq_pool_v == 0:
+                        # 取最大多头止损聚集位（距当前价最近且在下方）
+                        below = [w for w in buy_walls if w['price'] < px_now*1.01]
+                        if below:
+                            liq_pool_v = round(below[0]['price'], 2)
+                    if liq_wall_v > 0 or liq_pool_v > 0:
+                        print(f'  [Step3] {sym} liq从heatmap读取: wall={liq_wall_v} pool={liq_pool_v}', flush=True)
+                except Exception as _le:
+                    print(f'  [Step3] {sym} liq_heatmap读取失败: {_le}', flush=True)
+
+        ctx['liq_wall']   = liq_wall_v
+        ctx['liq_pool']   = liq_pool_v
+        ctx['liq_wall_missing'] = (liq_wall_v == 0)
+        ctx['liq_pool_missing'] = (liq_pool_v == 0)
         ctx['state'] = st
-        ctx['liq_wall']  = float(st.get('liq_short', 0) or 0)
-        ctx['liq_pool']  = float(st.get('liq_long',  0) or 0)
         ctx['gex_zf']    = float(st.get('gex_zf',    0) or 0)
         ctx['gex_mag']   = st.get('gex_magnets', [])
         ctx['hurst']     = float(st.get('hurst', 0.5) or 0.5)
@@ -672,16 +697,18 @@ def format_report(result: dict, verbose: bool = False) -> str:
             lines.append(f"  【推演】OB=0 → 结构锚点依赖FVG+清算，无OB额外过滤层")
 
         # ══ D3: 清算地图 ══
-        wall_pct = ctx.get('liq_wall_dist_pct',round((liq_wall-px)/px*100,1) if liq_wall>px else 0)
-        pool_pct = ctx.get('liq_pool_dist_pct',round((px-liq_pool)/px*100,1) if liq_pool>0 else 0)
+        wall_pct = round((liq_wall-px)/px*100,1) if liq_wall>px else 0  # 实时计算，不用缓存
+        pool_pct = round((px-liq_pool)/px*100,1) if px>liq_pool>0 else 0
         lines.append(f"\n[D3] 清算地图")
         liq_wall_miss = ctx.get('liq_wall_missing', liq_wall==0)
         liq_pool_miss = ctx.get('liq_pool_missing', liq_pool==0)
-        if liq_wall_miss or liq_pool_miss:
-            lines.append(f"  ⚠️ 清算数据待刷新（brahma_robot每6H更新）")
-            lines.append(f"  墙↑{'待刷新' if liq_wall_miss else f'${liq_wall:,.0f}({wall_pct:+.1f}%)'} 池↓{'待刷新' if liq_pool_miss else f'${liq_pool:,.1f}'}")
-        else:
-            lines.append(f"  墙↑${liq_wall:,.0f}({wall_pct:+.1f}%) 池↓${liq_pool:,.1f}({'已穿✅' if pool_breached else f'{pool_pct:+.1f}%'})")
+        # 分别显示墙/池，哪个有数据显示哪个
+        wall_str = f"${liq_wall:,.{fmt0}f}({wall_pct:+.1f}%)" if not liq_wall_miss else "待刷新⚠️"
+        pool_str = f"${liq_pool:,.{fmt0}f}({'已穿✅' if pool_breached else f'{pool_pct:+.1f}%'})" if not liq_pool_miss else "待刷新⚠️"
+        src_note = "（heatmap实时）" if (not liq_wall_miss or not liq_pool_miss) and (liq_wall>0 or liq_pool>0) else ""
+        if liq_wall_miss and liq_pool_miss:
+            lines.append(f"  ⚠️ 清算数据待robot刷新")
+        lines.append(f"  墙↑{wall_str} 池↓{pool_str}{src_note}")
         lines.append(f"  路径: {ctx.get('easiest_path','—')}")
         if gex_zf > 0:
             lines.append(f"  GEX_ZF=${gex_zf:,.0f} {'⚠️负Gamma波动放大' if px < gex_zf else '✅正Gamma稳定区'}")

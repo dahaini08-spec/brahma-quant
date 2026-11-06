@@ -246,7 +246,51 @@ def heal_macro() -> bool:
 # 主逻辑
 # ══════════════════════════════════════════════════════
 
+def _check_field_values():
+    """
+    [P1修复 2026-11-06 苏摩111] 字段值检测
+    data_self_heal原只检查文件存在性/时效，不检查字段值
+    结构性盲区：state存在但liq_wall=0 → 系统误判"正常"
+    """
+    import json, sys
+    try:
+        spec = importlib.util.spec_from_file_location('push_hub', BASE/'scripts'/'push_hub.py')
+        ph = importlib.util.module_from_spec(spec); spec.loader.exec_module(ph)
+    except Exception:
+        ph = None
+
+    issues = []
+    for sym in ['btc', 'eth']:
+        st_path = DATA / f'brahma_state_{sym}.json'
+        if not st_path.exists():
+            continue
+        try:
+            st = json.load(open(st_path))
+            liq_wall = float(st.get('liq_short', 0) or 0)
+            liq_pool = float(st.get('liq_long',  0) or 0)
+            hurst    = float(st.get('hurst', 0) or 0)
+            if liq_wall == 0 and liq_pool == 0:
+                issues.append(f'{sym.upper()} liq_wall/liq_pool=0（清算结构缺失，影响D3/Step11）')
+            if hurst == 0:
+                issues.append(f'{sym.upper()} hurst=0（Hurst指数未计算，影响D7）')
+        except Exception as e:
+            issues.append(f'{sym.upper()} state读取失败: {e}')
+
+    if issues:
+        msg = '⚠️ 梵天维度字段值异常（自愈盲区）:\n' + '\n'.join(f'  • {i}' for i in issues)
+        msg += '\n\n处理建议: 等brahma_robot下次刷新，或手动运行 oi_heatmap_builder.py'
+        log(msg)
+        if ph:
+            try:
+                ph.push_jarvis(msg, priority='P2', source='data_self_heal', dedup_key='field_zero_warn', dedup_ttl=3600)
+            except Exception:
+                pass
+
+
 def main():
+    if _should_skip():
+        _check_field_values()
+        print("[data_self_heal] 全部数据新鲜，跳过"); import sys; sys.exit(0)
     t0 = time.time()
     log('=== 梵天数据自愈启动 ===')
 
