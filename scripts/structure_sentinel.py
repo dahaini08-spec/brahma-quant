@@ -366,6 +366,110 @@ def sense_btc_eth() -> list[dict]:
     except Exception as _oi8_e:
         print(f'[sentinel] D8_OI_SPIKE失败: {_oi8_e}', file=sys.stderr)
 
+    # ── [2026-11-06 苏摩111] 四个预判缺口封印 ──────────────────────────────
+    # 根因：11-05止损事故完整根因链 = 下列四个信号均未推送
+
+    # ── 缺口①: OI量价背离（顶部提前12H预警）────────────────────────
+    # 价格创新高 + OI不创新高 = 空头止损推涨末段 = 顶部
+    try:
+        _k1h_d = _fetch(
+            f'https://fapi.binance.com/fapi/v1/klines'
+            f'?symbol={sym_full}&interval=1h&limit=24'
+        )
+        _oi_d = _fetch(
+            f'https://fapi.binance.com/futures/data/openInterestHist'
+            f'?symbol={sym_full}&period=1h&limit=24'
+        )
+        if _k1h_d and _oi_d and len(_k1h_d) >= 12 and len(_oi_d) >= 12:
+            _px_vals  = [float(x[4]) for x in _k1h_d]
+            _oi_vals  = [float(x['sumOpenInterest']) for x in _oi_d]
+            _px_max6  = max(_px_vals[-6:]);  _px_max12 = max(_px_vals[-12:])
+            _oi_max6  = max(_oi_vals[-6:]);  _oi_max12 = max(_oi_vals[-12:])
+            # 近6H价格新高 但 OI未创新高 = 背离
+            _px_new_high = _px_max6 >= _px_max12 * 0.999
+            _oi_no_high  = _oi_max6 < _oi_max12 * 0.998
+            if _px_new_high and _oi_no_high:
+                _div_pct = round((_oi_max12 - _oi_max6) / _oi_max12 * 100, 2)
+                triggers.append({
+                    'sym': sym, 'dim': 'D9_OI_DIVERGE', 'price': price,
+                    'title': f'⚠️ {sym} OI量价背离预警！价格新高但OI落{_div_pct:.2f}%',
+                    'detail': f'6H价格高=${_px_max6:,.0f} OI低于12H高{_div_pct:.2f}% = 空头止损推涨末段，减仓预警',
+                    'priority': 'HIGH',
+                })
+    except Exception as _d9e:
+        print(f'[sentinel] D9_OI_DIVERGE失败: {_d9e}', file=sys.stderr)
+
+    # ── 缺口②: 4H OI<-3% 止多警报 ────────────────────────────────────
+    # 单朹4H OI下降>3% = 機构去杠杆事件 = 立即止损所有多单
+    try:
+        _oi4h = _fetch(
+            f'https://fapi.binance.com/futures/data/openInterestHist'
+            f'?symbol={sym_full}&period=4h&limit=3'
+        )
+        if _oi4h and len(_oi4h) >= 2:
+            _oi4h_vals = [float(x['sumOpenInterest']) for x in _oi4h]
+            _oi4h_chg  = (_oi4h_vals[-1] - _oi4h_vals[-2]) / _oi4h_vals[-2] * 100
+            if _oi4h_chg < -3.0:
+                triggers.append({
+                    'sym': sym, 'dim': 'D10_OI_4H_CRASH', 'price': price,
+                    'title': f'🚨 {sym} 4H OI急降{_oi4h_chg:.2f}%！机构去杠杆事件',
+                    'detail': f'4H OI变化{_oi4h_chg:.2f}% < -3%阈值 = 履历级大规模平仓 → 立即止损所有多单！',
+                    'priority': 'CRITICAL',
+                })
+    except Exception as _d10e:
+        print(f'[sentinel] D10_OI_4H_CRASH失败: {_d10e}', file=sys.stderr)
+
+    # ── 缺口③: LSR单小时变化率>5% 加速信号 ─────────────────────────────
+    # 散户LSR单小时急升>5% = 散户恐慰追多 = 下跌加速信号
+    try:
+        _lsr_hist = _fetch(
+            f'https://fapi.binance.com/futures/data/globalLongShortAccountRatio'
+            f'?symbol={sym_full}&period=1h&limit=4'
+        )
+        if _lsr_hist and len(_lsr_hist) >= 2:
+            _lsr_vals = [round(float(x['longAccount'])*100, 1) for x in _lsr_hist]
+            _lsr_delta = _lsr_vals[-1] - _lsr_vals[-2]  # 单小时变化
+            _lsr_delta2= _lsr_vals[-1] - _lsr_vals[0]   # 3小时内累计
+            if _lsr_delta >= 5.0 or _lsr_delta2 >= 8.0:
+                triggers.append({
+                    'sym': sym, 'dim': 'D11_LSR_SPIKE', 'price': price,
+                    'title': f'⚠️ {sym} 散户LSR急升+{_lsr_delta:.1f}%/H！恐慷追多加速',
+                    'detail': (
+                        f'散户LSR: {" → ".join(str(v) for v in _lsr_vals)}'
+                        f' | 1H内+{_lsr_delta:.1f}% 3H累计+{_lsr_delta2:.1f}%'
+                        f' = 散户大量涌入做多 = 主力猎杀燃料被充'
+                    ),
+                    'priority': 'HIGH',
+                })
+    except Exception as _d11e:
+        print(f'[sentinel] D11_LSR_SPIKE失败: {_d11e}', file=sys.stderr)
+
+    # ── 缺口④: 5M Taker<0.7实时推送 ─────────────────────────────────────
+    # 单根Taker<0.7 = 机构主动砖盘 = 方向转空最强信号
+    try:
+        _tk5m = _fetch(
+            f'https://fapi.binance.com/futures/data/takerlongshortRatio'
+            f'?symbol={sym_full}&period=5m&limit=6'
+        )
+        if _tk5m:
+            _tk_vals = [round(float(x.get('buySellRatio', 1)), 3) for x in _tk5m]
+            _tk_last  = _tk_vals[-1]
+            _tk_min2  = min(_tk_vals[-2:])  # 最近2根最小值
+            if _tk_min2 < 0.70:
+                triggers.append({
+                    'sym': sym, 'dim': 'D12_TAKER_EXTREME', 'price': price,
+                    'title': f'🔴 {sym} Taker={_tk_last}极端！机构主动砖盘',
+                    'detail': (
+                        f'5M Taker序列: {_tk_vals}'
+                        f' | 最小={_tk_min2} < 0.70阈值'
+                        f' = 每100U主动买对应{round(1/_tk_min2*100):.0f}U主动卖'
+                        f' = 机构砖盘中，运行1H收盘后确认方向'
+                    ),
+                    'priority': 'CRITICAL',
+                })
+    except Exception as _d12e:
+        print(f'[sentinel] D12_TAKER_EXTREME失败: {_d12e}', file=sys.stderr)
+
     return triggers
 
 

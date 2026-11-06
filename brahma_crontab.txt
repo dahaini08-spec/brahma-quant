@@ -41,7 +41,8 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # 7维感知: Hurst越区/LSR拥挤/CVD突破/价格触碰止损墙+支撑池
 # 轻量(<3s)，只读已有state，满足条件自动推送VIP触发通知
 # 不重跑80维分析，不增加大CPU负担
-# [TRIM2 2026-10-04] 结构哨兵合并到autonomous_loop || 2,17,32,47 * * * * cd /root/.openclaw/workspace/trading-system && timeout 25 python3 scripts/structure_sentinel.py >> logs/structure_sentinel.log 2>&1
+# [TRIM2 2026-10-04] 结构哨兵 || [2026-11-06 苏摩111 重新启用：D9~D12四维预判缺口封印]
+2,17,32,47 * * * * cd /root/.openclaw/workspace/trading-system && timeout 25 python3 scripts/structure_sentinel.py >> logs/structure_sentinel.log 2>&1
 5,35 * * * * cd /root/.openclaw/workspace/trading-system && timeout 45 python3 scripts/breakout_watch.py >> logs/breakout_watch.log 2>&1  # [2.0 果蝇独立巡检 15min]
 # ============================================================
 # 候选池生成 — :05和:35
