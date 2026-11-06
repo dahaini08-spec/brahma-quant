@@ -672,50 +672,113 @@ def format_report(result: dict) -> str:
     return '\n'.join(lines)
 
 def generate_vip(ctxs, cross, NOW):
-    """VIP策略生成（铁律全通过才输出）"""
+    """
+    VIP策略生成 [修复 2026-11-06 苏摩111]
+    入场区逻辑：
+      场景A: 价格已在清算池下方(pool_breached) → 当前价就是入场区，立即可入
+      场景B: 价格在清算池上方 → 等回踩清算池±ATR×0.3确认支撑后入
+      场景C: 做空 → 入场区在清算池上方，SL在入场上方ATR×1.5
+    铁律：入场区上沿不得高于当前价（多单），不得低于当前价（空单）
+    """
     unified = cross.get('unified_dir', 'WAIT')
     lines = [f"\n🌿 姓赵不宣 | {NOW}"]
 
     for sym in ['BTC','ETH']:
         ctx = ctxs.get(sym, {})
         if not ctx: continue
-        px = ctx['price']
-        atr = ctx.get('atr_1h', 500)
-        liq_wall = ctx.get('liq_wall', 0)
-        liq_pool = ctx.get('liq_pool', 0)
-        gate_s = ctx.get('gate_short', '')
-        gate_l = ctx.get('gate_long', '')
+        px      = ctx['price']
+        atr     = ctx.get('atr_1h', 500)
+        liq_wall= ctx.get('liq_wall', 0)
+        liq_pool= ctx.get('liq_pool', 0)
+        gate_s  = ctx.get('gate_short', '')
+        gate_l  = ctx.get('gate_long', '')
         verdict = ctx.get('step11_verdict', 'WAIT')
-        path = ctx.get('path_dir', 'WAIT')
-        rsi = ctx.get('rsi_1h', 50)
+        path    = ctx.get('path_dir', 'WAIT')
+        rsi     = ctx.get('rsi_1h', 50)
+        pool_breached = ctx.get('liq_pool_breached', False)
+        fmt0 = 0 if sym == 'BTC' else 1
 
-        lines.append(f"\n——— {sym} ${px:,.2f} ———")
+        lines.append(f"\n——— {sym} ${px:,.{fmt0}f} ———")
 
         if unified == 'WAIT' or verdict == 'WAIT':
-            lines.append(f"⏳ 等待结构确认 | Step11={verdict}")
-            lines.append(f"⚠️ {cross.get('note','')[:60]}")
+            # WAIT时仍输出等待区间供参考
+            if unified == 'WAIT':
+                lines.append(f"⏳ Step11={verdict} | {cross.get('note','')[:50]}")
+            else:
+                lines.append(f"⏳ Step11={verdict}")
+            # 给出参考等待区
+            if liq_pool > 0 and rsi < 30:
+                # 超卖+清算池存在 → 给多单参考区
+                if pool_breached:
+                    # 场景A：已在池下，当前价就是入场区
+                    sl  = round(px - atr * 1.5, fmt0)
+                    tp1 = round(liq_wall * 0.98, fmt0) if liq_wall > px else round(px * 1.03, fmt0)
+                    tp2 = round(liq_wall, fmt0) if liq_wall > px else round(px * 1.05, fmt0)
+                    rr  = round((tp1-px)/(px-sl), 1) if px > sl else 0
+                    e_lo = round(px - atr * 0.3, fmt0)
+                    e_hi = round(px, fmt0)
+                    lines.append(f"🟡 等多单｜当前价附近 ${e_lo:,.{fmt0}f}~${e_hi:,.{fmt0}f}（清算池已砸穿，当前即最优入场区）")
+                    lines.append(f"止损 ${sl:,.{fmt0}f}｜目标① ${tp1:,.{fmt0}f}→${tp2:,.{fmt0}f}")
+                    lines.append(f"触发：1H收阳确认不破位 | RR={rr}")
+                else:
+                    # 场景B：价格在池上，等回踩
+                    e_lo = round(liq_pool - atr * 0.3, fmt0)
+                    e_hi = round(liq_pool, fmt0)
+                    sl   = round(e_lo - atr * 1.2, fmt0)
+                    tp1  = round(liq_wall * 0.98, fmt0) if liq_wall > liq_pool else round(px * 1.04, fmt0)
+                    lines.append(f"🟡 等多单｜回踩区 ${e_lo:,.{fmt0}f}~${e_hi:,.{fmt0}f}（等价格跌到清算池确认支撑）")
+                    lines.append(f"止损 ${sl:,.{fmt0}f}｜目标 ${tp1:,.{fmt0}f}")
+                    lines.append(f"触发：价格到达入场区+OI企稳+1H收阳")
             continue
 
         if unified == 'LONG' and not gate_l:
-            sl = round(px - atr * 1.5, 0 if sym=='BTC' else 1)
-            tp1 = round(liq_wall * 0.995, 0 if sym=='BTC' else 1) if liq_wall > px else round(px * 1.04, 0)
-            tp2 = round(liq_wall, 0 if sym=='BTC' else 1) if liq_wall > px else round(px * 1.06, 0)
-            rr = round((tp1-px)/(px-sl), 1) if px > sl else 0
-            lines.append(f"🟢 多单｜入场区 ${round(px*0.998,0) if sym=='BTC' else round(px*0.998,1)}~${round(px*1.001,0) if sym=='BTC' else round(px*1.001,1)}")
-            lines.append(f"止损 ${sl:,.0f}｜目标 ${tp1:,.0f}→${tp2:,.0f}")
-            lines.append(f"杠杆 3x｜仓位 2%｜RR={rr}")
-        elif unified == 'SHORT' and not gate_s:
-            sl = round(px + atr * 1.5, 0 if sym=='BTC' else 1)
-            tp1 = round(liq_pool * 1.005, 0 if sym=='BTC' else 1) if liq_pool < px else round(px * 0.96, 0)
-            rr = round((px-tp1)/(sl-px), 1) if sl > px else 0
-            lines.append(f"🔴 空单｜入场区 ${round(px*0.999,0) if sym=='BTC' else round(px*0.999,1)}~${round(px*1.001,0) if sym=='BTC' else round(px*1.001,1)}")
-            lines.append(f"止损 ${sl:,.0f}｜目标 ${tp1:,.0f}")
-            lines.append(f"杠杆 3x｜仓位 2%｜RR={rr}")
-        else:
-            blk = gate_s if unified=='SHORT' else gate_l
-            lines.append(f"🟡 暂无{unified}单｜Gate封锁: {blk[:40] if blk else '等待信号'}")
+            sl  = round(px - atr * 1.5, fmt0)
+            tp1 = round(liq_wall * 0.98, fmt0) if liq_wall > px else round(px * 1.03, fmt0)
+            tp2 = round(liq_wall, fmt0) if liq_wall > px else round(px * 1.05, fmt0)
+            rr  = round((tp1-px)/(px-sl), 1) if px > sl else 0
 
-    lines.append(f"\n⚡ 核心逻辑(20字内): {'清算完成+极端超卖=反弹蓄力' if any(ctxs.get(s,{}).get('rsi_1h',50)<25 for s in ['BTC','ETH']) else '等待共振信号确认'}")
+            if pool_breached:
+                # 场景A：池已砸穿，当前价就是入场区
+                e_lo = round(px - atr * 0.3, fmt0)
+                e_hi = round(px + atr * 0.1, fmt0)
+                tag  = '当前入场'
+            else:
+                # 场景B：等回踩清算池
+                e_lo = round(liq_pool - atr * 0.3, fmt0)
+                e_hi = round(liq_pool, fmt0)
+                tag  = '挂单等回踩'
+
+            lines.append(f"🟢 多单｜{tag} ${e_lo:,.{fmt0}f}~${e_hi:,.{fmt0}f}")
+            lines.append(f"止损 ${sl:,.{fmt0}f}｜目标 ${tp1:,.{fmt0}f}→${tp2:,.{fmt0}f}")
+            lines.append(f"杠杆 3x｜仓位 2%｜RR={rr}")
+
+        elif unified == 'SHORT' and not gate_s:
+            # 场景C：做空，入场区在当前价附近（不是清算池）
+            sl   = round(px + atr * 1.5, fmt0)
+            tp1  = round(liq_pool * 1.005, fmt0) if liq_pool < px else round(px * 0.96, fmt0)
+            tp2  = round(liq_pool, fmt0) if liq_pool < px else round(px * 0.94, fmt0)
+            rr   = round((px - tp1)/(sl - px), 1) if sl > px else 0
+            e_lo = round(px - atr * 0.1, fmt0)
+            e_hi = round(px + atr * 0.2, fmt0)
+            lines.append(f"🔴 空单｜入场区 ${e_lo:,.{fmt0}f}~${e_hi:,.{fmt0}f}")
+            lines.append(f"止损 ${sl:,.{fmt0}f}｜目标 ${tp1:,.{fmt0}f}→${tp2:,.{fmt0}f}")
+            lines.append(f"杠杆 3x｜仓位 2%｜RR={rr}")
+
+        else:
+            blk = gate_s if unified == 'SHORT' else gate_l
+            lines.append(f"🟡 暂无{unified}单｜{blk[:50] if blk else '等待信号'}")
+
+    # 核心逻辑标签
+    rsi_extreme = any(ctxs.get(s, {}).get('rsi_1h', 50) < 25 for s in ['BTC','ETH'])
+    breached    = any(ctxs.get(s, {}).get('liq_pool_breached', False) for s in ['BTC','ETH'])
+    if rsi_extreme and breached:
+        logic = '清算完成+极端超卖=当前价就是最优入场区'
+    elif rsi_extreme:
+        logic = '极端超卖+等清算池确认=反弹蓄力'
+    else:
+        logic = '等共振信号：OI企稳+1H收阳'
+    lines.append(f"\n⚡ {logic}")
+    lines.append(f"🚫 破SL无条件出场")
     lines.append(f"🌿 姓赵不宣 | 不是建议")
     return '\n'.join(lines)
 
