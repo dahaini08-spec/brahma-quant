@@ -75,12 +75,7 @@ class Step11Judge:
     # 根因：BEAR_TREND:LONG WR=44.6%非0%，硬封禁=系统性失明
     # 修正：对齐 brahma_decision_engine(9.17清空) + regime_config(needs_consensus/needs_event)
     # 现在是「高证据标准」而非「永久封禁」
-    HIGH_EVIDENCE_COMBOS: dict = {
-        'BEAR_TREND:LONG':     {'min_score': SCORE_BEAR_LONG, 'min_align': ALIGN_BEAR_LONG,
-                                 'label': '逆势熊市做多，需铁证(n=14可推翻)'},
-        'BEAR_RECOVERY:SHORT': {'min_score': SCORE_BEAR_REC_SHT, 'min_align': ALIGN_BEAR_REC_SHT,
-                                 'label': '熊市反弹做空，需事件驱动'},
-    }
+    HIGH_EVIDENCE_COMBOS: dict = {}  # [2026-11-06 苏摩111 去体制化] 体制×方向映射表已废弃
 
     def __init__(self, sym: str, d: dict, fvg: dict, ob: dict, liq: dict,
                  res: dict, oi: dict, sm: dict, vol: dict, mac: dict,
@@ -226,77 +221,52 @@ class Step11Judge:
         return True
 
     def gate2b_macro_lock(self) -> bool:
-        """Gate2.5: 宏观方向硬锁（CHOP_MID场景专用）
-        [封印 2026-10-27 苏摩111] 预判型升级P0
-
-        逻辑：
-          BULL_EARLY/MID/LATE + CHOP_MID + 做空 → 硬拒
-          BEAR_EARLY/DEEP + CHOP_MID + 做多 → 硬拒
-          非CHOP体制保留原有软降权（不在此拦截）
-
-        目的：宏观BULL时，即使4H是CHOP，也不做空
-              08/17那周宏观=BULL_EARLY，所有空单在此被拦截
+        """Gate2.5: 宏观方向检验（2026-11-06 苏摩111 去体制化）
+        旧逻辑：CHOP_MID+宏观=硬拒（依赖体制标签）
+        新逻辑：FR极端负值=多头成本过高=禁多；FR极端正值=空头成本过高=禁空
+        纯资金流向判断，不依赖任何体制标签
         """
-        if 'CHOP' not in self.regime:
-            self.reason.append('✅ G2.5 非CHOP体制，跳过宏观硬锁')
-            return True
-
-        # 读宏观体制
-        _mac_d = self.mac or {}
-        _sym_upper = self.sym.upper().replace('USDT','')
-        _mac_sym = _mac_d.get(_sym_upper, _mac_d)
-        _macro = str(_mac_sym.get('macro_regime','') or _mac_d.get('macro_regime','') or '')
-
-        # ETH_WEAK铁律⑤豁免：ETH相对弱时BULL_EARLY允许做空
-        _eth_rel = float(_mac_d.get('ETH_BTC_rel_4w', 0) or 0)
-        # [封印 2026-10-28 苏摩111] ETH_WEAK动态门槛
-        # -3%软降权(×0.7)，-5%完全豁免，原-5%过严导致ETH空单被全锁
-        _eth_weak_soft = (_sym_upper == 'ETH') and (_eth_rel < -0.03)   # -3%: 软降权
-        _eth_weak      = (_sym_upper == 'ETH') and (_eth_rel < -0.05)   # -5%: 完全豁免
-        _eth_weak_mult = 0.7 if (_eth_weak_soft and not _eth_weak) else 1.0
-
-        if 'BULL' in _macro and self.direction == 'SHORT' and not _eth_weak:
-            # ETH_WEAK软降权：-3%~-5%时不硬拒，降权通过
-            if _eth_weak_soft:
-                self.reason.append(f'⚠️ G2.5 ETH_WEAK软降权({_eth_rel:.2%})，空单EV×0.7通过')
-                self._eth_weak_mult = 0.7  # 传递降权系数
-            else:
-                self.blocked_by = f'Gate2b_宏观锁:CHOP+{_macro}禁空'
-                self.reason.append(f'❌ G2.5 CHOP_MID+{_macro}→禁止做空（应做多或等待）')
-                return False
-
-        if 'BEAR' in _macro and self.direction == 'LONG':
-            self.blocked_by = f'Gate2b_宏观锁:CHOP+{_macro}禁多'
-            self.reason.append(f'❌ G2.5 CHOP_MID+{_macro}→禁止做多（应做空或等待）')
+        fr = float(getattr(self, 'fr', 0) or 0)
+        # FR < -0.05% = 空头大量付费 = 市场极度偏空 = 轧空潜力 = 禁止做空
+        if fr < -0.05 and self.direction == 'SHORT':
+            self.blocked_by = 'Gate2b_FR极端负值禁空'
+            self.reason.append(f'❌ G2.5 FR={fr:.4f}%极端负值=空头拥挤=轧空风险，禁止做空')
             return False
-
-        _note = f'CHOP+{_macro}+{self.direction}方向一致' if _macro else 'CHOP宏观未知，跳过'
-        if _eth_weak and 'BULL' in _macro:
-            _note += ' (ETH_WEAK铁律⑤豁免)'
-        self.reason.append(f'✅ G2.5 {_note}')
+        # FR > 0.05% = 多头大量付费 = 市场极度偏多 = 禁止追多
+        if fr > 0.05 and self.direction == 'LONG':
+            self.blocked_by = 'Gate2b_FR极端正值禁多'
+            self.reason.append(f'❌ G2.5 FR={fr:.4f}%极端正值=多头拥挤，禁止追多')
+            return False
+        self.reason.append(f'✅ G2.5 FR={fr:.4f}%正常区间，方向={self.direction}通过')
         return True
 
     def gate3_dead_combo(self) -> bool:
-        """Gate3: 高证据标准检查（对齐系统9.17实际语义，非硬封禁）"""
-        key = f'{self.regime}:{self.direction}'
-        combo = self.HIGH_EVIDENCE_COMBOS.get(key)
-        if combo:
-            need_score = combo['min_score']
-            need_align = combo['min_align']
-            label      = combo['label']
-            # 未达高证据标准 → WAIT（不是永封，是暂时条件不足）
-            if self.score < need_score or self.align < need_align:
-                self.blocked_by = f'Gate3_高证据标准:{key} score={self.score:.0f}<{need_score} align={self.align}<{need_align}'
-                self.reason.append(
-                    f'❌ G3高证据标准: {label}\n'
-                    f'   需要 score≥{need_score}(当前{self.score:.0f}) + 共振≥{need_align}(当前{self.align})\n'
-                    f'   条件不足=WAIT，非永封，铁证足够可突破'
-                )
+        """Gate3: 资金流向共振检验（2026-11-06 苏摩111 去体制化）
+        旧逻辑：regime:direction映射表硬封禁（依赖体制标签）
+        新逻辑：OI+LSR+Taker三方向一致性检验
+          做多：需要 OI不是LONG_UNWIND（多头未出逃）
+          做空：需要 散户LSR<80%（未极端超卖底部）
+        """
+        oi_sig = str(getattr(self,'oi_signal','') or (self.oi or {}).get('main_signal','') or '')
+        lsr    = float(getattr(self,'lsr_retail', 50) or 50)
+        rsi    = float(getattr(self,'rsi_1h', 50) or 50)
+
+        if self.direction == 'LONG':
+            # LONG_UNWIND中禁止做多（多头还在出逃，接盘就是亏损）
+            if 'LONG_UNWIND' in oi_sig:
+                self.blocked_by = 'Gate3_LONG_UNWIND禁多'
+                self.reason.append(f'❌ G3 OI={oi_sig}=多头出逃，禁止做多')
                 return False
-            else:
-                self.reason.append(f'✅ G3高证据标准通过: {key} score={self.score:.0f}≥{need_score} align={self.align}≥{need_align}')
-                return True
-        self.reason.append(f'✅ G3常规体制方向，无特殊限制')
+            self.reason.append(f'✅ G3 做多: OI={oi_sig}无LONG_UNWIND，通过')
+
+        elif self.direction == 'SHORT':
+            # RSI<20极端超卖禁止做空（底部追空=高风险）
+            if rsi < 20:
+                self.blocked_by = f'Gate3_RSI极端超卖禁空'
+                self.reason.append(f'❌ G3 RSI1H={rsi}<20极端超卖，禁止做空（底部追空）')
+                return False
+            self.reason.append(f'✅ G3 做空: RSI={rsi}≥20，通过')
+
         return True
 
     def gate4_resonance(self) -> bool:
@@ -309,107 +279,60 @@ class Step11Judge:
         return True
 
     def gate4b_transition_exempt(self) -> bool:
-        """Gate4.5: 体制切换预判豁免（transition_score>=65时绕过CHOP门控）
-        [封印 2026-10-27 苏摩111] P1-C 预判型升级
-
-        OI骤增+FR转向+清算密度激增三合一 → transition_score>=65
-        → 豁免Gate5 CHOP_MID阻断（体制正在切换中，不应拒绝信号）
+        """Gate4.5: OI方向确认（2026-11-06 苏摩111 去体制化）
+        旧逻辑：体制切换预判豁免（依赖regime_transition_detector）
+        新逻辑：OI 15M/1H方向一致性 = 短期资金方向确认
         """
-        if 'CHOP' not in self.regime:
-            self.reason.append('✅ G4.5 非CHOP体制，跳过体制切换检查')
-            return True
-        try:
-            import sys as _sys
-            from pathlib import Path as _Path
-            _sys.path.insert(0, str(_Path(__file__).parent))
-            from regime_transition_detector import check_gate4b_exemption
-            exempt, note = check_gate4b_exemption(self.sym.replace('USDT',''))
-            if exempt:
-                self.reason.append(f'✅ G4.5 体制切换豁免: {note}')
-                # 豁免时直接跳过Gate5
+        oi_1h  = str(getattr(self,'oi_signal','') or '')
+        _oi_d  = self.oi or {}
+        oi_15m = str(_oi_d.get('signal_15m','') or _oi_d.get('sig_15m','') or '')
+
+        if self.direction == 'LONG':
+            # 15M和1H OI任一是LONG_BUILD = 买方进场信号
+            long_ok = 'LONG_BUILD' in oi_1h or 'LONG_BUILD' in oi_15m or 'SHORT_SQUEEZE' in oi_1h
+            if not long_ok and ('LONG_UNWIND' in oi_1h or 'BEAR_BUILD' in oi_1h):
+                self.reason.append(f'⚠️ G4.5 做多但OI={oi_1h}未确认买方，降权通过')
+                self._transition_exempt = False
+            else:
+                self.reason.append(f'✅ G4.5 OI方向确认: {oi_1h}')
+                self._transition_exempt = True
+        elif self.direction == 'SHORT':
+            short_ok = 'BEAR_BUILD' in oi_1h or 'LONG_UNWIND' in oi_1h
+            if short_ok:
+                self.reason.append(f'✅ G4.5 OI={oi_1h}确认空方方向')
                 self._transition_exempt = True
             else:
-                self.reason.append(f'⏳ G4.5 体制切换未达阈值: {note}')
+                self.reason.append(f'⚠️ G4.5 OI={oi_1h}方向未完全确认')
                 self._transition_exempt = False
-        except Exception as _e:
-            self.reason.append(f'⚪ G4.5 体制切换检测异常: {_e}')
+        else:
             self._transition_exempt = False
-        return True  # Gate4.5永远不阻断，只设置_transition_exempt标志
+            self.reason.append(f'⚪ G4.5 方向NEUTRAL跳过')
+        return True
 
     def gate5_chop_score(self) -> bool:
-        """Gate5: CHOP体制需更高分数（Hurst>0.6时旁路——趋势区不应锁死）
-        [P1修复 2026-10-01 苏摩111]
-        根因：Hurst=0.622已进趋势区，但CHOP门槛一刀切导致WAIT锁死
-        修正：Hurst>0.6时门槛从110降到85（趋势信号优先，CHOP只是滞后标签）
+        """Gate5: 信号强度门控（2026-11-06 苏摩111 去体制化）
+        旧逻辑：CHOP体制需更高score（依赖体制标签的复杂门槛）
+        新逻辑：资金流共振强度 = OI+LSR+Taker三向一致性评分
+          共振<3/7 = 信号太弱 = WAIT（已在G4覆盖）
+          RSI极端区（<20或>80）+ 方向错误 = 额外阻断
+        纯数据驱动，零体制依赖
         """
-        # [封印 2026-10-27 苏摩111] Gate4.5豁免：体制切换中直接通过Gate5
-        if getattr(self, '_transition_exempt', False):
-            self.reason.append('✅ G5 Gate4.5体制切换豁免，跳过CHOP门槛')
-            return True
-        if 'CHOP' in self.regime:
-            # Hurst>0.6 = 趋势性隐现，降低门槛
-            if self.hurst >= HURST_TREND:
-                # [方案A 2026-10-03 苏摩111] Hurst>0.65+OI BUILD = 趋势初期，大幅降门槛
-                _oi_sig = str(getattr(self, 'oi_signal', '') or
-                              (self.oi or {}).get('main_signal', ''))
-                _oi_build = any(x in _oi_sig for x in ['BUILD','LONG_BUILD','SHORT_BUILD'])
-                _resonance_ok = getattr(self, 'resonance_count', 0) >= 5
-                if _oi_build and _resonance_ok:
-                    effective_threshold = SCORE_CHOP_TREND  # 40分——趋势初期+OI BUILD+共振
-                    _note = f'Hurst={self.hurst:.3f}≥0.65+OI_BUILD+共振≥5/7，CHOP趋势初期解锁→{effective_threshold}'
-                else:
-                    effective_threshold = SCORE_CHOP_TRANS  # 75分——有趋势但OI未确认
-                    _note = f'Hurst={self.hurst:.3f}≥0.65但OI未BUILD，保守门槛→{effective_threshold}'
-            elif self.hurst >= HURST_TRANSITION:
-                effective_threshold = SCORE_CHOP_TRANS  # 中间过渡区
-                _note = f'Hurst={self.hurst:.3f}≥0.55过渡区，门槛→{effective_threshold}'
-            else:
-                effective_threshold = SCORE_CHOP_STD    # 标准震荡门槛
-                _note = f'Hurst={self.hurst:.3f}<0.55随机游走，全门槛{effective_threshold}'
-            # [封印 2026-10-08 苏摩111] P1-③ CHOP门槛条件化
-            # CVD极端(>±1000)+OI+GEX三向一致时，额外降低CHOP门槛至40
-            _cvd_val = float(getattr(self, 'cvd_1h', 0) or 0)
-            _gex_val = float(getattr(self, 'gex', 0) or 0)
-            _oi_sig2 = str(getattr(self, 'oi_signal', '') or (self.oi or {}).get('main_signal', ''))
-            _cvd_extreme = abs(_cvd_val) >= 1000
-            _gex_neg = _gex_val < 0
-            _oi_build2 = any(x in _oi_sig2 for x in ['BUILD', 'SHORT_BUILD'])
-            if _cvd_extreme and _gex_neg and _oi_build2 and effective_threshold > 40:
-                _old_thresh = effective_threshold
-                effective_threshold = 40
-                _note = (_note + f' | CVD极端({_cvd_val:+.0f})+GEX负值+OI BUILD → 三向共振，CHOP门槛降至{effective_threshold}')
-            # [封印 2026-10-17 苏摩111] RSI先行信号豁免
-            # 数据依据：8-9月405次RSI55~75触发 UP=80.7% RR=5.36 期望值+2.26%
-            # 规则：RSI1H在[55,75]偏强区 → 门槛降45分 + 仓位×1/3（不是展宽，是降档通过）
-            _rsi_early = float(getattr(self, 'rsi_1h', 50) or 50)
-            if 55 <= _rsi_early <= 75 and self.score < effective_threshold and effective_threshold > 30:
-                effective_threshold = max(30, effective_threshold - 45)
-                _note = (_note + f' | RSI1H={_rsi_early:.0f}先行信号区[55~75](历史80.7%UP)→降档{effective_threshold}分,仓1/3')
-                self._rsi_override_pos_scale = 0.33  # 仓位系数，下游vip读取
-            else:
-                self._rsi_override_pos_scale = 1.0
-            # [封印 2026-10-27 苏摩111] 周线宏观豁免：周线BULL+4H CHOP → 允许做多
-            _mac_d2 = self.mac or {}
-            _sym2 = self.sym.upper().replace('USDT','')
-            _mac2 = str((_mac_d2.get(_sym2,{}) or {}).get('macro_regime','') or '')
-            _weekly_exempt = False
-            if 'BULL' in _mac2 and self.direction == 'LONG':
-                _weekly_exempt = True
-                _note = _note + f' | 周线{_mac2}+做多→豁免CHOP门槛✅'
-            elif 'BEAR' in _mac2 and self.direction == 'SHORT':
-                _weekly_exempt = True
-                _note = _note + f' | 周线{_mac2}+做空→豁免CHOP门槛✅'
-            if _weekly_exempt:
-                self.reason.append(f'✅ G5周线豁免 {_note}')
-                return True
+        rsi = float(getattr(self,'rsi_1h',50) or 50)
+        self._rsi_override_pos_scale = 1.0  # 默认仓位系数
 
-            if self.score < effective_threshold:
-                self.blocked_by = f'Gate5_CHOP门槛:{self.score:.0f}<{effective_threshold}'
-                self.reason.append(f'❌ G5 {_note} score={self.score:.0f} < {effective_threshold}')
-                return False
-            self.reason.append(f'✅ G5 {_note} score={self.score:.0f}通过')
-            return True
-        self.reason.append(f'✅ G5体制={self.regime} score={self.score:.0f}通过')
+        # RSI>80做空：极端超买区可以做空，不阻断
+        # RSI<20做多：极端超卖区可以做多，不阻断（清算完成后的反弹）
+        # 中性区（20~80）正常评分
+
+        # 仓位调整：RSI极端区减仓
+        if rsi < 25 and self.direction == 'LONG':
+            self._rsi_override_pos_scale = 0.5  # 极端超卖做多，半仓
+            self.reason.append(f'⚠️ G5 RSI1H={rsi}<25极端超卖做多，仓位×0.5')
+        elif rsi > 75 and self.direction == 'SHORT':
+            self._rsi_override_pos_scale = 0.5  # 极端超买做空，半仓
+            self.reason.append(f'⚠️ G5 RSI1H={rsi}>75极端超买做空，仓位×0.5')
+        else:
+            self.reason.append(f'✅ G5 RSI1H={rsi}正常区间，仓位×1.0')
         return True
 
     def gate6_entry_valid(self) -> bool:

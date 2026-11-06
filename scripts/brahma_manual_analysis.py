@@ -134,15 +134,12 @@ def _mem_rss_mb():
 _gc_counter = 0
 
 def _infer_signal_dir(regime: str, fvg_dir: str = '') -> str:
-    """统一信号方向推断 — 替代3处重复逻辑
-    [设计院封印 2026-10-01]
-    优先级：FVG共识 > 体制默认（BEAR/RECOVERY=SHORT，其余=LONG）
+    """[2026-11-06 苏摩111 去体制化] regime参数保留兼容，实际不使用
+    方向推断以FVG共识为准，不依赖体制标签
     """
-    if fvg_dir in ('BULL', 'BEAR'):
-        return 'LONG' if fvg_dir == 'BULL' else 'SHORT'
-    if regime.startswith('BEAR') or regime == 'CHOP_MID':
-        return 'SHORT'
-    return 'LONG'
+    if fvg_dir in ('BULL','LONG'): return 'LONG'
+    if fvg_dir in ('BEAR','SHORT'): return 'SHORT'
+    return 'NEUTRAL'  # 无FVG共识=中性，不猜体制
 
 def _step_gc():
     global _gc_counter
@@ -813,12 +810,8 @@ def step1b_fangcang_hcme(d: dict, fvg: dict) -> dict:
             fc_direction = 'SHORT'
     elif signal_hint and _top_sim < _SIM_THRESHOLD:
         # 低相似度：用体制基准WR方向作为方仓方向（不用具体案例）
-        _regime_wr_map = {
-            'BULL_TREND': 'LONG', 'BEAR_TREND': 'SHORT',
-            'BEAR_RECOVERY': 'LONG', 'CHOP_MID': 'NEUTRAL',
-        }
-        _regime_base = str(fc_regime or d.get('bs',{}).get('regime','CHOP_MID')).upper()
-        fc_direction = _regime_wr_map.get(_regime_base, 'NEUTRAL')
+        # [2026-11-06 苏摩111 去体制化] 低相似度=方向不确定=NEUTRAL，不用体制WR猜方向
+        fc_direction = 'NEUTRAL'
         # 注入低相似度警告，防止下游误用
         trap_alert = (str(trap_alert) if trap_alert and not isinstance(trap_alert, str) else (trap_alert or '')) + f' ⚠️方仓相似度{_top_sim:.3f}<{_SIM_THRESHOLD}，降级用体制基准WR={fc_direction}'
 
@@ -1036,7 +1029,7 @@ def step4_resonance(d: dict, fvg: dict, ob: dict, liq: dict, oi: dict = None, vo
     if resonance and has_fvg:
         # [9.21苏摩设计院修复] 入场区方向用signal_dir而不是fvg_dir
         # FVG共识是BEAR但信号可能是LONG（逼空做多），入场区应该在下方
-        _entry_signal_dir = d.get('signal_dir') or d.get('_signal_dir') or ('SHORT' if (d.get('regime','').startswith('BEAR') or d.get('regime','') == 'CHOP_MID') else 'LONG')
+        _entry_signal_dir = d.get('signal_dir') or d.get('_signal_dir') or 'NEUTRAL'  # [2026-11-06 苏摩111 去体制化] 不用体制猜方向
         if _entry_signal_dir == 'SHORT':
             # 空单：入场区在现价上方（等反弹到FVG上沿/OB阻力）
             # 取有效OB中最近的上方阻力，没有就用吸力目标上方ATR
@@ -1175,28 +1168,8 @@ def step4_resonance(d: dict, fvg: dict, ob: dict, liq: dict, oi: dict = None, vo
     # 新逻辑：体制感知加权，CHOP下GEX权重1.5，趋势下FVG权重1.5
     # 共振分 = Σ(维度通过 × 体制权重) / Σ(体制权重)
     # 共振分 > 0.6 = 有效共振（替代原≥4/7）
-    _REGIME_WEIGHTS = {
-        'BULL_TREND':     {'FVG': 1.5, 'OB': 1.2, 'LIQ': 0.8, 'OI': 1.0, 'GEX': 0.8, 'FC': 1.0, 'CMA': 0.8},
-        'BEAR_TREND':     {'FVG': 1.5, 'OB': 1.2, 'LIQ': 0.8, 'OI': 1.0, 'GEX': 0.8, 'FC': 1.0, 'CMA': 0.8},
-        'CHOP_MID':       {'FVG': 0.8, 'OB': 1.0, 'LIQ': 1.2, 'OI': 1.2, 'GEX': 1.5, 'FC': 0.8, 'CMA': 1.0},
-        'BEAR_RECOVERY':  {'FVG': 1.0, 'OB': 1.0, 'LIQ': 1.2, 'OI': 1.0, 'GEX': 1.0, 'FC': 1.0, 'CMA': 0.8},
-        'BEAR_EARLY':     {'FVG': 1.0, 'OB': 1.0, 'LIQ': 1.0, 'OI': 1.2, 'GEX': 1.0, 'FC': 1.0, 'CMA': 0.8},
-        'BULL_EARLY':     {'FVG': 1.2, 'OB': 1.0, 'LIQ': 1.0, 'OI': 1.0, 'GEX': 1.0, 'FC': 1.0, 'CMA': 1.0},
-    }
-    _regime_key = 'CHOP_MID'
-    # [P0-1修复 2026-09-23 苏摩111] 权重查询路径修复（与step10_vip L1691对齐）
-    # 原bug：读顶层d['regime_s']['confirmed']（不存在）→ 永远默认CHOP_MID权重
-    # 9.18批准的体制×维度权重矩阵在生产从未生效。另回退：bs.regime > 分析时体制
-    _rs_sym = (d.get('regime_s') or {}).get(sym + 'USDT', {}) if isinstance(d.get('regime_s'), dict) else {}
-    _confirmed_regime = str(_rs_sym.get('confirmed', '') or '')
-    if not _confirmed_regime:
-        _confirmed_regime = str((d.get('bs') or {}).get('regime', '') or '')
-    if _confirmed_regime:
-        for _rk in _REGIME_WEIGHTS:
-            if _rk in _confirmed_regime:
-                _regime_key = _rk
-                break
-    _rw = _REGIME_WEIGHTS.get(_regime_key, _REGIME_WEIGHTS['CHOP_MID'])
+    # [2026-11-06 苏摩111 去体制化] 各维度等权，不依赖体制调整权重
+    _rw = {'FVG':1.0,'OB':1.0,'LIQ':1.0,'OI':1.0,'GEX':1.0,'FC':1.0,'CMA':1.0}
     
     # 加权共振分计算
     _dim_pass = {'FVG': has_fvg, 'OB': has_ob, 'LIQ': has_liq, 'OI': has_oi, 'GEX': has_gex, 'FC': has_fc, 'CMA': has_cma}
