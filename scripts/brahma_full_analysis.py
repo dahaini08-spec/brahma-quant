@@ -727,9 +727,13 @@ def format_report(result: dict, verbose: bool = False) -> str:
                 lines.append(f"  【推演】OI方向混乱 = 多空博弈激烈，等待确认")
 
         # ══ D6: LSR聪明钱 ══
-        lines.append(f"\n[D6] LSR聪明钱")
-        lines.append(f"  散户={lsr_r:.1f}%做多 大户账户={lsr_big:.1f}% 分歧={lsr_div:+.1f}pt")
-        lines.append(f"  → {ctx.get('lsr_note','')}")
+        lines.append(f"\n[D6] LSR聪明钱（三维全量）")
+        lsr_big_pos = ctx.get('lsr_big_pos', lsr_big)
+        lsr_sig     = ctx.get('lsr_signal', '')
+        div_pos     = round(lsr_big_pos - lsr_r, 1)
+        lines.append(f"  散户={lsr_r:.1f}%做多 | 大户账户={lsr_big:.1f}% | 大户仓位={lsr_big_pos:.1f}%")
+        lines.append(f"  分歧（账户-散户）={lsr_div:+.1f}pt  分歧（仓位-散户）={div_pos:+.1f}pt")
+        lines.append(f"  信号={lsr_sig or '—'} | {ctx.get('lsr_note','')}")
         if verbose:
             if lsr_r > 70:
                 lines.append(f"  【推演】散户{lsr_r:.0f}%做多 = 猎杀燃料充足（止损池在下方）")
@@ -750,7 +754,34 @@ def format_report(result: dict, verbose: bool = False) -> str:
         lines.append(f"  RSI: 15M={rsi15}{'🔥' if rsi15<20 else ''} | 1H={rsi1h}{'🔥' if rsi1h<20 else ''}({'已解锁做空' if rsi1h>25 else 'G3封锁做空'}) | 4H={rsi4h} | {rsi_trend}")
         macd_src = '实时' if ctx.get('macd_1h_realtime') else 'state'
         lines.append(f"  MACD1H={'金叉✅' if macd_h>0 else ('死叉❌' if macd_h<0 else '待计算⚠️')} hist={macd_h:.1f}[{macd_src}]")
-        lines.append(f"  BB1H pos={bb_pos:.3f} width={bb_w:.2f}%{'🔥压缩<5%' if bb_w<5 else ''}")
+        lines.append(f"  BB1H pos={bb_pos:.3f} width={bb_w:.2f}%{'🔥压缩' if bb_w<4 else ''}")
+        # ATR4H（SL参考）
+        atr4h = ctx.get('atr_4h', atr*2.7)
+        lines.append(f"  ATR4H=${atr4h:.0f}  SL4H≥${atr4h*1.5:.0f}")
+        # HAR-RV波动率预测
+        har_lo = ctx.get('har_rv_lo', 0); har_hi = ctx.get('har_rv_hi', 0)
+        if har_lo > 0 or har_hi > 0:
+            lines.append(f"  HAR-RV波动区间: ${har_lo:,.0f}~${har_hi:,.0f}")
+        else:
+            lines.append(f"  HAR-RV: 待计算（state未刷新）")
+        # Taker 5M最新
+        tk5m_raw = ctx.get('taker_5m', [])
+        if tk5m_raw and isinstance(tk5m_raw, list):
+            try:
+                tk5m_last = round(float(tk5m_raw[-1].get('buySellRatio',1)),3)
+                tk5m_prev = round(float(tk5m_raw[-3].get('buySellRatio',1)),3) if len(tk5m_raw)>=3 else tk5m_last
+                tk5m_trend = '↑买方加强' if tk5m_last>tk5m_prev*1.1 else ('↓卖方加强' if tk5m_last<tk5m_prev*0.9 else '→均衡')
+                lines.append(f"  Taker5M={tk5m_last} {tk5m_trend}  Taker1H={round(float(ctx.get('taker_1h',[{}])[-1].get('buySellRatio',1)),3) if ctx.get('taker_1h') else taker_1h}")
+            except: pass
+        # 盘口深度
+        depth_raw = ctx.get('depth', {})
+        if depth_raw and isinstance(depth_raw, dict):
+            try:
+                bids = depth_raw.get('bids', [])[:10]; asks = depth_raw.get('asks', [])[:10]
+                bvol = sum(float(x[1]) for x in bids); avol = sum(float(x[1]) for x in asks)
+                ba = round(bvol/avol,3) if avol>0 else 1
+                lines.append(f"  盘口BA={ba}({'买盘厚' if ba>1.5 else '卖压倒' if ba<0.67 else '均衡'})  买挂={bvol:.1f} 卖挂={avol:.1f}")
+            except: pass
         if verbose:
             # RSI背离判断
             if rsi15 > 50 and rsi1h < 45:
@@ -763,11 +794,19 @@ def format_report(result: dict, verbose: bool = False) -> str:
                 lines.append(f"  【推演】MACD金叉=短期动能翻正 → 支撑先行信号多方向")
 
         # ══ D8: 宏观 ══
-        lines.append(f"\n[D8] 宏观")
+        lines.append(f"\n[D8] 宏观 + 市场结构")
         fg = ctx.get('fear_greed',50); dom = ctx.get('btc_dom',60)
         fr_sig = ctx.get('fr_signal','')
+        regime_now = ctx.get('regime', 'UNKNOWN')
+        trend_now  = ctx.get('trend_type', '')
         lines.append(f"  FR={fr:.5f}% 4H均={ctx.get('fr_avg_4',0):.5f}% [{fr_sig}]")
-        lines.append(f"  恐贪={fg}{'😱<25极度恐慌' if fg<25 else '😊>75贪婪' if fg>75 else '→中性'} | BTC主导率={dom:.1f}%{'↑避险' if dom>62 else '↓山寨' if dom<55 else ''}")
+        lines.append(f"  恐贪={fg}{'😱<25极度恐慌' if fg<25 else '😊>75贪婪' if fg>75 else '→中性'} | BTC主导率={dom:.1f}%")
+        lines.append(f"  体制={regime_now}{'（仅展示，不参与Gate决策）' if regime_now!='UNKNOWN' else ''}{(' | 趋势='+trend_now) if trend_now else ''}")
+        h24=ctx.get('high_24h',0); l24=ctx.get('low_24h',0); v24=ctx.get('vol_24h',0)
+        if h24>0:
+            lines.append(f"  24H 高=${h24:,.{fmt0}f} 低=${l24:,.{fmt0}f} 幅={round((h24-l24)/l24*100,2)}% 量={v24/1e9:.2f}B")
+        idx = ctx.get('idx_price',0)
+        if idx>0: lines.append(f"  指数价=${idx:,.{fmt0}f} 基差={round((float(ctx['price'])-idx)/idx*100,3):+.3f}%")
         if verbose:
             if abs(fr) > 0.05:
                 lines.append(f"  【推演】FR={fr:.5f}%{'偏高=多头付资金费=追多成本高' if fr>0 else '偏低=空头付费=轧空动力强'}")
@@ -777,9 +816,32 @@ def format_report(result: dict, verbose: bool = False) -> str:
                 lines.append(f"  【推演】BTC主导率{dom:.1f}%>62% → 资金避险流入BTC，山寨相对弱")
 
         # ══ D9: Gate风控 ══
-        lines.append(f"\n[D9] Gate风控")
+        lines.append(f"\n[D9] Gate风控 + 综合评分")
+        score_val = ctx.get('score', 0)
+        sl_1h = ctx.get('sl_min_1h', round(atr*1.5,0))
+        sl_4h = ctx.get('sl_min_4h', 0)
+        dir_val = ctx.get('direction','?')
+        lines.append(f"  综合评分={score_val:.1f} | 方向={dir_val}")
+        lines.append(f"  SL最小: 1H≥${sl_1h:,.{fmt0}f}  4H≥${sl_4h:,.{fmt0}f}")
         lines.append(f"  做空: {'✅通过' if not gate_s else '🚨'+gate_s[:55]}")
         lines.append(f"  做多: {'✅通过' if not gate_l else '🚨'+gate_l[:55]}")
+        # 方仓HCME历史情境匹配
+        fc_sig = ctx.get('fc_sig',''); fc_sim = ctx.get('fc_sim', 0)
+        lines.append(f"  方仓HCME: {fc_sig if fc_sig else '—'}（相似度={fc_sim:.2f}）")
+        # CVD累积成交量差
+        cvd = ctx.get('cvd_1h', 0)
+        lines.append(f"  CVD1H={cvd:.0f}{'（采集器正常）' if cvd!=0 else '⚠️ CVD=0 待确认采集器'}")
+        # GEX
+        gex = ctx.get('gex_zf', 0)
+        lines.append(f"  GEX_ZF=${gex:,.{fmt0}f}{'⚠️负Gamma' if gex>0 and px<gex else '✅正Gamma' if gex>0 else '⚠️待刷新'}")
+        # FR历史趋势
+        fr_h = ctx.get('fr_hist', [])
+        if isinstance(fr_h, list) and len(fr_h) >= 3:
+            try:
+                fr_vals = [round(float(x.get('fundingRate',0))*100, 5) for x in fr_h[-4:]]
+                fr_dir = '↑升' if fr_vals[-1]>fr_vals[0] else '↓降' if fr_vals[-1]<fr_vals[0] else '→平'
+                lines.append(f"  FR历史近4期={fr_vals} {fr_dir}")
+            except: pass
         if verbose:
             if gate_s: lines.append(f"  【推演】做空被封锁原因: {gate_s[:80]}")
             if gate_l: lines.append(f"  【推演】做多被封锁原因: {gate_l[:80]}")
