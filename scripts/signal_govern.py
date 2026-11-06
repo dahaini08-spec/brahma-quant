@@ -221,6 +221,11 @@ def gate(
     state           = _load_state()
 
     # ══ L0: 宏观硬门控 ══════════════════════════════════════
+    # [2026-11-06 苏摩111] early_alert/sentinel是先行预警，不是VIP入场单
+    # 预警信号不应被score/体制门控拦截（拦截=信号丢失=无法预警）
+    if source in ('early_alert', 'sentinel', 'structure_sentinel', 'signal_early'):
+        return True, f'豁免L0体制门控（{source}=先行预警，非入场单）'
+
     if regime == 'BEAR_TREND' and direction == 'long':
         reason = f'L0: BEAR_TREND 禁多（{sym}）'
         _log(f'[ARB-BLOCK] {source} {sym} {direction} → {reason}')

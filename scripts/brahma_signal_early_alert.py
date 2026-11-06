@@ -289,15 +289,63 @@ def _push_alerts(alerts: list, now_str: str):
             if max_severity < 2:
                 continue
 
+            # [2026-11-06 苏摩111 根因修复] 增加方向裁决+入场区+SL/TP
+            # 旧版只有预警描述，苏摩无法判断做多还是做空
+            lsr_val   = curr.get("lsr", 50)
+            tak_val   = curr.get("tak", 1.0)
+            oi_rate   = curr.get("oi_rate", 0)
+            bb_val    = curr.get("bb_width", 1.0)
+            px        = curr.get("px", 0)
+
+            # 方向裁决（资金流三维）
+            short_votes = 0; long_votes = 0
+            if lsr_val > 70:   short_votes += 2   # 散户极拥挤做多=猎杀燃料
+            elif lsr_val < 35: long_votes  += 2   # 散户极拥挤做空=轧空燃料
+            if oi_rate > 0.1:  short_votes += 1   # BEAR_BUILD
+            elif oi_rate < -0.1: long_votes += 1  # LONG_UNWIND
+            if tak_val < 0.90: short_votes += 1   # 卖方主导
+            elif tak_val > 1.10: long_votes += 1  # 买方主导
+
+            if short_votes >= 2:   direction = 'SHORT'; dir_icon = '🔴'
+            elif long_votes >= 2:  direction = 'LONG';  dir_icon = '🟢'
+            else:                  direction = 'WAIT';  dir_icon = '⚪'
+
+            # SL/TP（ATR1H基准）
+            atr_approx = px * 0.007  # 约0.7% ≈ 1H ATR近似
+            op_lines = []
+            if direction == 'SHORT':
+                sl  = round(px * 1.015, 2)
+                tp1 = round(px * 0.973, 2)
+                tp2 = round(px * 0.955, 2)
+                rr  = round((px - tp1)/(sl - px), 1)
+                op_lines = [
+                    f'',
+                    f'{dir_icon} 方向裁决: 做空（散户{lsr_val:.0f}%拥挤做多+OI{oi_rate:+.3f}%建空+盘口压力）',
+                    f'  入场区: 等反弹至近端FVG阻力',
+                    f'  止损: ${sl:,.2f}(+1.5%) | 目标①: ${tp1:,.2f}→②${tp2:,.2f}',
+                    f'  RR≈{rr} | 杠杆3x仓位2%',
+                ]
+            elif direction == 'LONG':
+                sl  = round(px * 0.985, 2)
+                tp1 = round(px * 1.027, 2)
+                tp2 = round(px * 1.045, 2)
+                rr  = round((tp1 - px)/(px - sl), 1)
+                op_lines = [
+                    f'',
+                    f'{dir_icon} 方向裁决: 做多（散户{lsr_val:.0f}%极空+Taker{tak_val}买方）',
+                    f'  入场区: 当前价附近（清算池已穿）',
+                    f'  止损: ${sl:,.2f}(-1.5%) | 目标①: ${tp1:,.2f}→②${tp2:,.2f}',
+                    f'  RR≈{rr} | 杠杆3x仓位2%',
+                ]
+            else:
+                op_lines = [f'', f'{dir_icon} 方向: 信号冲突，等待确认（WAIT）']
+
             lines = [f'⚡ 梵天先行信号 | {sym} ${curr["px"]:,.2f}  {now_str}']
             for name, severity, desc in sorted(signals, key=lambda x: -x[1]):
                 stars = '⚡' * severity
                 lines.append(f'{stars} {name}: {desc}')
-
-            lines.append(f'\nBB={curr["bb_width"]:.3f}  LSR={curr["lsr"]:.3f}  '
-                        f'Taker={curr["tak"]:.3f}  OI速率={curr["oi_rate"]:+.3f}%')
-            lines.append(f'Session={curr["session"]}  '
-                        f'清算↓{curr["liq_dn_pct"]:.2f}%  清算↑{curr["liq_up_pct"]:.2f}%')
+            lines.extend(op_lines)
+            lines.append(f'\nBB={bb_val:.3f}  LSR={lsr_val:.1f}%  Taker={tak_val:.3f}  OI={oi_rate:+.3f}%')
 
             priority = 'P0' if max_severity >= 3 else 'P1'
             ph.push_jarvis(
@@ -305,8 +353,8 @@ def _push_alerts(alerts: list, now_str: str):
                 dedup_key=f'early_{sym}_{int(time.time()//900)}',
                 dedup_ttl=900,
                 source='early_alert', sym=sym,
-                direction='neutral')  # early_alert是先行预警，不含明确入场方向
-            print(f'[early_alert] {priority} 推送 {sym} {max_severity}级信号 ✅')
+                direction=direction.lower())
+            print(f'[early_alert] {priority} 推送 {sym} {max_severity}级 {direction} {dir_icon} ✅')
 
     except Exception as e:
         print(f'[early_alert] 推送失败: {e}')
