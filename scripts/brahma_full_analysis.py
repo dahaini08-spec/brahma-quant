@@ -556,120 +556,264 @@ def run_full_analysis(symbols=None) -> dict:
 # ══════════════════════════════════════════════════
 # 输出格式化
 # ══════════════════════════════════════════════════
-def format_report(result: dict) -> str:
+def format_report(result: dict, verbose: bool = False) -> str:
+    """
+    梵天分析输出模板 [封印 2026-11-06 苏摩111]
+    要求①: 强制分析方案深度推理
+    要求②: 全维度全周期数据展示
+    要求③: 实战推演逻辑（40年合约视角）
+    要求④: 分层输出节约token（默认SUMMARY / --verbose FULL）
+    """
+    import statistics as _stat
+
     if result.get('abort'):
         return f"⚠️ 分析中止: {result.get('error')}"
 
-    ctxs = result['ctxs']
-    cross = result.get('cross', {})
-    NOW = result['now']
-    lines = []
+    ctxs   = result['ctxs']
+    cross  = result.get('cross', {})
+    NOW    = result['now']
+    lines  = []
+
     lines.append(f"\n{'='*65}")
     lines.append(f"梵天 12步骤全局强制分析 | {NOW}")
     lines.append(f"{'='*65}")
 
     for sym in result['symbols']:
         ctx = ctxs.get(sym, {})
-        if not ctx:
-            continue
-        px = ctx['price']
+        if not ctx: continue
+        px   = ctx['price']
+        atr  = ctx.get('atr_1h', 500)
+        rsi1h= ctx.get('rsi_1h', 50)
+        rsi15= ctx.get('rsi_15m', 50)
+        rsi4h= ctx.get('rsi_4h',  50)
+        hurst= ctx.get('hurst', 0.5)
+        liq_wall = ctx.get('liq_wall', 0)
+        liq_pool = ctx.get('liq_pool', 0)
+        pool_breached = ctx.get('liq_pool_breached', liq_pool > 0 and px < liq_pool)
+        lsr_r  = ctx.get('lsr_retail', 50)
+        lsr_big= ctx.get('lsr_big_acct', 50)
+        lsr_div= round(lsr_big - lsr_r, 1)
+        oi_1h  = ctx.get('oi_1h_chg', 0)
+        oi_4h  = ctx.get('oi_4h_chg', 0)
+        fr     = ctx.get('fr', 0)
+        tk1h   = ctx.get('taker_1h', 1.0)
+        macd_h = ctx.get('macd_1h_hist', 0)
+        macd4h = ctx.get('macd_4h_hist', 0)
+        bb_w   = ctx.get('bb_1h_width', 5)
+        bb_pos = ctx.get('bb_1h_pos', 0.5)
+        gex_zf = ctx.get('gex_zf', 0)
+        chg24  = ctx.get('chg_24h', 0)
+        gate_s = ctx.get('gate_short', '')
+        gate_l = ctx.get('gate_long', '')
+        verdict= ctx.get('step11_verdict', 'WAIT')
+        fvg    = ctx.get('fvg', {})
+        fvg_v  = ctx.get('fvg_votes', {})
+        res    = ctx.get('resonance', [])
+        fmt0   = 0 if sym == 'BTC' else 2
+
         lines.append(f"\n{'─'*55}")
-        lines.append(f"【{sym}/USDT】${px:,.2f} {ctx.get('chg_24h',0):+.2f}%  state={ctx.get('state_age_h',0)}h{'✅' if ctx.get('state_age_h',0)<4 else '⚠️'}")
+        lines.append(f"【{sym}/USDT】${px:,.{fmt0}f} {chg24:+.2f}%  state={ctx.get('state_age_h',0):.1f}h{'✅' if ctx.get('state_age_h',0)<4 else '⚠️'}")
         lines.append(f"{'─'*55}")
 
-        # D1 FVG
-        fvg = ctx.get('fvg', {})
-        fvg_v = ctx.get('fvg_votes', {})
-        lines.append(f"\n[D1] FVG全周期 | 多={fvg_v.get('bull',0)}票 空={fvg_v.get('bear',0)}票 → {ctx.get('fvg_consensus','NEUTRAL')}")
+        # ══ D1: FVG全周期 ══
+        fvg_consensus = ctx.get('fvg_consensus', 'NEUTRAL')
+        lines.append(f"\n[D1] FVG全周期 | 多={fvg_v.get('bull',0)}票 空={fvg_v.get('bear',0)}票 → {fvg_consensus}")
+        nearest_bear_fvg = None; nearest_bull_fvg = None
         for tf in ['15m','1h','4h','1d','1w']:
             tf_data = fvg.get(tf, {})
-            vote = tf_data.get('vote', 'NONE')
-            ub = tf_data.get('upper_bear', [])
-            bull = [f for f in tf_data.get('bull', []) if f.get('valid')]
+            vote = tf_data.get('vote','NONE')
             icon = '🟢' if vote=='BULL' else ('🔴' if vote=='BEAR' else '⚪')
             detail = ''
-            if bull: detail += f" Bull mid=${bull[0]['mid']:,}(+{round((bull[0]['mid']-px)/px*100,1)}%)"
-            if ub:   detail += f" Bear阻力=${ub[0]['mid']:,}(+{round((ub[0]['mid']-px)/px*100,1)}%)"
-            lines.append(f"  {icon} {tf.upper()}: {vote}{detail}")
+            bulls = [f for f in tf_data.get('bull',[]) if f.get('valid')]
+            bears = tf_data.get('upper_bear', [])
+            if bulls:
+                b = bulls[0]
+                tag = '目标↑' if b['mid'] > px else '支撑↓'
+                detail += f" Bull mid=${b['mid']:,}({tag}{round(abs(b['mid']-px)/px*100,1)}%)"
+                if b['mid'] > px and nearest_bull_fvg is None: nearest_bull_fvg = b
+            if bears:
+                b = bears[0]
+                detail += f" Bear阻力=${b['mid']:,}(+{round((b['mid']-px)/px*100,1)}%)"
+                if nearest_bear_fvg is None: nearest_bear_fvg = b
+            lines.append(f"  {'🟢' if vote=='BULL' else '🔴' if vote=='BEAR' else '⚪'} {tf.upper()}: {vote}{detail}")
+        if verbose:
+            # 推演逻辑
+            if fvg_consensus == 'BEAR':
+                nearest_r = nearest_bear_fvg['mid'] if nearest_bear_fvg else round(px*1.03,fmt0)
+                lines.append(f"  【推演】多周期FVG空方主导 → 每次反弹在Bear FVG上沿受压")
+                lines.append(f"   最近阻力位 ${nearest_r:,} → 反弹至此=做空最优入场时机")
+                lines.append(f"   FVG磁铁：价格倾向回归FVG中点，目前下方支撑 > 上方阻力")
+            elif fvg_consensus == 'BULL':
+                nearest_s = nearest_bull_fvg['mid'] if nearest_bull_fvg else round(px*0.97,fmt0)
+                lines.append(f"  【推演】多周期FVG多方主导 → 回调在Bull FVG中点获支撑")
+                lines.append(f"   最近支撑位 ${nearest_s:,} → 回调至此=做多最优入场时机")
 
-        # D2 OB
+        # ══ D2: OB订单块 ══
         ob_valid = ctx.get('ob_valid', [])
         lines.append(f"\n[D2] OB订单块 | 有效={len(ob_valid)}个")
         if ob_valid:
-            for o in ob_valid[:2]:
-                lines.append(f"  {o.get('type','?')} ${o.get('lo',0):,.0f}~${o.get('hi',0):,.0f} age={o.get('age',0)}根")
+            for o in ob_valid[:3]:
+                otype = o.get('type','?')
+                olo = o.get('lo',0); ohi = o.get('hi',0)
+                age  = o.get('age',0)
+                dist = round((olo-px)/px*100,1) if otype=='BEAR' else round((px-ohi)/px*100,1)
+                lines.append(f"  {otype} ${olo:,.{fmt0}f}~${ohi:,.{fmt0}f} age={age}根 距离{dist:+.1f}%")
         else:
-            lines.append("  无有效OB，结构依赖FVG+清算")
+            lines.append("  无有效OB（age>50根或已被穿越=自动作废）")
+        if verbose:
+            lines.append(f"  【推演】OB=0 → 结构锚点依赖FVG+清算，无OB额外过滤层")
 
-        # D3 清算
+        # ══ D3: 清算地图 ══
+        wall_pct = ctx.get('liq_wall_dist_pct',round((liq_wall-px)/px*100,1) if liq_wall>px else 0)
+        pool_pct = ctx.get('liq_pool_dist_pct',round((px-liq_pool)/px*100,1) if liq_pool>0 else 0)
         lines.append(f"\n[D3] 清算地图")
-        lines.append(f"  墙↑${ctx.get('liq_wall',0):,.0f}({ctx.get('liq_wall_dist_pct',0):+.1f}%) 池↓${ctx.get('liq_pool',0):,.1f}({ctx.get('liq_pool_dist_pct',0):+.1f}%)")
+        lines.append(f"  墙↑${liq_wall:,.0f}({wall_pct:+.1f}%) 池↓${liq_pool:,.1f}({'已穿✅' if pool_breached else f'{pool_pct:+.1f}%'})")
         lines.append(f"  路径: {ctx.get('easiest_path','—')}")
-        lines.append(f"  GEX_ZF=${ctx.get('gex_zf',0):,.0f} {'⚠️负Gamma' if px < ctx.get('gex_zf',0) else '✅正Gamma'}")
+        lines.append(f"  GEX_ZF=${gex_zf:,.0f} {'⚠️负Gamma波动放大' if px < gex_zf else '✅正Gamma稳定区'}")
+        if verbose:
+            if pool_breached:
+                lines.append(f"  【推演】清算池已穿 → 下方多头止损已大量触发 → 下行动能减弱")
+                lines.append(f"   上方清算墙${liq_wall:,.0f}={wall_pct:+.1f}% = 空头止损聚集地 = 多头反弹终极目标")
+                lines.append(f"   主力下一步：若做多，目标是打穿空头止损墙${liq_wall:,.0f}")
+            else:
+                lines.append(f"  【推演】清算池${liq_pool:,.0f}未穿 → 下方多头止损池完整，存在继续下探风险")
+                lines.append(f"   一旦穿破${liq_pool:,.0f}，止损连锁触发 → 加速下跌至FVG支撑")
 
-        # D4 共振
-        res = ctx.get('resonance', [])
-        lines.append(f"\n[D4] 7维共振 | 多={ctx.get('resonance_long',0)} 空={ctx.get('resonance_short',0)} → {ctx.get('resonance_dir','?')}")
+        # ══ D4: 7维共振 ══
+        rl = ctx.get('resonance_long',0); rs = ctx.get('resonance_short',0)
+        rdir = ctx.get('resonance_dir','?')
+        lines.append(f"\n[D4] 7维共振 | 多={rl} 空={rs} → {rdir}")
         for name, dir_, note in res:
             icon = '🟢' if dir_=='LONG' else ('🔴' if dir_=='SHORT' else '⚪')
-            lines.append(f"  {icon} {name}: {dir_} ({note[:30]})")
+            lines.append(f"  {icon} {name}: {dir_} ({note[:35]})")
+        if verbose:
+            lines.append(f"  【推演】{rs}/7维度偏空 = 主力资金流方向={rdir}")
+            lines.append(f"   共振>5/7 = 极强信号（当前{max(rl,rs)}/7）{'⚡高置信' if max(rl,rs)>=5 else '中等置信'}")
 
-        # D5 OI
+        # ══ D5: OI多时框 ══
+        oi15 = ctx.get('oi_15m_chg', 0); oi1 = ctx.get('oi_1h_chg',0); oi4 = ctx.get('oi_4h_chg',0)
+        sig15= ctx.get('oi_15m_sig',''); sig1=ctx.get('oi_1h_sig',''); sig4=ctx.get('oi_4h_sig','')
         lines.append(f"\n[D5] OI多时框")
-        for period in ['15m','1h','4h']:
-            chg = ctx.get(f'oi_{period}_chg', 0)
-            sig = ctx.get(f'oi_{period}_sig', '')
-            lines.append(f"  {period.upper()}: {chg:+.3f}% [{sig}]")
+        lines.append(f"  15M: {oi15:+.3f}% [{sig15}]")
+        lines.append(f"  1H:  {oi1:+.3f}% [{sig1}]")
+        lines.append(f"  4H:  {oi4:+.3f}% [{sig4}]")
+        if verbose:
+            oi_all_pos = all(x>0 for x in [oi15,oi1,oi4])
+            oi_all_neg = all(x<0 for x in [oi15,oi1,oi4])
+            if oi_all_pos:
+                lines.append(f"  【推演】三周期OI全部正值 = 空方持续建仓（非多头）")
+                lines.append(f"   价格下跌+OI增加 = 经典BEAR_BUILD = 主力在做空")
+            elif oi_all_neg:
+                lines.append(f"  【推演】三周期OI全部负值 = 多头平仓/空头离场")
+                lines.append(f"   价格下跌+OI减少 = LONG_UNWIND = 多头恐慌离场")
+            else:
+                lines.append(f"  【推演】OI方向混乱 = 多空博弈激烈，等待确认")
 
-        # D6 LSR
+        # ══ D6: LSR聪明钱 ══
         lines.append(f"\n[D6] LSR聪明钱")
-        lines.append(f"  散户={ctx.get('lsr_retail',0):.1f}% 大户账户={ctx.get('lsr_big_acct',0):.1f}% 分歧={ctx.get('lsr_diverge',0):+.1f}pt")
+        lines.append(f"  散户={lsr_r:.1f}%做多 大户账户={lsr_big:.1f}% 分歧={lsr_div:+.1f}pt")
         lines.append(f"  → {ctx.get('lsr_note','')}")
+        if verbose:
+            if lsr_r > 70:
+                lines.append(f"  【推演】散户{lsr_r:.0f}%做多 = 猎杀燃料充足（止损池在下方）")
+                if lsr_div < -5:
+                    lines.append(f"   大户仓位比散户轻{abs(lsr_div):.1f}pt = 大户不认多头 = 做空信号加强")
+                elif lsr_div > 5:
+                    lines.append(f"   大户仓位比散户重{lsr_div:.1f}pt = 大户跟多 = 上方轧空可能")
+            elif lsr_r < 35:
+                lines.append(f"  【推演】散户{lsr_r:.0f}%做空 = 轧空燃料充足（止损池在上方）")
 
-        # D7 波动率
-        atr1h = ctx.get('atr_1h', 0)
+        # ══ D7: 波动率四维（增强版）══
         lines.append(f"\n[D7] 波动率四维")
-        lines.append(f"  Hurst={ctx.get('hurst',0):.3f} | ATR1H=${atr1h:.0f} SL≥${atr1h*1.5:.0f}")
-        lines.append(f"  RSI: 15M={ctx.get('rsi_15m',0)} 1H={ctx.get('rsi_1h',0)}{'🔥' if ctx.get('rsi_1h',50)<20 else ''} 4H={ctx.get('rsi_4h',0)}")
-        lines.append(f"  MACD1H={ctx.get('macd_1h_cross','—')} hist={ctx.get('macd_1h_hist',0)}")
-        lines.append(f"  BB1H pos={ctx.get('bb_1h_pos',0.5):.3f} width={ctx.get('bb_1h_width',0):.2f}%{'🔥压缩' if ctx.get('bb_1h_width',5)<1.5 else ''}")
+        lines.append(f"  Hurst={hurst:.3f}{'⚡趋势' if hurst>0.6 else '→随机'} | ATR1H=${atr:.0f} SL≥${atr*1.5:.0f}")
 
-        # D8 宏观
+        # RSI多周期（核心补强：方向背离检测）
+        rsi_trend = '趋势一致' if (rsi15>50)==(rsi1h>50)==(rsi4h>50) else '周期背离⚠️'
+        rsi_dir   = '偏强' if rsi1h>55 else ('偏弱' if rsi1h<45 else '中性')
+        lines.append(f"  RSI: 15M={rsi15}{'🔥' if rsi15<20 else ''} | 1H={rsi1h}{'🔥' if rsi1h<20 else ''}({'已解锁做空' if rsi1h>25 else 'G3封锁做空'}) | 4H={rsi4h} | {rsi_trend}")
+        lines.append(f"  MACD1H={'金叉✅' if macd_h>0 else '死叉❌'} hist={macd_h:.1f}")
+        lines.append(f"  BB1H pos={bb_pos:.3f} width={bb_w:.2f}%{'🔥压缩<5%' if bb_w<5 else ''}")
+        if verbose:
+            # RSI背离判断
+            if rsi15 > 50 and rsi1h < 45:
+                lines.append(f"  【推演】RSI背离：15M偏强({rsi15}) vs 1H偏弱({rsi1h}) = 短期反弹但趋势仍弱")
+                lines.append(f"   策略：反弹到FVG阻力做空，不追多")
+            elif rsi1h < 25:
+                lines.append(f"  【推演】RSI1H={rsi1h}<25极端超卖 → G3封锁做空（底部追空=高风险）")
+                lines.append(f"   历史规律：RSI<20后72H内反弹概率>65%")
+            if macd_h > 0:
+                lines.append(f"  【推演】MACD金叉=短期动能翻正 → 支撑先行信号多方向")
+
+        # ══ D8: 宏观 ══
         lines.append(f"\n[D8] 宏观")
-        lines.append(f"  FR={ctx.get('fr',0):.5f}% 4H均={ctx.get('fr_avg_4',0):.5f}% [{ctx.get('fr_signal','')}]")
-        lines.append(f"  恐贪={ctx.get('fear_greed',50)} BTC主导率={ctx.get('btc_dom',60):.1f}%")
+        fg = ctx.get('fear_greed',50); dom = ctx.get('btc_dom',60)
+        fr_sig = ctx.get('fr_signal','')
+        lines.append(f"  FR={fr:.5f}% 4H均={ctx.get('fr_avg_4',0):.5f}% [{fr_sig}]")
+        lines.append(f"  恐贪={fg}{'😱<25极度恐慌' if fg<25 else '😊>75贪婪' if fg>75 else '→中性'} | BTC主导率={dom:.1f}%{'↑避险' if dom>62 else '↓山寨' if dom<55 else ''}")
+        if verbose:
+            if abs(fr) > 0.05:
+                lines.append(f"  【推演】FR={fr:.5f}%{'偏高=多头付资金费=追多成本高' if fr>0 else '偏低=空头付费=轧空动力强'}")
+            if fg < 25:
+                lines.append(f"  【推演】极度恐慌={fg} → 历史底部区间，散户割肉高峰")
+            if dom > 62:
+                lines.append(f"  【推演】BTC主导率{dom:.1f}%>62% → 资金避险流入BTC，山寨相对弱")
 
-        # D9 风控
+        # ══ D9: Gate风控 ══
         lines.append(f"\n[D9] Gate风控")
-        gs = ctx.get('gate_short',''); gl = ctx.get('gate_long','')
-        lines.append(f"  做空: {'✅通过' if not gs else '🚨' + gs[:50]}")
-        lines.append(f"  做多: {'✅通过' if not gl else '🚨' + gl[:50]}")
+        lines.append(f"  做空: {'✅通过' if not gate_s else '🚨'+gate_s[:55]}")
+        lines.append(f"  做多: {'✅通过' if not gate_l else '🚨'+gate_l[:55]}")
+        if verbose:
+            if gate_s: lines.append(f"  【推演】做空被封锁原因: {gate_s[:80]}")
+            if gate_l: lines.append(f"  【推演】做多被封锁原因: {gate_l[:80]}")
 
-        # D10 果蝇
-        lines.append(f"\n[D10] 果蝇检测 {ctx.get('breakout_score',0)}/3{'🔥突破!' if ctx.get('breakout_signal') else ''}")
+        # ══ D10: 果蝇检测 ══
+        bs = ctx.get('breakout_score',0)
+        lines.append(f"\n[D10] 果蝇检测 {bs}/3{'🔥突破临近!' if bs>=2 else ''}")
         lines.append(f"  C1 BB压缩={'✅' if ctx.get('breakout_c1') else '❌'} C2 极空={'✅' if ctx.get('breakout_c2') else '❌'} C3 Taker突变={'✅' if ctx.get('breakout_c3') else '❌'}")
+        if verbose and bs >= 2:
+            lines.append(f"  【推演】果蝇{bs}/3条件满足 → BB压缩后突破临近，Taker方向决定爆发方向")
 
-        # Step11
-        v = ctx.get('step11_verdict','WAIT'); blk = ctx.get('step11_block','')
-        lines.append(f"\n[Step11] 裁决: {v}{'  阻断: ' + blk[:40] if blk else ''}")
+        # ══ Step11 裁决 ══
+        blk = ctx.get('step11_block','')
+        lines.append(f"\n[Step11] 裁决: {verdict}{'  阻断: '+blk[:45] if blk else ''}")
+        if verbose:
+            if verdict == 'WAIT':
+                lines.append(f"  【推演】WAIT原因：{blk or '共振/Gate条件未满足，等待信号对齐'}")
+            elif verdict == 'ENTER':
+                lines.append(f"  【推演】ENTER：所有Gate通过+共振满足 → 执行VIP策略")
 
-    # Step12 跨标的
+        # ══ D11: 40年实战总推演（verbose专属）══
+        if verbose:
+            lines.append(f"\n[D11] 40年实战推演总结（{sym}）")
+            lines.append(f"  ─ 结构 ─")
+            lines.append(f"  FVG: {fvg_consensus} | 最近阻力: {'$'+str(nearest_bear_fvg['mid']) if nearest_bear_fvg else '无'}")
+            lines.append(f"  清算: {'池已穿，止损完成，反弹窗口开启' if pool_breached else '池未穿，下行风险存在'}")
+            lines.append(f"  ─ 资金流 ─")
+            lines.append(f"  LSR散户{lsr_r:.0f}%做多 = {'猎杀目标充足' if lsr_r>70 else '正常'}")
+            lines.append(f"  OI三周期={sig15}/{sig1}/{sig4} = {f'持续空方建仓' if oi1>0 and oi4>0 else '方向待确认'}")
+            lines.append(f"  ─ 入场时机 ─")
+            if not gate_s and lsr_r>70:
+                lines.append(f"  ✅ 做空时机：反弹至${nearest_bear_fvg['mid'] if nearest_bear_fvg else round(px*1.02,fmt0):,}附近（FVG阻力）入空")
+                lines.append(f"     SL=${round(px+atr*1.5,fmt0):,} | TP=${round(liq_pool,fmt0) if liq_pool<px else round(px*0.97,fmt0):,}")
+            elif pool_breached and not gate_l:
+                lines.append(f"  ✅ 做多时机：当前区间做多，等OI企稳+1H收阳确认")
+                lines.append(f"     SL=${round(px-atr*1.5,fmt0):,} | TP=${round(liq_wall*0.98,fmt0) if liq_wall>px else round(px*1.03,fmt0):,}")
+            else:
+                lines.append(f"  ⏳ 等待信号对齐：{blk or 'Gate封锁/共振不足'}")
+
+    # ══ Step12: 跨标一致性 ══
     lines.append(f"\n{'═'*55}")
     lines.append(f"[Step12] 跨标一致性: {cross.get('note','—')}")
     lines.append(f"  统一方向: {cross.get('unified_dir','WAIT')}")
-    any_blk = cross.get('any_gate_block', False)
-    if any_blk:
-        gs = cross.get('gate_summary', {})
-        for k, v in gs.items():
-            if v: lines.append(f"  🚨 {k}: {v[:60]}")
+    gs_map = cross.get('gate_summary', {})
+    for k,v in gs_map.items():
+        if v: lines.append(f"  🚨 {k}: {v[:65]}")
     lines.append(f"{'═'*55}")
 
-    # VIP最终策略
-    lines.append(f"\n{'─'*55}")
-    unified = cross.get('unified_dir', 'WAIT')
     lines.append(generate_vip(ctxs, cross, NOW))
 
     return '\n'.join(lines)
+
 
 def generate_vip(ctxs, cross, NOW):
     """
@@ -790,6 +934,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--symbols', nargs='+', default=['BTC','ETH'])
     parser.add_argument('--json-out', action='store_true')
+    parser.add_argument('--verbose', '-v', action='store_true',
+                        help='完整推演模式：每维度附带40年合约视角推演逻辑')
     args = parser.parse_args()
 
     result = run_full_analysis(args.symbols)
@@ -803,4 +949,4 @@ if __name__ == '__main__':
         } for sym in result.get('symbols',[]) if sym in result.get('ctxs',{})}
         print(json.dumps({'summary': summary, 'cross': result.get('cross',{}), 'now': result['now']}, ensure_ascii=False, indent=2))
     else:
-        print(format_report(result))
+        print(format_report(result, verbose=args.verbose))
