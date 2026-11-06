@@ -289,67 +289,89 @@ def _push_alerts(alerts: list, now_str: str):
             if max_severity < 2:
                 continue
 
-            # [2026-11-06 苏摩111 根因修复] 增加方向裁决+入场区+SL/TP
-            # 旧版只有预警描述，苏摩无法判断做多还是做空
-            lsr_val   = curr.get("lsr", 50)
-            tak_val   = curr.get("tak", 1.0)
-            oi_rate   = curr.get("oi_rate", 0)
-            bb_val    = curr.get("bb_width", 1.0)
-            px        = curr.get("px", 0)
+            # [2026-11-06 苏摩111 统一模板封印] 要求①方向裁决 ②猎杀目标明确 ③统一模板
+            lsr_val  = curr.get("lsr", 50)
+            tak_val  = curr.get("tak", 1.0)
+            oi_rate  = curr.get("oi_rate", 0)
+            bb_val   = curr.get("bb_width", 1.0)
+            px       = curr.get("px", 0)
+            lsr_big  = curr.get("lsr_big", lsr_val)
+            liq_pool = curr.get("liq_pool", 0)
+            liq_wall = curr.get("liq_wall", 0)
+            ba_ratio = curr.get("ba_ratio", 1.0)   # 盘口买卖比
 
-            # 方向裁决（资金流三维）
-            short_votes = 0; long_votes = 0
-            if lsr_val > 70:   short_votes += 2   # 散户极拥挤做多=猎杀燃料
-            elif lsr_val < 35: long_votes  += 2   # 散户极拥挤做空=轧空燃料
-            if oi_rate > 0.1:  short_votes += 1   # BEAR_BUILD
-            elif oi_rate < -0.1: long_votes += 1  # LONG_UNWIND
-            if tak_val < 0.90: short_votes += 1   # 卖方主导
-            elif tak_val > 1.10: long_votes += 1  # 买方主导
+            # ── 方向裁决（资金流四维投票）──
+            sv = 0; lv = 0
+            if lsr_val > 70:    sv += 3   # 散户极拥挤做多=猎杀燃料充足
+            elif lsr_val < 35:  lv += 3   # 散户极拥挤做空=轧空燃料充足
+            if oi_rate > 0.1:   sv += 2   # 空方持续建仓
+            elif oi_rate < -0.5: lv += 2  # 多头出逃=反弹预兆
+            if tak_val < 0.90:  sv += 1   # 卖方主导
+            elif tak_val > 1.10: lv += 1
+            if ba_ratio < 0.5:  sv += 2   # 盘口卖盘压倒性
+            elif ba_ratio > 2.0: lv += 2
+            rsi_now = curr.get("rsi_1h", 50)
+            if rsi_now < 20:    sv = max(sv-3, 0)  # RSI极端超卖，封锁做空
+            if rsi_now > 80:    lv = max(lv-3, 0)  # RSI极端超买，封锁做多
 
-            if short_votes >= 2:   direction = 'SHORT'; dir_icon = '🔴'
-            elif long_votes >= 2:  direction = 'LONG';  dir_icon = '🟢'
-            else:                  direction = 'WAIT';  dir_icon = '⚪'
+            if sv >= 4:   direction = 'SHORT'; dir_icon = '🔴'
+            elif lv >= 4: direction = 'LONG';  dir_icon = '🟢'
+            elif sv > lv+1: direction = 'SHORT'; dir_icon = '🔴'
+            elif lv > sv+1: direction = 'LONG';  dir_icon = '🟢'
+            else:           direction = 'WAIT';  dir_icon = '⚪'
 
-            # SL/TP（ATR1H基准）
-            atr_approx = px * 0.007  # 约0.7% ≈ 1H ATR近似
-            op_lines = []
+            # ── 猎杀目标计算 ──
+            atr_est = px * 0.007  # 1H ATR近似（约0.7%）
             if direction == 'SHORT':
-                sl  = round(px * 1.015, 2)
-                tp1 = round(px * 0.973, 2)
-                tp2 = round(px * 0.955, 2)
-                rr  = round((px - tp1)/(sl - px), 1)
-                op_lines = [
-                    f'',
-                    f'{dir_icon} 方向裁决: 做空（散户{lsr_val:.0f}%拥挤做多+OI{oi_rate:+.3f}%建空+盘口压力）',
-                    f'  入场区: 等反弹至近端FVG阻力',
-                    f'  止损: ${sl:,.2f}(+1.5%) | 目标①: ${tp1:,.2f}→②${tp2:,.2f}',
-                    f'  RR≈{rr} | 杠杆3x仓位2%',
-                ]
+                hunt1 = round(liq_pool, 0) if liq_pool > 0 and liq_pool < px else round(px * 0.970, 0)
+                hunt2 = round(px * 0.955, 0)
+                entry_hi = round(px * 1.018, 0)  # 等反弹至FVG阻力
+                entry_lo = round(px * 1.016, 0)
+                sl       = round(entry_hi * 1.015, 0)
+                rr       = round((entry_lo - hunt1)/(sl - entry_lo), 1) if sl > entry_lo > hunt1 else '—'
+                hunt_desc = (f"空方猎杀下方多头止损池 ${hunt1:,.0f}"
+                            f"（散户{lsr_val:.0f}%多头止损聚集地）")
+                op_line  = (f"\n🔴 做空方向（空{sv}:多{lv}票）"
+                           f"\n   等反弹至FVG阻力 ${entry_lo:,}~${entry_hi:,}"
+                           f"\n   止损 ${sl:,} | 目标① ${hunt1:,}→② ${hunt2:,}"
+                           f"\n   RR={rr} | 杠杆3x | 仓位2%")
             elif direction == 'LONG':
-                sl  = round(px * 0.985, 2)
-                tp1 = round(px * 1.027, 2)
-                tp2 = round(px * 1.045, 2)
-                rr  = round((tp1 - px)/(px - sl), 1)
-                op_lines = [
-                    f'',
-                    f'{dir_icon} 方向裁决: 做多（散户{lsr_val:.0f}%极空+Taker{tak_val}买方）',
-                    f'  入场区: 当前价附近（清算池已穿）',
-                    f'  止损: ${sl:,.2f}(-1.5%) | 目标①: ${tp1:,.2f}→②${tp2:,.2f}',
-                    f'  RR≈{rr} | 杠杆3x仓位2%',
-                ]
+                hunt1 = round(liq_wall, 0) if liq_wall > px else round(px * 1.030, 0)
+                hunt2 = round(px * 1.050, 0)
+                entry_hi = round(px, 0)
+                entry_lo = round(px * 0.997, 0)
+                sl       = round(entry_lo * 0.985, 0)
+                rr       = round((hunt1 - entry_hi)/(entry_hi - sl), 1) if entry_hi > sl and hunt1 > entry_hi else '—'
+                hunt_desc = (f"多头轧空上方空头止损墙 ${hunt1:,.0f}"
+                            f"（散户{lsr_val:.0f}%空头止损聚集地）")
+                op_line  = (f"\n🟢 做多方向（多{lv}:空{sv}票）"
+                           f"\n   当前价附近 ${entry_lo:,}~${entry_hi:,}"
+                           f"\n   止损 ${sl:,} | 目标① ${hunt1:,}→② ${hunt2:,}"
+                           f"\n   RR={rr} | 杠杆3x | 仓位2%")
             else:
-                op_lines = [f'', f'{dir_icon} 方向: 信号冲突，等待确认（WAIT）']
+                hunt_desc = "信号冲突，方向未明确"
+                op_line   = f"\n⚪ 信号冲突（空{sv}:多{lv}），WAIT等待对齐"
 
-            lines = [f'⚡ 梵天先行信号 | {sym} ${curr["px"]:,.2f}  {now_str}']
+            # ── 统一模板构建 ──
+            sig_lines = []
             for name, severity, desc in sorted(signals, key=lambda x: -x[1]):
-                stars = '⚡' * severity
-                lines.append(f'{stars} {name}: {desc}')
-            lines.extend(op_lines)
-            lines.append(f'\nBB={bb_val:.3f}  LSR={lsr_val:.1f}%  Taker={tak_val:.3f}  OI={oi_rate:+.3f}%')
+                sig_lines.append(f"{'⚡'*severity} {name}: {desc}")
+
+            lsr_div = round(lsr_big - lsr_val, 1)
+            msg = (
+                f"📡 梵天先行信号 | {sym} ${px:,.2f} | {now_str}\n"
+                f"{'─'*40}\n"
+                + "\n".join(sig_lines) +
+                f"\n\n🎯 猎杀目标：{hunt_desc}"
+                f"\n   逻辑：散户{lsr_val:.0f}%做多|大户{lsr_big:.0f}%|分歧{lsr_div:+.1f}pt"
+                f"|OI{oi_rate:+.3f}%|Taker{tak_val:.3f}"
+                + op_line +
+                f"\n\n⚠️ 先行预警≠入场单 | 触发后运行梵天完整分析确认"
+            )
 
             priority = 'P0' if max_severity >= 3 else 'P1'
             ph.push_jarvis(
-                '\n'.join(lines), priority=priority,
+                msg, priority=priority,
                 dedup_key=f'early_{sym}_{int(time.time()//900)}',
                 dedup_ttl=900,
                 source='early_alert', sym=sym,
