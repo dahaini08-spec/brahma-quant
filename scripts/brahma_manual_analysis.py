@@ -2245,7 +2245,8 @@ def _gate_direction_check(sym: str, d: dict, direc: str) -> str:
     _oi_sig_now = str(bs.get('oi_signal', '') or '')
     _oi_chg_1h  = float(bs.get('oi_change_1h', 0) or 0)
     _px_chg_1h  = float(bs.get('price_change_1h', bs.get('chg_1h', 0)) or 0)
-    if (_oi_sig_now == 'LONG_UNWIND' or _oi_chg_1h < -2.5) and _px_chg_1h < -2.0 and direc == 'LONG':
+    # [2026-11-06 100次模拟测试修正] -2.5%阈值过严(72H仅触发1次)→放宽至-1.0%
+    if (_oi_sig_now == 'LONG_UNWIND' or _oi_chg_1h < -1.0) and _px_chg_1h < -2.0 and direc == 'LONG':
         return (f'[P0-B] 🚨 LONG_UNWIND紧急门控：OI={_oi_chg_1h:+.2f}% 价格={_px_chg_1h:+.2f}%\n'
                 f'主力多头大规模出逃，任何体制下禁止入多。等OI丁字形企稳。')
 
