@@ -87,7 +87,7 @@ def step0_fetch_all(sym: str) -> dict:
 
     # LSR三层（快照优先）
     _lsr = _snap.get('lsr', {})
-    ctx['lsr_global']   = _lsr.get('global')   or _fetch(f'{FAPI}/futures/data/globalLongShortAccountRatio?symbol={sym}USDT&period=1h&limit=3')
+    ctx['lsr_global']   = _lsr.get('global')   or _fetch(f'{FAPI}/futures/data/globalLongShortAccountRatio?symbol={sym}USDT&period=1h&limit=8')  # limit=8 for Z-score (P0四维新增)
     ctx['lsr_top_acct'] = _lsr.get('top_acct') or _fetch(f'{FAPI}/futures/data/topLongShortAccountRatio?symbol={sym}USDT&period=1h&limit=3')
     ctx['lsr_top_pos']  = _lsr.get('top_pos')  or _fetch(f'{FAPI}/futures/data/topLongShortPositionRatio?symbol={sym}USDT&period=1h&limit=3')
 
@@ -176,6 +176,20 @@ def step0_fetch_all(sym: str) -> dict:
         ctx['state_age_h'] = 999
         ctx['state'] = {}
         print(f'[Step0] state读取失败: {e}', flush=True)
+
+    # [P0四维新增 2026-11-06 苏摩111] 读取PCR期权比率
+    try:
+        pcr_path = BASE / 'data' / 'options_pc_ratio.json'
+        if pcr_path.exists():
+            pcr_data = json.loads(pcr_path.read_text())
+            ctx['pcr'] = float(pcr_data.get('pc_ratio', 0) or 0)
+            ctx['pcr_signal'] = pcr_data.get('signal', '')
+        else:
+            ctx['pcr'] = 0
+            ctx['pcr_signal'] = ''
+    except Exception:
+        ctx['pcr'] = 0
+        ctx['pcr_signal'] = ''
 
     ctx['_fetch_ms'] = round((time.time() - t0) * 1000)
     ctx['_ts'] = time.time()
@@ -371,7 +385,7 @@ def step4_resonance(ctx):
     ctx['step4_done'] = True
 
 def step5_oi(ctx):
-    """OI多时框"""
+    """OI多时框 + OI Velocity加速度"""
     chg = ctx.get('chg_24h', 0)
     for period in ['15m','1h','4h']:
         h = ctx.get(f'oi_{period}', [])
@@ -379,10 +393,23 @@ def step5_oi(ctx):
         sig = oi_classify(c, chg)
         ctx[f'oi_{period}_chg'] = c
         ctx[f'oi_{period}_sig'] = sig
+    # [P0四维新增 2026-11-06 苏摩111] OI Velocity = OI变化加速度
+    oi_1h = ctx.get('oi_1h', [])
+    if len(oi_1h) >= 3:
+        oi_vals = [float(x.get('sumOpenInterest', 0)) for x in oi_1h[-3:]]
+        chg1 = (oi_vals[-1] - oi_vals[-2]) / oi_vals[-2] * 100 if oi_vals[-2] > 0 else 0
+        chg2 = (oi_vals[-2] - oi_vals[-3]) / oi_vals[-3] * 100 if oi_vals[-3] > 0 else 0
+        ctx['oi_velocity_1h'] = round(chg1 - chg2, 4)
+        vel = ctx['oi_velocity_1h']
+        vel_sig = '🔴加速建仓' if vel > 0.1 else ('🟢加速平仓' if vel < -0.1 else '⚪匀速')
+        ctx['oi_velocity_sig'] = vel_sig
+    else:
+        ctx['oi_velocity_1h'] = 0
+        ctx['oi_velocity_sig'] = '⚪数据不足'
     ctx['step5_done'] = True
 
 def step6_lsr(ctx):
-    """LSR三层 + 分歧量（修复后逻辑：极拥挤=猎杀燃料，非反弹信号）"""
+    """LSR三层 + 分歧量 + LSR Z-score（修复后逻辑：极拥挤=猎杀燃料，非反弹信号）"""
     lsr_g = round(float(ctx['lsr_global'][-1]['longAccount'])*100, 1) if ctx.get('lsr_global') else 50.0
     lsr_ta = round(float(ctx['lsr_top_acct'][-1]['longAccount'])*100, 1) if ctx.get('lsr_top_acct') else 50.0
     lsr_tp = round(float(ctx['lsr_top_pos'][-1]['longAccount'])*100, 1) if ctx.get('lsr_top_pos') else 50.0
@@ -401,10 +428,22 @@ def step6_lsr(ctx):
     else:
         ctx['lsr_signal'] = 'NEUTRAL'
         ctx['lsr_note']   = f'散户{lsr_g:.1f}%无极端信号'
+    # [P0四维新增 2026-11-06 苏摩111] LSR Z-score = 极端值统计
+    lsr_vals = [float(x.get('longAccount', 0.5)) for x in ctx.get('lsr_global', [])]
+    if len(lsr_vals) >= 4:
+        mean_lsr = statistics.mean(lsr_vals)
+        std_lsr  = statistics.stdev(lsr_vals) if len(lsr_vals) > 1 else 0.001
+        z_score  = (lsr_vals[-1] - mean_lsr) / max(std_lsr, 0.001)
+        ctx['lsr_zscore'] = round(z_score, 2)
+        z_label = f'极端多头⚡Z={z_score:.1f}' if z_score > 2 else (f'极端空头⚡Z={z_score:.1f}' if z_score < -2 else f'正常Z={z_score:.1f}')
+        ctx['lsr_zscore_label'] = z_label
+    else:
+        ctx['lsr_zscore'] = 0
+        ctx['lsr_zscore_label'] = '数据不足'
     ctx['step6_done'] = True
 
 def step7_vol(ctx):
-    """波动率四维：Hurst+GEX+ATR实时+RSI全周期"""
+    """波动率四维：Hurst+GEX+ATR实时+RSI全周期 + VWAP日线"""
     k1h = ctx.get('k_1h', [])
     k4h = ctx.get('k_4h', [])
     k15m= ctx.get('k_15m',[])
@@ -421,6 +460,27 @@ def step7_vol(ctx):
     bbp, bbw = bb_val(k1h) if len(k1h) >= 20 else (0.5, 0)
     ctx['bb_1h_pos']   = bbp
     ctx['bb_1h_width'] = bbw
+    # [P0四维新增 2026-11-06 苏摩111] VWAP日线 = 价格相对机构成本
+    import time as _time
+    klines_1h = ctx.get('k_1h', [])
+    if len(klines_1h) >= 8:
+        today_start = (_time.time() // 86400) * 86400 * 1000  # ms
+        today_k = [k for k in klines_1h if float(k[0]) >= today_start]
+        if not today_k:
+            today_k = klines_1h[-8:]  # fallback近8根
+        tpv = sum((float(k[2]) + float(k[3]) + float(k[4])) / 3 * float(k[5]) for k in today_k)
+        vol_sum = sum(float(k[5]) for k in today_k)
+        vwap = round(tpv / vol_sum, 2) if vol_sum > 0 else 0
+        ctx['vwap_1d'] = vwap
+        px = ctx.get('price', 0)
+        vwap_dist = round((px - vwap) / vwap * 100, 2) if vwap > 0 else 0
+        vwap_pos = '价格高于VWAP↑' if vwap_dist > 0.5 else ('价格低于VWAP↓' if vwap_dist < -0.5 else '贴VWAP')
+        ctx['vwap_dist'] = vwap_dist
+        ctx['vwap_pos'] = vwap_pos
+    else:
+        ctx['vwap_1d'] = 0
+        ctx['vwap_dist'] = 0
+        ctx['vwap_pos'] = '数据不足'
     ctx['step7_done'] = True
 
 def step8_macro(ctx):
@@ -781,6 +841,8 @@ def format_report(result: dict, verbose: bool = False) -> str:
         lines.append(f"  15M: {oi15:+.3f}% [{sig15}]")
         lines.append(f"  1H:  {oi1:+.3f}% [{sig1}]")
         lines.append(f"  4H:  {oi4:+.3f}% [{sig4}]")
+        vel = ctx.get('oi_velocity_1h', 0); vel_sig = ctx.get('oi_velocity_sig', '')
+        lines.append(f"  OI加速度: {vel:+.3f}% [{vel_sig}]")
         if verbose:
             oi_all_pos = all(x>0 for x in [oi15,oi1,oi4])
             oi_all_neg = all(x<0 for x in [oi15,oi1,oi4])
@@ -801,6 +863,8 @@ def format_report(result: dict, verbose: bool = False) -> str:
         lines.append(f"  散户={lsr_r:.1f}%做多 | 大户账户={lsr_big:.1f}% | 大户仓位={lsr_big_pos:.1f}%")
         lines.append(f"  分歧（账户-散户）={lsr_div:+.1f}pt  分歧（仓位-散户）={div_pos:+.1f}pt")
         lines.append(f"  信号={lsr_sig or '—'} | {ctx.get('lsr_note','')}")
+        lsr_z = ctx.get('lsr_zscore_label', '')
+        lines.append(f"  LSR Z-score: {lsr_z} (8根历史分位)")
         if verbose:
             if lsr_r > 70:
                 lines.append(f"  【推演】散户{lsr_r:.0f}%做多 = 猎杀燃料充足（止损池在下方）")
@@ -832,6 +896,12 @@ def format_report(result: dict, verbose: bool = False) -> str:
         macd_src = '实时' if ctx.get('macd_1h_realtime') else 'state'
         lines.append(f"  MACD1H={'金叉✅' if macd_h>0 else ('死叉❌' if macd_h<0 else '待计算⚠️')} hist={macd_h:.1f}[{macd_src}]")
         lines.append(f"  BB1H pos={bb_pos:.3f} width={bb_w:.2f}%{'🔥压缩' if bb_w<4 else ''}")
+        # VWAP日线
+        vwap = ctx.get('vwap_1d', 0); vwap_dist = ctx.get('vwap_dist', 0); vwap_pos = ctx.get('vwap_pos', '')
+        if vwap > 0:
+            lines.append(f"  VWAP日线=${vwap:,.{fmt0}f}({vwap_dist:+.2f}%) [{vwap_pos}]")
+        else:
+            lines.append(f"  VWAP日线: 待计算")
         # ATR4H（SL参考）
         atr4h = ctx.get('atr_4h', atr*2.7)
         lines.append(f"  ATR4H=${atr4h:.0f}  SL4H≥${atr4h*1.5:.0f}")
@@ -879,6 +949,12 @@ def format_report(result: dict, verbose: bool = False) -> str:
         lines.append(f"  FR={fr:.5f}% 4H均={ctx.get('fr_avg_4',0):.5f}% [{fr_sig}]")
         lines.append(f"  恐贪={fg}{'😱<25极度恐慌' if fg<25 else '😊>75贪婪' if fg>75 else '→中性'} | BTC主导率={dom:.1f}%")
         lines.append(f"  体制={regime_now}{'（仅展示，不参与Gate决策）' if regime_now!='UNKNOWN' else ''}{(' | 趋势='+trend_now) if trend_now else ''}")
+        pcr_v = ctx.get('pcr', 0); pcr_sig_s = ctx.get('pcr_signal', '')
+        if pcr_v > 0:
+            pcr_label = '看跌参考' if pcr_v > 1.2 else ('看涨参考' if pcr_v < 0.8 else '中性')
+            lines.append(f"  PCR={pcr_v:.2f} [{pcr_label}] {pcr_sig_s}")
+        else:
+            lines.append(f"  PCR: 无数据（options_pc_ratio.json不存在）")
         h24=ctx.get('high_24h',0); l24=ctx.get('low_24h',0); v24=ctx.get('vol_24h',0)
         if h24>0:
             lines.append(f"  24H 高=${h24:,.{fmt0}f} 低=${l24:,.{fmt0}f} 幅={round((h24-l24)/l24*100,2)}% 量={v24/1e9:.2f}B")
