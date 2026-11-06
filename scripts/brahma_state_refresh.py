@@ -1151,6 +1151,23 @@ def _inject_realtime_fields_to_state():
                     state['trend_day_type'] = 'NEUTRAL'
                 state['trend_day_score'] = _trend_score
 
+                # [P0-A 2026-11-06 苏摩111] trend_day_type 动态降级
+                # 根因：11-05 TREND_BULL未及时降级 → Gate-S1封锁做空 → 错过空头
+                # 修复：price_shock > 2×ATR1H 时强制降级，不等下一个1H周期
+                try:
+                    _atr1h_v = float(state.get('atr_1h', 500) or 500)
+                    _kl1h_raw = (state.get('extra') or {}).get('_k1h_raw', [])
+                    if _kl1h_raw and len(_kl1h_raw) >= 3:
+                        _last_c  = float(_kl1h_raw[-1][4])
+                        _prev_c  = float(_kl1h_raw[-2][4])
+                        _price_drop_1h = _prev_c - _last_c  # 单根K线降幅
+                        if _price_drop_1h > _atr1h_v * 2.0 and state.get('trend_day_type') == 'TREND_BULL':
+                            state['trend_day_type'] = 'NEUTRAL'
+                            state['trend_day_score'] = max(0, _trend_score - 2)
+                            print(f'[P0-A] {sym_key} TREND_BULL强制降级→NEUTRAL '
+                                  f'价格跨栆1H展幅${_price_drop_1h:.0f}>{_atr1h_v*2:.0f}(2×ATR)', flush=True)
+                except Exception as _pa: print(f'[P0-A] err: {_pa}', flush=True)
+
                 # 字段③ liq_wall_breached + liq_breach_ts
                 _prev_breached = state.get('liq_wall_breached', False)
                 if _liq_up > 0 and _px_st > _liq_up:

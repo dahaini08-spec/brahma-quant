@@ -2258,19 +2258,45 @@ def step9_risk(d: dict) -> dict:
 def _gate_direction_check(sym: str, d: dict, direc: str) -> str:
     """
     [v4.0 决策层Gate 2026-11-05 苏摩111] 五道硬门控
-    Gate-S1: TREND_DAY_BULL → 禁止做空
+    Gate-S1: TREND_DAY_BULL → 禁止做空（豁免：OI急变+Hurst>0.9+RSI<25）
     Gate-S2: oi_shock_count_4h≥2 → 禁止做空
     Gate-S3: liq_wall_breached=True → 禁止做空
     Gate-S4: wave_confidence<0.3 → wave偏见已失效（警告）
+    [P0-B 2026-11-06 苏摩111] LONG_UNWIND紧急门控
     返回: '' = 通过 / 非空 = 拦截原因字符串
     """
     bs = d.get('bs', {}) or {}
+
+    # [P0-B 2026-11-06 苏摩111] LONG_UNWIND硬门控
+    # 根因：11-05 OI-3%+价格-4.7% → 任何体制下禁止入多
+    _oi_sig_now = str(bs.get('oi_signal', '') or '')
+    _oi_chg_1h  = float(bs.get('oi_change_1h', 0) or 0)
+    _px_chg_1h  = float(bs.get('price_change_1h', bs.get('chg_1h', 0)) or 0)
+    if (_oi_sig_now == 'LONG_UNWIND' or _oi_chg_1h < -2.5) and _px_chg_1h < -2.0 and direc == 'LONG':
+        return (f'[P0-B] 🚨 LONG_UNWIND紧急门控：OI={_oi_chg_1h:+.2f}% 价格={_px_chg_1h:+.2f}%\n'
+                f'主力多头大规模出逃，任何体制下禁止入多。等OI丁字形企稳。')
+
     # Gate-S1
     trend_type = str(bs.get('trend_day_type', '') or '')
     if trend_type == 'TREND_BULL' and direc == 'SHORT':
-        return (f'[Gate-S1] 🚨 TREND_DAY_BULL已识别（昨日+{bs.get("chg_24h",0):.1f}%，'
-                f'SHORT_SQUEEZE×{bs.get("oi_shock_count_4h",0)}，清算墙已突破）\n'
-                f'趋势日做空 = 今日止损根因。方向已封锁，等RANGE日重评。')
+        # [P0-C 2026-11-06 苏摩111] Gate-S1 OI豁免条件
+        # 根因：11-05 TREND_BULL硬封锁，极端超卖+OI急变时仍无法做空
+        _rsi1h    = float(bs.get('rsi_1h', 50) or 50)
+        _hurst    = float(bs.get('hurst', 0.5) or 0.5)
+        _oi_shock = int(bs.get('oi_shock_count_4h', 0) or 0)
+        _gate_s1_override = (
+            _rsi1h < 25 and           # RSI极端超卖
+            _hurst > 0.9 and           # Hurst高=趋势已转向
+            (_oi_chg_1h < -2.0 or _oi_shock >= 1)  # OI急变或存在冲击
+        )
+        if _gate_s1_override:
+            import sys as _gs; print(f'[P0-C] Gate-S1豁免：RSI1H={_rsi1h}<25+Hurst={_hurst:.2f}>0.9+OI急变 '
+                  f'→ TREND_BULL封锁已豁免，允许做空', file=_gs.stdout, flush=True)
+            # 不拦截，继续执行Gate-S2~S4
+        else:
+            return (f'[Gate-S1] 🚨 TREND_DAY_BULL已识别（昨日+{bs.get("chg_24h",0):.1f}%，'
+                    f'SHORT_SQUEEZE×{bs.get("oi_shock_count_4h",0)}，清算墙已突破）\n'
+                    f'趋势日做空 = 今日止损根因。方向已封锁，等RANGE日重评。')
     # Gate-S2
     shock_cnt = int(bs.get('oi_shock_count_4h', 0) or 0)
     if shock_cnt >= 2 and direc == 'SHORT':
@@ -2285,7 +2311,7 @@ def _gate_direction_check(sym: str, d: dict, direc: str) -> str:
     # Gate-S4（不拦截，仅警告wave已失效）
     wave_conf = float(bs.get('wave_confidence', 1.0) or 1.0)
     if wave_conf < 0.3 and direc == 'SHORT':
-        return (f'[Gate-S4] ⚠️ wave置信度={wave_conf:.2f}<0.3，波浪标注已失效\n'
+        return (f'[Gate-S4] ⚠️ wave置信度={wave_conf:.2f}<0.3，wave标注已失效\n'
                 f'B_WAVE/SHORT判断超期或价格已超预测范围，wave偏见已清零，以实时数据为准。')
     return ''
 
