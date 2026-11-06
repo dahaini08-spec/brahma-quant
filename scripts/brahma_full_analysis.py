@@ -289,6 +289,9 @@ def step1_fvg(ctx):
     ctx['fvg'] = results
     ctx['fvg_votes'] = {'bull': bull_votes, 'bear': bear_votes}
     ctx['fvg_consensus'] = 'BULL' if bull_votes > bear_votes else ('BEAR' if bear_votes > bull_votes else 'NEUTRAL')
+
+    # [新维度-CHoCH 2026-11-06 苏摩111] 结构转换检测（依赖swing，在step2_ob后swing已计算，这里用fallback）
+    # 注：swing实际在step2_ob末尾计算，CHoCH逻辑在step2_ob末尾执行
     ctx['step1_done'] = True
 
 def step2_ob(ctx):
@@ -312,6 +315,67 @@ def step2_ob(ctx):
         valid_obs.append({**ob, 'valid': valid, 'penetrated': penetrated})
     ctx['ob_valid'] = [o for o in valid_obs if o['valid']]
     ctx['ob_all']   = valid_obs
+
+    # [新维度-Swing H/L 2026-11-06 苏摩111] 从smc_engine读取swing high/low
+    try:
+        from smc_engine import find_structure_points
+        k1h = ctx.get('k_1h', [])
+        if len(k1h) >= 20:
+            _hi = [float(k[2]) for k in k1h]
+            _lo = [float(k[3]) for k in k1h]
+            sp = find_structure_points(_hi, _lo, lookback=5)
+            sh_list = [s['price'] for s in sp.get('swing_highs', [])]
+            sl_list = [s['price'] for s in sp.get('swing_lows',  [])]
+            ctx['swing_high']      = round(sh_list[-1], 2) if sh_list else 0
+            ctx['swing_low']       = round(sl_list[-1], 2) if sl_list else 0
+            ctx['swing_high_prev'] = round(sh_list[-2], 2) if len(sh_list) >= 2 else 0
+            ctx['swing_low_prev']  = round(sl_list[-2], 2) if len(sl_list) >= 2 else 0
+        else:
+            ctx['swing_high'] = ctx['swing_low'] = ctx['swing_high_prev'] = ctx['swing_low_prev'] = 0
+    except Exception:
+        # fallback: 手动计算swing
+        try:
+            k1h = ctx.get('k_1h', [])
+            if len(k1h) >= 20:
+                left = right = 5
+                _closes = [float(k[4]) for k in k1h]
+                _highs  = [float(k[2]) for k in k1h]
+                _lows   = [float(k[3]) for k in k1h]
+                sh_list = []; sl_list = []
+                for _i in range(left, len(_closes) - right):
+                    if all(_highs[_i] >= _highs[_i-j] for j in range(1, left+1)) and \
+                       all(_highs[_i] >= _highs[_i+j] for j in range(1, right+1)):
+                        sh_list.append(_highs[_i])
+                    if all(_lows[_i] <= _lows[_i-j] for j in range(1, left+1)) and \
+                       all(_lows[_i] <= _lows[_i+j] for j in range(1, right+1)):
+                        sl_list.append(_lows[_i])
+                ctx['swing_high']      = round(sh_list[-1], 2) if sh_list else 0
+                ctx['swing_low']       = round(sl_list[-1], 2) if sl_list else 0
+                ctx['swing_high_prev'] = round(sh_list[-2], 2) if len(sh_list) >= 2 else 0
+                ctx['swing_low_prev']  = round(sl_list[-2], 2) if len(sl_list) >= 2 else 0
+            else:
+                ctx['swing_high'] = ctx['swing_low'] = ctx['swing_high_prev'] = ctx['swing_low_prev'] = 0
+        except Exception:
+            ctx['swing_high'] = ctx['swing_low'] = ctx['swing_high_prev'] = ctx['swing_low_prev'] = 0
+
+    # [新维度-CHoCH 2026-11-06 苏摩111] 用swing序列判断结构转换
+    _px  = ctx.get('price', 0)
+    _sh  = ctx.get('swing_high', 0)
+    _sl  = ctx.get('swing_low', 0)
+    _shp = ctx.get('swing_high_prev', 0)
+    _slp = ctx.get('swing_low_prev', 0)
+    choch = 'NONE'
+    if _sl > 0 and _slp > 0:
+        if _px < _sl and _sl < _slp:   # 连续低点下移+跌破 = 空头CHoCH
+            choch = 'BEAR'
+        elif _px > _sh and _sh > _shp: # 连续高点上移+突破 = 多头CHoCH
+            choch = 'BULL'
+        elif _sl > 0 and _px < _sl:
+            choch = 'BEAR_BREAK'
+        elif _sh > 0 and _px > _sh:
+            choch = 'BULL_BREAK'
+    ctx['choch'] = choch
+
     ctx['step2_done'] = True
 
 def step3_liq(ctx):
@@ -406,6 +470,34 @@ def step5_oi(ctx):
     else:
         ctx['oi_velocity_1h'] = 0
         ctx['oi_velocity_sig'] = '⚪数据不足'
+
+    # [新维度-OI历史百分位 2026-11-06 苏摩111]
+    oi_all = ctx.get('oi_1h', [])
+    if len(oi_all) >= 4:
+        _oi_vals = sorted([float(x.get('sumOpenInterest', 0)) for x in oi_all])
+        _oi_cur  = float(oi_all[-1].get('sumOpenInterest', 0))
+        _oi_pct  = round(sum(1 for v in _oi_vals if v <= _oi_cur) / len(_oi_vals) * 100)
+        ctx['oi_percentile'] = _oi_pct
+        ctx['oi_pct_label'] = f'高位{_oi_pct}pct⚠️' if _oi_pct >= 80 else (f'低位{_oi_pct}pct' if _oi_pct <= 20 else f'中位{_oi_pct}pct')
+    else:
+        ctx['oi_percentile'] = 50
+        ctx['oi_pct_label'] = '数据不足'
+
+    # [新维度-Delta成交量分离 2026-11-06 苏摩111]
+    _cvd_p = BASE / 'data' / f'cvd_realtime_{ctx["_sym"].lower()}usdt.json'
+    if _cvd_p.exists():
+        try:
+            _cvd_data = json.loads(_cvd_p.read_text())
+            ctx['buy_vol_1h']  = float(_cvd_data.get('buy_vol_1h', 0))
+            ctx['sell_vol_1h'] = float(_cvd_data.get('sell_vol_1h', 0))
+            _bv = ctx['buy_vol_1h']; _sv = ctx['sell_vol_1h']
+            _tv = _bv + _sv
+            ctx['delta_ratio'] = round(_bv / _tv * 100, 1) if _tv > 0 else 50
+        except Exception:
+            ctx['buy_vol_1h'] = ctx['sell_vol_1h'] = 0; ctx['delta_ratio'] = 50
+    else:
+        ctx['buy_vol_1h'] = ctx['sell_vol_1h'] = 0; ctx['delta_ratio'] = 50
+
     ctx['step5_done'] = True
 
 def step6_lsr(ctx):
@@ -440,6 +532,20 @@ def step6_lsr(ctx):
     else:
         ctx['lsr_zscore'] = 0
         ctx['lsr_zscore_label'] = '数据不足'
+
+    # [新维度-大户净持仓变化率 2026-11-06 苏摩111]
+    _lsr_top = ctx.get('lsr_top_pos', [])
+    if len(_lsr_top) >= 2:
+        _top_now  = float(_lsr_top[-1].get('longAccount', 0.5))
+        _top_prev = float(_lsr_top[-2].get('longAccount', 0.5))
+        _top_chg  = round((_top_now - _top_prev) * 100, 2)
+        ctx['top_pos_chg'] = _top_chg
+        ctx['top_pos_chg_label'] = (f'大户加多{_top_chg:+.2f}%' if _top_chg > 1
+            else (f'大户加空{_top_chg:+.2f}%' if _top_chg < -1 else f'大户持平{_top_chg:+.2f}%'))
+    else:
+        ctx['top_pos_chg'] = 0
+        ctx['top_pos_chg_label'] = '大户持平+0.00%'
+
     ctx['step6_done'] = True
 
 def step7_vol(ctx):
@@ -481,6 +587,59 @@ def step7_vol(ctx):
         ctx['vwap_1d'] = 0
         ctx['vwap_dist'] = 0
         ctx['vwap_pos'] = '数据不足'
+
+    # [新维度-VWAP周线 2026-11-06 苏摩111]
+    k1d = ctx.get('k_1d', [])
+    if len(k1d) >= 5:
+        _week_k = k1d[-5:]
+        _tpv_w  = sum((float(k[2]) + float(k[3]) + float(k[4])) / 3 * float(k[5]) for k in _week_k)
+        _vol_w  = sum(float(k[5]) for k in _week_k)
+        _vwap_1w = round(_tpv_w / _vol_w, 2) if _vol_w > 0 else 0
+        ctx['vwap_1w'] = _vwap_1w
+        _px_v = ctx.get('price', 0)
+        ctx['vwap_1w_dist'] = round((_px_v - _vwap_1w) / _vwap_1w * 100, 2) if _vwap_1w > 0 else 0
+    else:
+        ctx['vwap_1w'] = 0
+        ctx['vwap_1w_dist'] = 0
+
+    # [新维度-Volume Profile POC 2026-11-06 苏摩111]
+    k1h_vp = ctx.get('k_1h', [])
+    if len(k1h_vp) >= 4:
+        _px_vp = ctx.get('price', 0)
+        _k24   = k1h_vp[-24:]
+        _pr_max = max(float(k[2]) for k in _k24)
+        _pr_min = min(float(k[3]) for k in _k24)
+        _pr_rng = _pr_max - _pr_min
+        _bkt_sz = _pr_rng / 20 if _pr_rng > 0 else 1
+        _buckets = {}
+        for _k in _k24:
+            _mid_k = (float(_k[2]) + float(_k[3])) / 2
+            _bkt   = round(_mid_k / _bkt_sz) * _bkt_sz
+            _buckets[_bkt] = _buckets.get(_bkt, 0) + float(_k[5])
+        _poc_price = max(_buckets, key=_buckets.get) if _buckets else _px_vp
+        _val_prices = sorted(_buckets.items(), key=lambda x: -x[1])
+        _vah = max(p for p, _ in _val_prices[:7]) if len(_val_prices) >= 7 else _poc_price * 1.01
+        _val = min(p for p, _ in _val_prices[:7]) if len(_val_prices) >= 7 else _poc_price * 0.99
+        ctx['vp_poc'] = round(_poc_price, 2)
+        ctx['vp_vah'] = round(_vah, 2)
+        ctx['vp_val'] = round(_val, 2)
+    else:
+        ctx['vp_poc'] = ctx['vp_vah'] = ctx['vp_val'] = 0
+
+    # [新维度-成交量异常检测 2026-11-06 苏摩111]
+    k1h_va = ctx.get('k_1h', [])
+    _k1h_vols = [float(k[5]) for k in k1h_va[-20:]]
+    if len(_k1h_vols) >= 10:
+        _vol_mean = statistics.mean(_k1h_vols[:-1])
+        _vol_std  = statistics.stdev(_k1h_vols[:-1]) if len(_k1h_vols) > 2 else _vol_mean * 0.1
+        _vol_cur  = _k1h_vols[-1]
+        _vol_z    = (_vol_cur - _vol_mean) / max(_vol_std, 0.001)
+        ctx['vol_anomaly'] = round(_vol_z, 2)
+        ctx['vol_anomaly_label'] = (f'成交量异常⚡Z={_vol_z:.1f}' if abs(_vol_z) > 2 else f'成交量正常Z={_vol_z:.1f}')
+    else:
+        ctx['vol_anomaly'] = 0
+        ctx['vol_anomaly_label'] = '成交量数据不足'
+
     ctx['step7_done'] = True
 
 def step8_macro(ctx):
@@ -495,6 +654,21 @@ def step8_macro(ctx):
     st = ctx.get('state', {})
     ctx['fear_greed'] = int(st.get('fear_greed', 50) or 50)
     ctx['btc_dom']    = float(st.get('btc_dominance', 60) or 60)
+
+    # [新维度-永续-现货价差 2026-11-06 苏摩111]
+    _mark_px = ctx.get('price', 0)
+    _idx_px  = ctx.get('idx_price', _mark_px)
+    ctx['basis_pct'] = round((_mark_px - _idx_px) / _idx_px * 100, 4) if _idx_px > 0 else 0
+    ctx['basis_label'] = ('永续溢价⚠️' if ctx['basis_pct'] > 0.1
+        else ('永续折价⚠️' if ctx['basis_pct'] < -0.1 else '基差正常'))
+
+    # [新维度-FR套利信号 2026-11-06 苏摩111]
+    _fr_now    = ctx.get('fr', 0)  # % per 8H
+    _fr_annual = round(_fr_now * 3 * 365, 2)   # 年化
+    ctx['fr_annual'] = _fr_annual
+    ctx['fr_arb'] = ('FR套利做空⚡' if _fr_annual > 50
+        else ('FR套利做多⚡' if _fr_annual < -20 else '无套利机会'))
+
     ctx['step8_done'] = True
 
 def step9_risk(ctx):
@@ -751,6 +925,11 @@ def format_report(result: dict, verbose: bool = False) -> str:
         # ══ D1: FVG全周期 ══
         fvg_consensus = ctx.get('fvg_consensus', 'NEUTRAL')
         lines.append(f"\n[D1] FVG全周期 | 多={fvg_v.get('bull',0)}票 空={fvg_v.get('bear',0)}票 → {fvg_consensus}")
+        # CHoCH结构转换
+        choch = ctx.get('choch', 'NONE')
+        choch_icon = '🔴' if choch.startswith('BEAR') else ('🟢' if choch.startswith('BULL') else '⚪')
+        choch_dir  = '→做空' if choch.startswith('BEAR') else ('→做多' if choch.startswith('BULL') else '→无')
+        lines.append(f"  CHoCH: {choch_icon} {choch}（结构转换{choch_dir}）")
         nearest_bear_fvg = None; nearest_bull_fvg = None
         for tf in ['15m','1h','4h','1d','1w']:
             tf_data = fvg.get(tf, {})
@@ -793,6 +972,11 @@ def format_report(result: dict, verbose: bool = False) -> str:
                 lines.append(f"  {otype} ${olo:,.{fmt0}f}~${ohi:,.{fmt0}f} age={age}根 距离{dist:+.1f}%")
         else:
             lines.append("  无有效OB（age>50根或已被穿越=自动作废）")
+        # Swing H/L标注
+        sh_v = ctx.get('swing_high', 0); sl_v = ctx.get('swing_low', 0)
+        shp  = ctx.get('swing_high_prev', 0)
+        if sh_v or sl_v:
+            lines.append(f"  Swing: H=${sh_v:,.{fmt0}f} L=${sl_v:,.{fmt0}f} (前H=${shp:,.0f})")
         if verbose:
             lines.append(f"  【推演】OB=0 → 结构锚点依赖FVG+清算，无OB额外过滤层")
 
@@ -843,6 +1027,14 @@ def format_report(result: dict, verbose: bool = False) -> str:
         lines.append(f"  4H:  {oi4:+.3f}% [{sig4}]")
         vel = ctx.get('oi_velocity_1h', 0); vel_sig = ctx.get('oi_velocity_sig', '')
         lines.append(f"  OI加速度: {vel:+.3f}% [{vel_sig}]")
+        # OI历史百分位
+        oi_pct_lbl = ctx.get('oi_pct_label', '')
+        if oi_pct_lbl:
+            lines.append(f"  OI分位: {oi_pct_lbl}")
+        # Delta成交量分离
+        buy_v = ctx.get('buy_vol_1h', 0); sell_v = ctx.get('sell_vol_1h', 0); delta_r = ctx.get('delta_ratio', 50)
+        if buy_v > 0 or sell_v > 0:
+            lines.append(f"  Delta: 买={buy_v:.1f} 卖={sell_v:.1f} 买占比={delta_r:.1f}%")
         if verbose:
             oi_all_pos = all(x>0 for x in [oi15,oi1,oi4])
             oi_all_neg = all(x<0 for x in [oi15,oi1,oi4])
@@ -865,6 +1057,10 @@ def format_report(result: dict, verbose: bool = False) -> str:
         lines.append(f"  信号={lsr_sig or '—'} | {ctx.get('lsr_note','')}")
         lsr_z = ctx.get('lsr_zscore_label', '')
         lines.append(f"  LSR Z-score: {lsr_z} (8根历史分位)")
+        # 大户净持仓变化率
+        top_chg_lbl = ctx.get('top_pos_chg_label', '')
+        if top_chg_lbl:
+            lines.append(f"  {top_chg_lbl} (1H变化)")
         if verbose:
             if lsr_r > 70:
                 lines.append(f"  【推演】散户{lsr_r:.0f}%做多 = 猎杀燃料充足（止损池在下方）")
@@ -899,9 +1095,22 @@ def format_report(result: dict, verbose: bool = False) -> str:
         # VWAP日线
         vwap = ctx.get('vwap_1d', 0); vwap_dist = ctx.get('vwap_dist', 0); vwap_pos = ctx.get('vwap_pos', '')
         if vwap > 0:
-            lines.append(f"  VWAP日线=${vwap:,.{fmt0}f}({vwap_dist:+.2f}%) [{vwap_pos}]")
+            vwap_1w = ctx.get('vwap_1w', 0); vwap_1w_dist = ctx.get('vwap_1w_dist', 0)
+            if vwap_1w > 0:
+                lines.append(f"  VWAP: 日=${vwap:,.{fmt0}f}({vwap_dist:+.2f}%) 周=${vwap_1w:,.{fmt0}f}({vwap_1w_dist:+.2f}%)")
+            else:
+                lines.append(f"  VWAP日线=${vwap:,.{fmt0}f}({vwap_dist:+.2f}%) [{vwap_pos}]")
         else:
             lines.append(f"  VWAP日线: 待计算")
+        # Volume Profile POC
+        vp_poc = ctx.get('vp_poc', 0)
+        if vp_poc > 0:
+            vp_vah = ctx.get('vp_vah', 0); vp_val = ctx.get('vp_val', 0)
+            lines.append(f"  Vol Profile: POC=${vp_poc:,.{fmt0}f}  VAH=${vp_vah:,.{fmt0}f}  VAL=${vp_val:,.{fmt0}f}")
+        # 成交量异常检测
+        vol_anom_lbl = ctx.get('vol_anomaly_label', '')
+        if vol_anom_lbl:
+            lines.append(f"  {vol_anom_lbl}")
         # ATR4H（SL参考）
         atr4h = ctx.get('atr_4h', atr*2.7)
         lines.append(f"  ATR4H=${atr4h:.0f}  SL4H≥${atr4h*1.5:.0f}")
@@ -947,6 +1156,12 @@ def format_report(result: dict, verbose: bool = False) -> str:
         regime_now = ctx.get('regime', 'UNKNOWN')
         trend_now  = ctx.get('trend_type', '')
         lines.append(f"  FR={fr:.5f}% 4H均={ctx.get('fr_avg_4',0):.5f}% [{fr_sig}]")
+        # 永续-现货价差
+        basis_pct = ctx.get('basis_pct', 0); basis_lbl = ctx.get('basis_label', '')
+        lines.append(f"  永续-现货: {basis_pct:+.4f}% [{basis_lbl}]")
+        # FR套利信号
+        fr_annual = ctx.get('fr_annual', 0); fr_arb = ctx.get('fr_arb', '')
+        lines.append(f"  FR年化={fr_annual:.1f}% [{fr_arb}]")
         lines.append(f"  恐贪={fg}{'😱<25极度恐慌' if fg<25 else '😊>75贪婪' if fg>75 else '→中性'} | BTC主导率={dom:.1f}%")
         lines.append(f"  体制={regime_now}{'（仅展示，不参与Gate决策）' if regime_now!='UNKNOWN' else ''}{(' | 趋势='+trend_now) if trend_now else ''}")
         pcr_v = ctx.get('pcr', 0); pcr_sig_s = ctx.get('pcr_signal', '')
