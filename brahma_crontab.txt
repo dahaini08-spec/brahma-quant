@@ -316,7 +316,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 0 * * * * cd /root/.openclaw/workspace/trading-system && timeout 25 python3 scripts/brahma_strategy_validator.py check >> logs/strategy_validator.log 2>&1
 */30 * * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/neuron_dashboard.py >> logs/neuron_dashboard.log 2>&1  # [频率优化 2026-10-10] 15min→30min，仪表盘读取copilot已有数据
 
-*/15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/signal_early_alert.py >> logs/early_alert.log 2>&1  # [封印 2026-10-17 苏摩111] 先行信号预警层: RSI55~75/LSR>72%/OI急变/GEX穿越 每15min
+# [P1合并 2026-11-06 苏摩111 brahma_signal_early_alert三维共振版保留] */15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/signal_early_alert.py >> logs/early_alert.log 2>&1  # [封印 2026-10-17 苏摩111] 先行信号预警层: RSI55~75/LSR>72%/OI急变/GEX穿越 每15min
 
 # [Kronos L7层恢复 2026-10-18 苏摩111] 每30min推理写入/tmp/kronos_signal.json
 */30 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/kronos_writer.lock timeout 60 python3 scripts/kronos_realtime_writer.py >> logs/kronos_writer.log 2>&1
@@ -325,7 +325,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # Layer1: 批量分析（错峰:07，避开:00/:13/:15/:30/:33/:47/:52/:05密集区）
 7 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_flow_batch.lock timeout 60 python3 scripts/brahma_flow_batch.py --pool A_CORE >> logs/flow_batch.log 2>&1  # A组10标的每小时
 7 */4 * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_flow_batch.lock timeout 120 python3 scripts/brahma_flow_batch.py --pool B_WATCH >> logs/flow_batch.log 2>&1  # B组20标的每4小时
-7 */8 * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_flow_batch.lock timeout 120 python3 scripts/brahma_flow_batch.py --pool C_OPPO >> logs/flow_batch.log 2>&1   # C组12标的每8小时
+# [P1删除 2026-11-06 苏摩111 4H已覆盖] 7 */8 * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_flow_batch.lock timeout 120 python3 scripts/brahma_flow_batch.py --pool C_OPPO >> logs/flow_batch.log 2>&1   # C组12标的每8小时
 # Layer2: 信号路由（:23，batch完成后16min，有充足时间）
 23 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 -c "import sys,json,pathlib; sys.path.insert(0,'scripts'); sys.path.insert(0,'brahma_brain'); from brahma_signal_router import route_signals; f='data/batch_signals.json'; d=json.load(open(f)) if pathlib.Path(f).exists() else {}; route_signals([d[s] for s in d if not s.startswith('_')]) if d else None" >> logs/signal_router.log 2>&1
 
@@ -356,7 +356,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 
 # oi_heatmap_builder — OI持仓成本热力图重建 [封印 2026-10-26 苏摩111]
 # 每4H:27分运行，重建BTC/ETH持仓成本分布，654bytes→完整热力图
-27 */4 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/oi_heatmap_builder.py --symbols BTC ETH >> logs/heatmap.log 2>&1
+# [P1删除 2026-11-06 苏摩111 每小时已覆盖] 27 */4 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/oi_heatmap_builder.py --symbols BTC ETH >> logs/heatmap.log 2>&1
 
 # brahma_robot — 梵天自动机器人主控 [封印 2026-10-26 苏摩111]
 # 每5min心跳：自检+信号监控+prediction结算+相关性预警
