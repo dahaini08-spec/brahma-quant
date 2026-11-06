@@ -75,8 +75,8 @@ if not _JARVIS_THREAD:
         pass  # [WARN] structure_sentinel: silent
 # ── 触发记录（防重复推送） ────────────────────────────
 _TRIGGER_STATE = DATA / 'structure_sentinel_state.json'
-_COOLDOWN_S    = 6 * 3600   # 默认冷却 6h（趋势性信号）
-_COOLDOWN_D4   = 2 * 3600   # D4_LSR冷却 2h（散户拥挤持续信号）
+_COOLDOWN_S    = 2 * 3600   # 默认冷却 2h [2026-11-06 苏摩111] 旧6h导致D1_HURST锁死151次
+_COOLDOWN_D4   = 30 * 60    # D4_LSR冷却 30min [2026-11-06 苏摩111] 旧2h锁死115次→30min确保关键时段不漏推
 _COOLDOWN_D5D6 = 3 * 3600   # D5/D6冷却 3h（止损墙接近，需持续警觉）
 
 # ── 阈值（对齐 analysis_constants.py） ───────────────

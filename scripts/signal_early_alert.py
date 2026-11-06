@@ -50,15 +50,17 @@ def save_state(st):
     tmp.replace(STATE_FILE)
 
 def push_alert(msg: str):
-    """推送到Jarvis"""
+    """推送到Jarvis [2026-11-06 苏摩111 根因修复] openclaw命令超时→push_jarvis直连"""
     try:
-        from pathlib import Path as _P
-        import subprocess
-        target = f'{JARVIS_USER_ID}:thread:{THREAD_ID}'
-        cmd = ['openclaw', 'message', 'send', '--channel', 'jarvis',
-               '--to', target, '--message', msg]
-        subprocess.run(cmd, timeout=15, capture_output=True)
-        print(f'[early_alert] 推送: {msg[:60]}...')
+        import importlib.util, sys
+        _base = Path(__file__).parent
+        spec = importlib.util.spec_from_file_location('push_hub', _base / 'push_hub.py')
+        ph = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ph)
+        ph.push_jarvis(msg, priority='P0', source='early_alert',
+                       dedup_key=f'sig_alert_{int(__import__("time").time()//900)}',
+                       dedup_ttl=900)
+        print(f'[early_alert] 推送成功: {msg[:60]}...')
     except Exception as e:
         print(f'[early_alert] 推送失败: {e}')
 
