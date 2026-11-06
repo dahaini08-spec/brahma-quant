@@ -116,6 +116,11 @@ def step0_fetch_all(sym: str) -> dict:
         ctx['gex_zf']    = float(st.get('gex_zf',    0) or 0)
         ctx['gex_mag']   = st.get('gex_magnets', [])
         ctx['hurst']     = float(st.get('hurst', 0.5) or 0.5)
+        ctx['hurst_1d']  = float(st.get('hurst_1d', 0.5) or 0.5)
+        ctx['hurst_regime'] = st.get('hurst_regime', '')
+        ctx['har_rv_lo'] = float(st.get('har_rv_lo', 0) or 0)
+        ctx['har_rv_hi'] = float(st.get('har_rv_hi', 0) or 0)
+        ctx['har_rv_regime'] = st.get('har_rv_regime', '')
         ctx['regime']    = st.get('regime', 'CHOP_MID')
         ctx['score']     = float(st.get('score', 0) or 0)
         ctx['direction'] = st.get('direction', '')
@@ -128,8 +133,9 @@ def step0_fetch_all(sym: str) -> dict:
         ctx['liq_heatmap'] = ex.get('liq_heatmap', {})
         ctx['oi_signal'] = st.get('oi_signal', '')
         ctx['cvd_1h']    = float(ex.get('cvd_1h', 0) or 0)
-        ctx['har_rv_lo'] = float(ex.get('har_rv_lo', 0) or 0)
-        ctx['har_rv_hi'] = float(ex.get('har_rv_hi', 0) or 0)
+        ctx['har_rv_lo'] = float(st.get('har_rv_lo',0) or ex.get('har_rv_lo',0) or 0)
+        ctx['har_rv_hi'] = float(st.get('har_rv_hi',0) or ex.get('har_rv_hi',0) or 0)
+        ctx['har_rv_regime'] = st.get('har_rv_regime', ex.get('har_rv_regime',''))
         ctx['pin_hinge'] = float(st.get('pin_hinge', 0) or 0)
         ctx['oi_shock']  = int(st.get('oi_shock_count_4h', 0) or 0)
     except Exception as e:
@@ -773,7 +779,17 @@ def format_report(result: dict, verbose: bool = False) -> str:
 
         # ══ D7: 波动率四维（增强版）══
         lines.append(f"\n[D7] 波动率四维")
-        lines.append(f"  Hurst={hurst:.3f}{'⚡趋势' if hurst>0.6 else '→随机'} | ATR1H=${atr:.0f} SL≥${atr*1.5:.0f}")
+        hurst_1d = ctx.get('hurst_1d', 0.5)
+        hurst_rg = ctx.get('hurst_regime','')
+        har_lo   = ctx.get('har_rv_lo', 0)
+        har_hi   = ctx.get('har_rv_hi', 0)
+        har_rg   = ctx.get('har_rv_regime', '')
+        lines.append(f"  Hurst: 1H={hurst:.3f}({'⚡强趋势' if hurst>0.65 else '→趋势' if hurst>0.55 else '→随机'}) 1D={hurst_1d:.3f} [{hurst_rg}]")
+        lines.append(f"  ATR1H=${atr:.0f} SL≥${atr*1.5:.0f}")
+        if har_lo > 0:
+            lines.append(f"  HAR-RV预测: ${har_lo:,.{fmt0}f}~${har_hi:,.{fmt0}f} [{har_rg}]")
+        else:
+            lines.append(f"  HAR-RV: 待计算")
 
         # RSI多周期（核心补强：方向背离检测）
         rsi_trend = '趋势一致' if (rsi15>50)==(rsi1h>50)==(rsi4h>50) else '周期背离⚠️'

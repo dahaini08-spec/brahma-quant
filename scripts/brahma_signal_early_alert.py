@@ -403,14 +403,39 @@ def _push_alerts(alerts: list, now_str: str):
                 f"\n\n⚠️ 先行预警≠入场单 | 触发后运行梵天完整分析确认"
             )
 
-            priority = 'P0' if max_severity >= 3 else 'P1'
-            ph.push_jarvis(
-                msg, priority=priority,
-                dedup_key=f'early_{sym}_{int(time.time()//900)}',
-                dedup_ttl=900,
-                source='early_alert', sym=sym,
-                direction=direction.lower())
-            print(f'[early_alert] {priority} 推送 {sym} {max_severity}级 {direction} {dir_icon} ✅')
+            # [信号分级 2026-11-06 苏摩111] A/B/C三级
+            # A级(≥6/7共振): 立即推送+完整入场参数
+            # B级(4~5/7共振): 推送+等确认条件
+            # C级(≤3/7共振): 仅记录，不推送（减少噪音）
+            # 当前用信号数量和严重度联合判断
+            if max_severity >= 3 and (sv >= 4 or lv >= 4):
+                grade = 'A'   # 多维度高置信
+                priority = 'P0'
+                should_push = True
+            elif max_severity >= 2 and (sv >= 2 or lv >= 2):
+                grade = 'B'   # 中等置信，需确认
+                priority = 'P1'
+                should_push = True
+            else:
+                grade = 'C'   # 弱信号，仅记录
+                priority = 'P2'
+                should_push = False   # C级不推送
+
+            print(f'[early_alert] {grade}级 {sym} {max_severity}信号 {direction} {dir_icon} push={should_push}')
+
+            if should_push:
+                # A级附加完整参数，B级附加等待条件
+                if grade == 'B' and direction != 'WAIT':
+                    msg += f"\n\n【B级信号】需等确认: OI企稳+Taker持续{'>1.1' if lv>sv else '<0.9'}+1H收{'阳' if lv>sv else '阴'}后入场"
+                ph.push_jarvis(
+                    msg, priority=priority,
+                    dedup_key=f'early_{sym}_{int(time.time()//900)}',
+                    dedup_ttl=900,
+                    source='early_alert', sym=sym,
+                    direction=direction.lower())
+                print(f'[early_alert] {priority} 推送 {sym} {grade}级 {direction} {dir_icon} ✅')
+            else:
+                print(f'[early_alert] C级信号（弱）不推送，已记录')
 
     except Exception as e:
         print(f'[early_alert] 推送失败: {e}')
