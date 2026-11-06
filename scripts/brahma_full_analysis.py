@@ -952,11 +952,39 @@ def generate_vip(ctxs, cross, NOW):
         lines.append(f"\n——— {sym} ${px:,.{fmt0}f} ———")
 
         if unified == 'WAIT' or verdict == 'WAIT':
-            # WAIT时仍输出等待区间供参考
+            # WAIT输出明确触发条件（工程化改造P0）
             if unified == 'WAIT':
                 lines.append(f"⏳ Step11={verdict} | {cross.get('note','')[:50]}")
             else:
                 lines.append(f"⏳ Step11={verdict}")
+            # 获取当前最近FVG阻力作为触发价位
+            fvg_data = ctx.get('fvg', {})
+            nearest_bear = None
+            for tf in ['15m','1h','4h','1d']:
+                bears = fvg_data.get(tf, {}).get('upper_bear', [])
+                if bears and bears[0].get('mid', 0) > px:
+                    nearest_bear = bears[0]
+                    break
+            # 等待条件输出
+            oi_1h = ctx.get('oi_1h_chg', 0)
+            tk_1h = ctx.get('taker_1h', 1.0)
+            rsi   = ctx.get('rsi_1h', 50)
+            liq_w = ctx.get('liq_wall', 0)
+            liq_p = ctx.get('liq_pool', 0)
+            trigger_price = nearest_bear['mid'] if nearest_bear else round(px*1.018, 0 if fmt0==0 else 2)
+            trigger_tf    = nearest_bear.get('tf','近端FVG') if nearest_bear else '近端FVG'
+            cond_met = sum([
+                oi_1h < 0.05,               # OI不再上升
+                float(tk_1h[-1].get('buySellRatio',1)) > 1.05 if isinstance(tk_1h, list) and tk_1h else False,
+                rsi < 55,
+            ])
+            lines.append(f"  触发条件（满足2/3进入VIP）:")
+            lines.append(f"  ① OI<0.05%（当前{oi_1h:+.3f}%） {'✅' if oi_1h<0.05 else '⏳'}")
+            lines.append(f"  ② Taker>1.05（当前{'见D8'})  ③ RSI1H<55（当前{rsi}） {'✅' if rsi<55 else '⏳'}")
+            lines.append(f"  触发价位: 反弹至${trigger_price:,}（{trigger_tf} Bear FVG上沿）")
+            if liq_w > px:
+                lines.append(f"  猎杀目标: 清算墙${liq_w:,.{fmt0}f}(+{round((liq_w-px)/px*100,1)}%)  清算池${liq_p:,.{fmt0}f}")
+            lines.append(f"  ⏰ 有效期: 4H内未触发→重新分析（当前信号仍有效）")
             # 给出参考等待区
             if liq_pool > 0 and rsi < 30:
                 # 超卖+清算池存在 → 给多单参考区
