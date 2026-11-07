@@ -25,7 +25,7 @@ try:
 except ImportError:
     pass  # 兜底：原有 sys.path.insert 仍保留
 
-import json, sys, time, ssl, urllib.request
+import json, sys, os, time, ssl, urllib.request
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 
@@ -38,7 +38,7 @@ CST = timezone(timedelta(hours=8))
 UTC = timezone.utc
 
 # Square API
-SQUARE_KEY = 'd9f19e3f6ba3480584db27b09bec0f27'
+SQUARE_KEY = os.environ.get('SQUARE_KEY_0', 'd9f19e3f6ba3480584db27b09bec0f27')  # [BRAHMA-001 2026-11-07] 优先读环境变量
 SQUARE_URL = 'https://www.binance.com/bapi/composite/v1/public/pgc/openApi/content/add'
 
 PAPER_POS_FILE = BASE / 'data' / 'paper_positions.json'

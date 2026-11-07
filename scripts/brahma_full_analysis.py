@@ -182,8 +182,8 @@ def step0_fetch_all(sym: str) -> dict:
                     ctx['cvd_4h']   = float(_cvd_data.get('cvd_4h', 0) or 0)
                     ctx['cvd_dir_1h'] = _cvd_data.get('dir_1h', '') or ctx['cvd_dir_1h']
                     ctx['cvd_dir_4h'] = _cvd_data.get('dir_4h', '') or ctx['cvd_dir_4h']
-        except Exception:
-            pass
+        except Exception as _cvd_err:
+            ctx['cvd_inject_err'] = str(_cvd_err)  # [BRAHMA-002 2026-11-07] 不再静默，记录错误到ctx
         ctx['har_rv_lo'] = float(st.get('har_rv_lo',0) or ex.get('har_rv_lo',0) or 0)
         ctx['har_rv_hi'] = float(st.get('har_rv_hi',0) or ex.get('har_rv_hi',0) or 0)
         ctx['har_rv_regime'] = st.get('har_rv_regime', ex.get('har_rv_regime',''))
@@ -1255,7 +1255,11 @@ def format_report(result: dict, verbose: bool = False) -> str:
         lines.append(f"  方仓HCME: {fc_sig if fc_sig else '—'}（相似度={fc_sim:.2f}）")
         # CVD累积成交量差
         cvd = ctx.get('cvd_1h', 0)
-        lines.append(f"  CVD1H={cvd:.0f}{'（采集器正常）' if cvd!=0 else '⚠️ CVD=0 待确认采集器'}")
+        _cvd_err = ctx.get('cvd_inject_err', '')
+        if _cvd_err:
+            lines.append(f"  CVD1H={cvd:.0f}⚠️ CVD注入异常: {_cvd_err[:50]}")
+        else:
+            lines.append(f"  CVD1H={cvd:.0f}{'（采集器正常）' if cvd!=0 else '⚠️ CVD=0 待确认采集器'}")
         # GEX
         gex = ctx.get('gex_zf', 0)
         lines.append(f"  GEX_ZF=${gex:,.{fmt0}f}{'⚠️负Gamma' if gex>0 and px<gex else '✅正Gamma' if gex>0 else '⚠️待刷新'}")
