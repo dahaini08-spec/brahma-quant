@@ -1176,8 +1176,8 @@ def _inject_realtime_fields_to_state():
                         state['liq_breach_ts'] = _t.time()
                         print(f'[v4.0 T2] {sym_key} 清算墙${_liq_up:,.0f}已突破！→ liq_wall_breached=True', flush=True)
                     # 已突破保持True（不回撤，除非价格跌回清算墙下方超过2%）
-                elif _liq_up > 0 and _px_st < _liq_up * 0.98:
-                    state['liq_wall_breached'] = False  # 跌回清算墙2%以下=重置
+                elif _liq_up > 0 and _px_st < _liq_up * 0.997:
+                    state['liq_wall_breached'] = False  # 跌回清算墙0.3%以下=重置 [P0修复 2026-11-07 苏摩111]
                     state['liq_breach_ts'] = 0
 
                 # 字段④ wave_confidence：波浪置信度自动衰减

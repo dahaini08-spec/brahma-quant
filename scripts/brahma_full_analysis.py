@@ -168,6 +168,19 @@ def step0_fetch_all(sym: str) -> dict:
         ctx['liq_heatmap'] = ex.get('liq_heatmap', {})
         ctx['oi_signal'] = st.get('oi_signal', '')
         ctx['cvd_1h']    = float(ex.get('cvd_1h', 0) or 0)
+        # [CVD直接注入 2026-11-07 苏摩111] 优先从cvd_realtime文件读取，bypass state延迟
+        try:
+            _cvd_rt = BASE / 'data' / f'cvd_realtime_{sym.lower()}usdt.json'
+            if _cvd_rt.exists():
+                _cvd_data = json.loads(_cvd_rt.read_text())
+                _cvd_age = time.time() - float(_cvd_data.get('ts', 0) or 0)
+                if _cvd_age < 1800:  # 30min内有效
+                    ctx['cvd_1h']   = float(_cvd_data.get('cvd_1h', 0) or 0)
+                    ctx['cvd_4h']   = float(_cvd_data.get('cvd_4h', 0) or 0)
+                    ctx['cvd_dir_1h'] = _cvd_data.get('dir_1h', '')
+                    ctx['cvd_dir_4h'] = _cvd_data.get('dir_4h', '')
+        except Exception:
+            pass
         ctx['har_rv_lo'] = float(st.get('har_rv_lo',0) or ex.get('har_rv_lo',0) or 0)
         ctx['har_rv_hi'] = float(st.get('har_rv_hi',0) or ex.get('har_rv_hi',0) or 0)
         ctx['har_rv_regime'] = st.get('har_rv_regime', ex.get('har_rv_regime',''))
