@@ -475,9 +475,16 @@ def step4_resonance(ctx):
     # OI
     oi_dir = 'SHORT' if 'BEAR_BUILD' in oi_1h_sig or 'LONG_UNWIND' in oi_1h_sig else ('LONG' if 'LONG_BUILD' in oi_1h_sig else 'NEUTRAL')
     signals.append(('OI', oi_dir, oi_1h_sig))
-    # CVD
-    cvd_dir = 'LONG' if cvd > 100 else ('SHORT' if cvd < -100 else 'NEUTRAL')
-    signals.append(('CVD', cvd_dir, f'CVD={cvd:.0f}'))
+    # CVD — [2026-11-07 苏摩111] 优先用dir_1h字段(量纲无关)，fallback数值阈值
+    _cvd_dir_1h = ctx.get('cvd_dir_1h', '')
+    if 'BUY' in _cvd_dir_1h:
+        cvd_dir = 'LONG'
+    elif 'SELL' in _cvd_dir_1h:
+        cvd_dir = 'SHORT'
+    else:
+        cvd_dir = 'LONG' if cvd > 100 else ('SHORT' if cvd < -100 else 'NEUTRAL')
+    _cvd_label = _cvd_dir_1h if _cvd_dir_1h else f'CVD={cvd:.0f}'
+    signals.append(('CVD', cvd_dir, _cvd_label))
     # GEX
     gex_dir = 'SHORT' if px < gex_zf else ('LONG' if px > gex_zf else 'NEUTRAL')
     signals.append(('GEX', gex_dir, f'ZF=${gex_zf:,.0f} {"负Gamma" if px<gex_zf else "正Gamma"}'))
