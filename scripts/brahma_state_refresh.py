@@ -1087,14 +1087,19 @@ def _inject_realtime_fields_to_state():
             if not state.get('step11_verdict') and state.get('nodes_verdict'):
                 state['step11_verdict'] = state['nodes_verdict']
 
-            # ⑧ cvd_1h补注入
+            # ⑧ cvd_1h补注入（确保写入顶层和extra，修复extra.cvd_1h=None bug [2026-11-07 苏摩111]）
             try:
-                if state.get('cvd_1h') is None:
-                    import pathlib as _pl
-                    _cf = _pl.Path(f'/root/.openclaw/workspace/trading-system/data/cvd_realtime_{sym_key.lower()}usdt.json')
-                    if _cf.exists():
-                        _cd = _j.loads(_cf.read_text())
-                        state['cvd_1h'] = float(_cd.get('cvd_1h') or _cd.get('value') or 0)
+                import pathlib as _pl
+                _cf = _pl.Path(f'/root/.openclaw/workspace/trading-system/data/cvd_realtime_{sym_key.lower()}usdt.json')
+                if _cf.exists():
+                    _cd = _j.loads(_cf.read_text())
+                    _cvd_age = _t.time() - float(_cd.get('ts', 0) or 0)
+                    if _cvd_age < 1800:  # 30min有效
+                        _cvd_val = float(_cd.get('cvd_1h') or _cd.get('value') or 0)
+                        state['cvd_1h'] = _cvd_val  # 顶层（向后兼容）
+                        state.setdefault('extra', {})['cvd_1h'] = _cvd_val  # extra层（分析脚本读取）
+                        state.setdefault('extra', {})['cvd_dir_1h'] = _cd.get('dir_1h', '')  # 方向字段
+                        state.setdefault('extra', {})['cvd_dir_4h'] = _cd.get('dir_4h', '')  # 4H方向
             except Exception: pass
 
             # ━━━ [v4.0 2026-11-05 苏摩111] 五大感知字段注入 ━━━

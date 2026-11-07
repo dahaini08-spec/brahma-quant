@@ -39,12 +39,27 @@ _CACHE_TTL = 300  # 5分钟
 
 def _fetch_klines(symbol: str, interval: str = '1h', limit: int = 30) -> list:
     """拉取K线数据 — [9.29第四轮重构 苏摩111] 委托bus.get_klines_safe（语义SSOT）
-    原实现(data_cache优先+直连fallback+失败返[])已收编入bus，行为一致"""
+    [2026-11-07 bugfix] brahma_bus导入失败时fallback到data_cache._dc，再失败直连API"""
     try:
         from brahma_brain.brahma_bus import get_klines_safe
+        return get_klines_safe(symbol, interval, limit)
     except ImportError:
+        pass
+    try:
         from brahma_bus import get_klines_safe
-    return get_klines_safe(symbol, interval, limit)
+        return get_klines_safe(symbol, interval, limit)
+    except ImportError:
+        pass
+    # 最终fallback: 直连Binance API（确保cron可用，不因bus导入问题失活）
+    try:
+        import urllib.request as _ur, ssl as _ssl_mod, json as _j_kl
+        _ctx_kl = _ssl_mod.create_default_context()
+        _url_kl = f'https://fapi.binance.com/fapi/v1/klines?symbol={symbol}&interval={interval}&limit={limit}'
+        _raw = _j_kl.loads(_ur.urlopen(_url_kl, timeout=10, context=_ctx_kl).read())
+        return _raw
+    except Exception as _e_fallback:
+        logger.warning(f'[HAR-RV] _fetch_klines直连API失败: {_e_fallback}')
+        return []
 
 def _calc_realized_vol(klines: list, n: int) -> float:
     """计算n根K线的已实现波动率（对数收益率标准差×√n）"""

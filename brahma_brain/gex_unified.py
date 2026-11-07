@@ -696,6 +696,7 @@ def scan_gex(currency: str = 'BTC', force: bool = False) -> dict:
     if isinstance(profile, dict):
         profile['updated_at'] = int(time.time())  # [9.27修复] autocheck L2消费此字段
     state[currency] = profile
+    state['ts'] = time.time()  # [2026-11-07 bugfix] 健康检查读弹级ts，每次scan后必须更新
     _GEX_STATE_FILE.write_text(json.dumps(state, indent=2))
 
     # ── [设计院 2026-08-13] GEX历史追加写入，供Historical GEX图表使用 ──
