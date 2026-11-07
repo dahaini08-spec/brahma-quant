@@ -1,0 +1,633 @@
+{
+  "meta": {
+    "tool": "brahma-360",
+    "version": "1.0.0",
+    "based_on": "cloudflare/security-audit-skill",
+    "method": "6-phase: recon → hunting → validation → output → verify → report",
+    "timestamp": "2026-11-07 07:49 UTC",
+    "target": "trading-system",
+    "files_scanned": 356,
+    "rules": 15
+  },
+  "summary": {
+    "traffic_light": "🔴 RED",
+    "HIGH": 2,
+    "MEDIUM": 1,
+    "LOW": 0,
+    "NEEDS_VALIDATION": 5,
+    "REJECTED": 3,
+    "TOTAL_CONFIRMED": 3
+  },
+  "top_issues": [
+    {
+      "icon": "🔴",
+      "rule_id": "BRAHMA-A07",
+      "name": "梵天数据源非fapi（违反宪法）",
+      "severity": "HIGH",
+      "hit_count": 6,
+      "impact": "合约分析使用现货API端点，资金费率/未平仓量/合约深度数据错误，违反梵天最高宪法",
+      "fix": "将 api.binance.com/api/v3 替换为 fapi.binance.com/fapi/v1",
+      "sample_file": "scripts/brahma_state_refresh.py",
+      "sample_line": 904
+    },
+    {
+      "icon": "🔴",
+      "rule_id": "BRAHMA-A12",
+      "name": "不安全反序列化（pickle）",
+      "severity": "HIGH",
+      "hit_count": 5,
+      "impact": "反序列化不受信任的pickle文件可导致RCE",
+      "fix": "改用 json.loads() 或 msgpack，绝不pickle外部数据",
+      "sample_file": "scripts/brahma_mem_manager.py",
+      "sample_line": 147
+    },
+    {
+      "icon": "🟡",
+      "rule_id": "BRAHMA-A03",
+      "name": "文件非原子写入（覆盖风险）",
+      "severity": "MEDIUM",
+      "hit_count": 8,
+      "impact": "系统崩溃时JSON/state文件被截断，状态损坏，下次启动失败",
+      "fix": "写入临时文件后 os.replace(tmp, target) 实现原子操作",
+      "sample_file": "treasury_gate.py",
+      "sample_line": 106
+    }
+  ],
+  "findings": {
+    "confirmed": [
+      {
+        "rule_id": "BRAHMA-A03",
+        "name": "文件非原子写入（覆盖风险）",
+        "severity": "MEDIUM",
+        "cwe": "CWE-362",
+        "cf_class": "RACE_CONDITION",
+        "description": "直接open()写入非原子，进程崩溃导致数据截断/损坏",
+        "hit_count": 8,
+        "hits": [
+          {
+            "file": "treasury_gate.py",
+            "line": 106,
+            "snippet": "self.fd = open(self.path, \"w\")"
+          },
+          {
+            "file": "build_hcme_m1_m2.py",
+            "line": 270,
+            "snippet": "with open(lmap_path, \"w\") as f:"
+          },
+          {
+            "file": "build_hcme_m1_m2.py",
+            "line": 275,
+            "snippet": "with open(lmap_eth_path, \"w\") as f:"
+          },
+          {
+            "file": "tests/stress_test_brahma.py",
+            "line": 90,
+            "snippet": "fd = open(lock_path, 'w')"
+          },
+          {
+            "file": "tests/stress_test_brahma.py",
+            "line": 415,
+            "snippet": "with open(self.sig_log, 'a') as f:"
+          },
+          {
+            "file": "guardrails/state_store.py",
+            "line": 182,
+            "snippet": "with open(self._audit_file, 'a') as f:"
+          },
+          {
+            "file": "guardrails/brahma_state_refresh.py",
+            "line": 21,
+            "snippet": "with open(LOG, 'a') as f:"
+          },
+          {
+            "file": "guardrails/action_router.py",
+            "line": 334,
+            "snippet": "with open(log_path, 'a') as f:"
+          }
+        ],
+        "total_hits": 146,
+        "verdict": "confirmed",
+        "impact": "系统崩溃时JSON/state文件被截断，状态损坏，下次启动失败",
+        "fix": "写入临时文件后 os.replace(tmp, target) 实现原子操作",
+        "severity_label": "MEDIUM"
+      },
+      {
+        "rule_id": "BRAHMA-A07",
+        "name": "梵天数据源非fapi（违反宪法）",
+        "severity": "HIGH",
+        "cwe": "BRAHMA-CUSTOM",
+        "cf_class": "DATA_SOURCE",
+        "description": "合约分析使用现货API(api.binance.com)而非期货API(fapi.binance.com)，违反梵天最高宪法",
+        "hit_count": 6,
+        "hits": [
+          {
+            "file": "scripts/brahma_state_refresh.py",
+            "line": 904,
+            "snippet": "f'https://api.binance.com/api/v3/klines?symbol={_sym_for_kl}&interval=4h&limit=20',"
+          },
+          {
+            "file": "scripts/blood_chip_scanner.py",
+            "line": 36,
+            "snippet": "url = f\"https://api.binance.com/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}\""
+          },
+          {
+            "file": "brahma_brain/brahma_core_analyze_steps.py",
+            "line": 102,
+            "snippet": "_rtc_url = f'https://api.binance.com/api/v3/klines?symbol={_sym}&interval=4h&limit=3'"
+          },
+          {
+            "file": "brahma_brain/cross_market_engine.py",
+            "line": 147,
+            "snippet": "url  = 'https://api.binance.com/api/v3/klines?symbol=EURUSDT&interval=4h&limit=24'"
+          },
+          {
+            "file": "brahma_brain/cross_market_engine.py",
+            "line": 385,
+            "snippet": "spot_r = _get(f'https://api.binance.com/api/v3/ticker/price?symbol={symbol}')"
+          },
+          {
+            "file": "brahma_brain/plugins/plugin_macro_l0.py",
+            "line": 29,
+            "snippet": "r = _fetch('https://api.binance.com/api/v3/ticker/price?symbol=EURUSDT')"
+          }
+        ],
+        "total_hits": 6,
+        "verdict": "confirmed",
+        "impact": "合约分析使用现货API端点，资金费率/未平仓量/合约深度数据错误，违反梵天最高宪法",
+        "fix": "将 api.binance.com/api/v3 替换为 fapi.binance.com/fapi/v1",
+        "severity_label": "HIGH"
+      },
+      {
+        "rule_id": "BRAHMA-A12",
+        "name": "不安全反序列化（pickle）",
+        "severity": "HIGH",
+        "cwe": "CWE-502",
+        "cf_class": "DESERIALIZATION",
+        "description": "pickle.load反序列化不受信任数据可导致远程代码执行",
+        "hit_count": 5,
+        "hits": [
+          {
+            "file": "scripts/brahma_mem_manager.py",
+            "line": 147,
+            "snippet": "data = pickle.load(f)"
+          },
+          {
+            "file": "external/Kronos/finetune/qlib_test.py",
+            "line": 338,
+            "snippet": "test_data = pickle.load(f)"
+          },
+          {
+            "file": "external/Kronos/finetune/qlib_test.py",
+            "line": 353,
+            "snippet": "model_preds = pickle.load(f)"
+          },
+          {
+            "file": "external/Kronos/finetune/dataset.py",
+            "line": 42,
+            "snippet": "self.data = pickle.load(f)"
+          },
+          {
+            "file": "brahma_brain/disk_cache.py",
+            "line": 67,
+            "snippet": "return pickle.loads(f.read_bytes())"
+          }
+        ],
+        "total_hits": 5,
+        "verdict": "confirmed",
+        "impact": "反序列化不受信任的pickle文件可导致RCE",
+        "fix": "改用 json.loads() 或 msgpack，绝不pickle外部数据",
+        "severity_label": "HIGH"
+      }
+    ],
+    "needs_validation": [
+      {
+        "rule_id": "BRAHMA-A02",
+        "name": "核心链路静默异常吞噬",
+        "severity": "HIGH",
+        "cwe": "CWE-390",
+        "cf_class": "ERROR_HANDLING",
+        "description": "顶层异常被静默吞噬，核心分析链路故障不可见",
+        "hit_count": 638,
+        "hits": [
+          {
+            "file": "treasury_gate.py",
+            "line": 255,
+            "snippet": "except Exception:"
+          },
+          {
+            "file": "treasury_gate.py",
+            "line": 571,
+            "snippet": "except Exception:"
+          },
+          {
+            "file": "config.py",
+            "line": 48,
+            "snippet": "except Exception:"
+          },
+          {
+            "file": "tests/test_brahma_v4_smoke.py",
+            "line": 108,
+            "snippet": "except Exception:"
+          },
+          {
+            "file": "tests/test_fullstack_stress.py",
+            "line": 253,
+            "snippet": "except Exception:"
+          },
+          {
+            "file": "tests/test_fullstack_stress.py",
+            "line": 435,
+            "snippet": "except Exception:"
+          },
+          {
+            "file": "tests/test_fullstack_stress.py",
+            "line": 590,
+            "snippet": "except Exception:"
+          },
+          {
+            "file": "tests/test_fullstack_stress.py",
+            "line": 660,
+            "snippet": "except Exception:"
+          },
+          {
+            "file": "tests/test_fullstack_stress.py",
+            "line": 802,
+            "snippet": "except Exception:"
+          },
+          {
+            "file": "tests/brahma_100round_test.py",
+            "line": 318,
+            "snippet": "except Exception:"
+          }
+        ],
+        "total_hits": 638,
+        "verdict": "needs_validation",
+        "unresolved": "仅在非核心文件发现静默吞噬，影响范围需人工确认",
+        "validation_hint": "检查是否属于工具函数或测试脚手架"
+      },
+      {
+        "rule_id": "BRAHMA-A05",
+        "name": "除零/精度风险",
+        "severity": "LOW",
+        "cwe": "CWE-369",
+        "cf_class": "NUMERIC",
+        "description": "除以可能为零的统计变量，应在除法前做零值保护",
+        "hit_count": 21,
+        "hits": [
+          {
+            "file": "scripts/liq_heatmap.py",
+            "line": 137,
+            "snippet": "rel_pos = dist_short / total_range"
+          },
+          {
+            "file": "scripts/cvd_ws_collector.py",
+            "line": 12,
+            "snippet": "2. brahma_brain/volume_unified.py _aggTrades_cvd() 优先读此快照"
+          },
+          {
+            "file": "scripts/brahma_manual_analysis.py",
+            "line": 1382,
+            "snippet": "main_conf   = score.get(main_signal, 0) / total_weight  # 0~1"
+          },
+          {
+            "file": "external/Kronos/examples/prediction_akshare_2024-2025.py",
+            "line": 93,
+            "snippet": "trading_ratio = trading_days / total_days if total_days > 0 else 0.7  # 交易日比例"
+          },
+          {
+            "file": "external/Kronos/examples/prediction_new.py",
+            "line": 291,
+            "snippet": "trading_ratio = trading_days / total_days if total_days > 0 else 0.7"
+          },
+          {
+            "file": "external/Kronos/examples/prediction_new_GUI.py",
+            "line": 593,
+            "snippet": "trading_ratio = trading_days / total_days if total_days > 0 else 0.7"
+          },
+          {
+            "file": "nerve_system/anomaly_detector.py",
+            "line": 85,
+            "snippet": "rate = total_passed / total_cands"
+          },
+          {
+            "file": "brahma_brain/position_sizer.py",
+            "line": 902,
+            "snippet": "war_score = int(votes / total_dims * 100)"
+          },
+          {
+            "file": "brahma_brain/position_sizer.py",
+            "line": 1659,
+            "snippet": "'budget_remaining': avail_budget, 'budget_used_pct': used_risk/total_budget,"
+          },
+          {
+            "file": "brahma_brain/position_sizer.py",
+            "line": 1700,
+            "snippet": "budget_used_pct = used_after / total_budget if total_budget > 0 else 1.0"
+          }
+        ],
+        "total_hits": 21,
+        "verdict": "needs_validation",
+        "unresolved": "除以统计变量，需结合上下文确认是否有零值保护",
+        "validation_hint": "检查调用前是否有 if count > 0 判断或 max(count, 1) 保护"
+      },
+      {
+        "rule_id": "BRAHMA-A10",
+        "name": "密钥/密码写入日志",
+        "severity": "HIGH",
+        "cwe": "CWE-532",
+        "cf_class": "SECRETS",
+        "description": "敏感凭证通过logger/print输出到日志，可被日志收集系统读取",
+        "hit_count": 1,
+        "hits": [
+          {
+            "file": "config.py",
+            "line": 186,
+            "snippet": "print(f\"  API Key:    {api_key[:8]}...{api_key[-4:] if api_key else 'NOT SET'}\")"
+          }
+        ],
+        "total_hits": 1,
+        "verdict": "needs_validation",
+        "unresolved": "密钥日志调用已有部分掩码，但需确认所有调用均已正确掩码",
+        "validation_hint": "检查所有 print(api_key) 等未掩码输出"
+      },
+      {
+        "rule_id": "BRAHMA-A11",
+        "name": "路径穿越风险",
+        "severity": "MEDIUM",
+        "cwe": "CWE-22",
+        "cf_class": "INJECTION",
+        "description": "f-string动态拼接文件路径，外部输入可能导致路径穿越",
+        "hit_count": 7,
+        "hits": [
+          {
+            "file": "scripts/brahma_robot.py",
+            "line": 489,
+            "snippet": "with _req.urlopen(f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={sym}USDT', timeout=4) as r:"
+          },
+          {
+            "file": "scripts/brahma_manual_analysis.py",
+            "line": 285,
+            "snippet": "_pr2 = _j2.loads(_ur2.urlopen(f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={usdt}', timeout=5, context=_ctx2)."
+          },
+          {
+            "file": "scripts/brahma_manual_analysis.py",
+            "line": 4121,
+            "snippet": "_top2 = _njson.loads(_ur2.urlopen(f'https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol={_usdt2}&peri"
+          },
+          {
+            "file": "scripts/brahma_manual_analysis.py",
+            "line": 4122,
+            "snippet": "_glb2 = _njson.loads(_ur2.urlopen(f'https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol={_usdt2}&pe"
+          },
+          {
+            "file": "external/Kronos/finetune/qlib_data_preprocess.py",
+            "line": 114,
+            "snippet": "with open(f\"{self.config.dataset_path}/train_data.pkl\", 'wb') as f:"
+          },
+          {
+            "file": "external/Kronos/finetune/qlib_data_preprocess.py",
+            "line": 116,
+            "snippet": "with open(f\"{self.config.dataset_path}/val_data.pkl\", 'wb') as f:"
+          },
+          {
+            "file": "external/Kronos/finetune/qlib_data_preprocess.py",
+            "line": 118,
+            "snippet": "with open(f\"{self.config.dataset_path}/test_data.pkl\", 'wb') as f:"
+          }
+        ],
+        "total_hits": 7,
+        "verdict": "needs_validation",
+        "unresolved": "动态路径拼接需确认输入来源是否受控",
+        "validation_hint": "检查 f-string 中的变量是否来自外部输入"
+      },
+      {
+        "rule_id": "BRAHMA-A14",
+        "name": "安全场景使用弱随机数",
+        "severity": "LOW",
+        "cwe": "CWE-338",
+        "cf_class": "CRYPTOGRAPHY",
+        "description": "random模块非加密安全，不应用于token/nonce/签名等场景",
+        "hit_count": 27,
+        "hits": [
+          {
+            "file": "scripts/square_controversy_poster.py",
+            "line": 174,
+            "snippet": "random.shuffle(pool)"
+          },
+          {
+            "file": "scripts/square_trade_tracker.py",
+            "line": 73,
+            "snippet": "random.choice(["
+          },
+          {
+            "file": "scripts/square_trade_tracker.py",
+            "line": 150,
+            "snippet": "random.choice(["
+          },
+          {
+            "file": "scripts/square_opinion_poster.py",
+            "line": 86,
+            "snippet": "opener = random.choice(_OPINION_OPENERS)"
+          },
+          {
+            "file": "scripts/square_opinion_poster.py",
+            "line": 131,
+            "snippet": "closer = random.choice(_CLOSERS)"
+          },
+          {
+            "file": "scripts/square_altcoin_poster.py",
+            "line": 148,
+            "snippet": "opener_tmpl = random.choice(_OPENERS_UP if is_up else _OPENERS_DOWN)"
+          },
+          {
+            "file": "scripts/square_altcoin_poster.py",
+            "line": 184,
+            "snippet": "random.choice(_CLOSERS),"
+          },
+          {
+            "file": "scripts/square_altcoin_poster.py",
+            "line": 191,
+            "snippet": "random.choice(_HOOKS),"
+          },
+          {
+            "file": "scripts/square_story_poster.py",
+            "line": 281,
+            "snippet": "random.shuffle(pool)"
+          },
+          {
+            "file": "scripts/square/multi_voice_rewriter.py",
+            "line": 235,
+            "snippet": "opener = random.choice(_LANHUI_OPENERS.get(topic, _LANHUI_OPENERS['general']))"
+          }
+        ],
+        "total_hits": 27,
+        "verdict": "needs_validation",
+        "unresolved": "random使用场景不明确，需确认是否用于安全目的",
+        "validation_hint": "检查random()调用的上下文用途"
+      }
+    ],
+    "rejected": [
+      {
+        "rule_id": "BRAHMA-A04",
+        "name": "HTTP请求无超时",
+        "severity": "MEDIUM",
+        "cwe": "CWE-400",
+        "cf_class": "RESOURCE_EXHAUSTION",
+        "description": "外部HTTP调用未设timeout，可能导致挂起阻塞整个分析链路",
+        "hit_count": 132,
+        "hits": [
+          {
+            "file": "brahma_flow_orchestrator.py",
+            "line": 29,
+            "snippet": "with urllib.request.urlopen(url, timeout=7) as r:"
+          },
+          {
+            "file": "brahma_mcp_server.py",
+            "line": 56,
+            "snippet": "with urllib.request.urlopen(u, timeout=5) as r: return json.loads(r.read())"
+          },
+          {
+            "file": "guardrails/brahma_state_refresh.py",
+            "line": 29,
+            "snippet": "r = urllib.request.urlopen(url, timeout=5)"
+          },
+          {
+            "file": "dharma/pump_hunter/_stat_7cpchhrt.py",
+            "line": 190,
+            "snippet": "info = requests.get(f'{API}/fapi/v1/exchangeInfo', timeout=12).json()"
+          },
+          {
+            "file": "dharma/pump_hunter/_stat_7cpchhrt.py",
+            "line": 204,
+            "snippet": "_raw = requests.get(f'{API}/fapi/v1/ticker/24hr', timeout=15).json()"
+          },
+          {
+            "file": "dharma/pump_hunter/_stat_7cpchhrt.py",
+            "line": 263,
+            "snippet": "for d in json.loads(requests.get(f'{API}/fapi/v1/openInterest?limit=500', timeout=8).text or '[]')"
+          },
+          {
+            "file": "dharma/pump_hunter/_stat_7cpchhrt.py",
+            "line": 269,
+            "snippet": "for d in json.loads(requests.get(f'{API}/fapi/v1/premiumIndex', timeout=8).text or '[]')"
+          },
+          {
+            "file": "dharma/pump_hunter/phase1_fetch.py",
+            "line": 48,
+            "snippet": "info = requests.get(f'{API}/fapi/v1/exchangeInfo', timeout=15).json()"
+          },
+          {
+            "file": "dharma/pump_hunter/husdt_watcher.py",
+            "line": 57,
+            "snippet": "r = requests.get(url, params=params, headers={'User-Agent': 'Mozilla/5.0'}, timeout=timeout)"
+          },
+          {
+            "file": "dharma/pump_hunter/outcome_tracker_cron.py",
+            "line": 27,
+            "snippet": "return float(json.loads(urllib.request.urlopen(url, timeout=5).read())['price'])"
+          }
+        ],
+        "total_hits": 132,
+        "verdict": "rejected",
+        "reason": "所有HTTP调用均已设置timeout"
+      },
+      {
+        "rule_id": "BRAHMA-A08",
+        "name": "AI造价风险（硬编码价格）",
+        "severity": "MEDIUM",
+        "cwe": "BRAHMA-CUSTOM",
+        "cf_class": "HARDCODED_VALUES",
+        "description": "价格字面量硬编码，可能绕过实时数据流导致AI造价",
+        "hit_count": 5,
+        "hits": [
+          {
+            "file": "tests/test_brahma_params.py",
+            "line": 171,
+            "snippet": "price = 2000.0"
+          },
+          {
+            "file": "tests/test_fullstack_stress.py",
+            "line": 462,
+            "snippet": "entry = 65000.0"
+          },
+          {
+            "file": "tests/test_fullstack_stress.py",
+            "line": 473,
+            "snippet": "entry = 65000.0"
+          },
+          {
+            "file": "tests/test_fullstack_stress.py",
+            "line": 788,
+            "snippet": "price = 65000.0"
+          },
+          {
+            "file": "tests/test_fullstack_stress.py",
+            "line": 1007,
+            "snippet": "price = 65000.0"
+          }
+        ],
+        "total_hits": 5,
+        "verdict": "rejected",
+        "reason": "无真实硬编码价格"
+      },
+      {
+        "rule_id": "BRAHMA-A09",
+        "name": "依赖版本未固定（供应链风险）",
+        "severity": "MEDIUM",
+        "cwe": "CWE-829",
+        "cf_class": "SUPPLY_CHAIN",
+        "description": "requirements中依赖未精确固定版本(==)，升级可能引入破坏性变更",
+        "hit_count": 3,
+        "hits": [
+          {
+            "file": "scripts/daily_postmortem.py",
+            "line": 722,
+            "snippet": "H < 0.5 → 均值回归，昨天涨今天跌是常态"
+          },
+          {
+            "file": "scripts/daily_postmortem.py",
+            "line": 724,
+            "snippet": "H > 0.6 → 趋势性，昨天的方向今天大概率延续"
+          },
+          {
+            "file": "scripts/daily_postmortem.py",
+            "line": 725,
+            "snippet": "H > 0.7 → 强趋势，追涨是对的，抄底是错的"
+          }
+        ],
+        "total_hits": 3,
+        "verdict": "rejected",
+        "reason": "无requirements文件命中"
+      }
+    ]
+  },
+  "architecture": {
+    "core_modules": {
+      "scripts/brahma_full_analysis.py": 1509,
+      "scripts/brahma_state_refresh.py": 1276,
+      "brahma_brain/brahma_core.py": 2987,
+      "scripts/market_snapshot.py": 211,
+      "brahma_flow_orchestrator.py": 250,
+      "brahma_gate.py": 42
+    },
+    "external_apis": [
+      "api.alternative.me",
+      "api.binance.com",
+      "api.bls.gov",
+      "api.cerebras.ai",
+      "api.coingecko.com",
+      "api.groq.com",
+      "brahma.ai",
+      "cloud.cerebras.ai",
+      "eapi.binance.com",
+      "fapi.binance.com"
+    ],
+    "trust_boundaries": [
+      "Binance API (外部交易所)",
+      "LLM API (AI服务)",
+      "MCP Server (工具调用协议)",
+      "Web Dashboard (HTTP)"
+    ],
+    "file_count": 356
+  }
+}
