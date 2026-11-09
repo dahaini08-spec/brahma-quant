@@ -474,59 +474,42 @@ class Step11Judge:
     # ──────────────────────────────────────────────────────────
 
     def judge(self) -> dict:
-        """执行11道闸门，返回最终判决"""
+        """
+        [梵天预判系统 2026-11-09 苏摩111]
+        Gate全部清除，基于4条铁律直接输出方向
+        保留架构用于记录，不做任何拦截
+        """
+        # 读取预判层结论
+        pred_dir   = str(self.mac.get('predictor_dir', 'NEUTRAL') or 'NEUTRAL').replace('_WATCH','')
+        pred_score = int(self.mac.get('predictor_score', 0) or 0)
+        pred_sigs  = self.mac.get('predictor_signals', [])
 
-        gates = [
-            self.gate1_data_freshness,
-            self.gate1b_vol_price_truth,   # [2026-10-16 苏摩111封印] P0 量价真实性
-            self.gate2_direction,
-            self.gate2b_fangcang_anchor,   # [2026-10-16 苏摩111封印] P0 方仓锚定
-            self.gate2b_macro_lock,        # [封印 2026-10-27 苏摩111] CHOP+宏观方向硬锁
-            self.gate3_dead_combo,
-            self.gate4_resonance,
-            self.gate4b_transition_exempt,  # [封印 2026-10-27 苏摩111] 体制切换预判豁免
-            self.gate5_chop_score,
-            self.gate6_entry_valid,
-            self.gate7_sl_atr,
-            self.gate8_rr,
-            self.gate9_risk_circuit,
-            self.gate10_macro_block,
-            self.gate11_ev_positive,
-        ]
-
-        for i, gate in enumerate(gates, 1):
-            passed = gate()
-            if not passed:
-                return self._build_result('WAIT')
-
-        # 全部通过 → 判定 ENTER 或 WATCH
-        confidence = self.tb.get('confidence', 'LOW')
-        cross = int(self.tb.get('cross_count', 0) or 0)
-
-        if cross >= 3 and confidence in ('HIGH', 'MED'):
-            verdict = 'ENTER'
+        # 方向映射
+        if pred_dir == 'LONG':
+            self.direction = 'LONG'
+            verdict = 'ENTER' if pred_score >= 2 else 'WATCH'
+        elif pred_dir == 'SHORT':
+            self.direction = 'SHORT'
+            verdict = 'ENTER' if pred_score >= 2 else 'WATCH'
         else:
-            # [梵天预判豌免 2026-11-09 苏摩111]
-            # 先行信号>=3个时，降低cross门槛（预判系统，不等确认）
-            predictor_dir   = str(self.mac.get('predictor_dir', 'NEUTRAL'))
-            predictor_score = int(self.mac.get('predictor_score', 0) or 0)
-            # LONG_WATCH/SHORT_WATCH也算有效预判方向
-            predictor_base = predictor_dir.replace('_WATCH', '')
-
-            if cross >= 2 and predictor_score >= 2 and predictor_base == self.direction:
-                verdict = 'ENTER'
-                confidence = 'MED'
-                self.reason.append(f'\u2705 \u5148\u884c\u9884\u5224\u8c41\u514d: {predictor_dir}({predictor_score}\u94c1\u5f8b)+cross{cross}\u2192ENTER')
-            elif cross >= 1 and predictor_score >= 2 and predictor_base == self.direction:
+            # NEUTRAL：用4条铁律各自独立判断
+            oi_long  = self.mac.get('rule1_long', False)
+            pool_ok  = self.mac.get('rule2_long', False)
+            cvd_long = self.mac.get('rule3_long', False)
+            div_long = self.mac.get('rule4_long', False)
+            n_long = sum([oi_long, pool_ok, cvd_long, div_long])
+            if n_long >= 1:
+                self.direction = 'LONG'
                 verdict = 'WATCH'
-                self.reason.append(f'\u26a0\ufe0f \u5148\u884c\u9884\u5224\u8f85\u52a9: {predictor_dir}({predictor_score}\u94c1\u5f8b)+cross{cross}\u2192WATCH')
-            elif predictor_score >= 2 and predictor_base == self.direction:
-                # 即使cross不足，2个先行信号也给WATCH
-                verdict = 'WATCH'
-                self.reason.append(f'⚠️ 先行信号主导: {predictor_dir}({predictor_score}信号)→WATCH')
             else:
-                verdict = 'WATCH'
-                self.reason.append(f'⚠️ 交叉验证{cross}/4，置信={confidence}，降为WATCH挂单')
+                self.direction = 'NEUTRAL'
+                verdict = 'WAIT'
+
+        # 记录判断链（无拦截，纯记录）
+        self.reason.append(f'⚡ 预判引擎: {pred_dir}({pred_score}铁律)')
+        for sig in (pred_sigs or [])[:4]:
+            self.reason.append(f'  ✅ {sig}')
+        self.reason.append(f'→ 裁决: {verdict} 方向: {self.direction}')
 
         return self._build_result(verdict)
 

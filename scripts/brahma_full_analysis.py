@@ -1515,8 +1515,10 @@ def format_report(result: dict, verbose: bool = False) -> str:
         dir_val = ctx.get('direction','?')
         lines.append(f"  综合评分={score_val:.1f} | 方向={dir_val}")
         lines.append(f"  SL最小: 1H≥${sl_1h:,.{fmt0}f}  4H≥${sl_4h:,.{fmt0}f}")
-        lines.append(f"  做空: {'✅通过' if not gate_s else '🚨'+gate_s[:55]}")
-        lines.append(f"  做多: {'✅通过' if not gate_l else '🚨'+gate_l[:55]}")
+        # [零Gate版本 2026-11-09 苏摩111] 删除Gate拦截显示，仅显示预判方向
+        pred_dir_d9  = ctx.get('predictor_dir', 'NEUTRAL')
+        pred_score_d9 = ctx.get('predictor_score', 0)
+        lines.append(f"  预判引擎: {pred_dir_d9}（{pred_score_d9}铁律）→ {'ENTER' if pred_score_d9>=2 else 'WATCH'}")
         # 方仓HCME历史情境匹配
         fc_sig = ctx.get('fc_sig',''); fc_sim = ctx.get('fc_sim', 0)
         lines.append(f"  方仓HCME: {fc_sig if fc_sig else '—'}（相似度={fc_sim:.2f}）")
@@ -1608,10 +1610,10 @@ def format_report(result: dict, verbose: bool = False) -> str:
         _ev_dt = ctx.get('ev_pct', 0)
         if _ev_dt:
             lines.append(f"  ├─ WR期望值: EV={_ev_dt:+.3f}% {'✅正期望' if _ev_dt > 0 else '❌负期望'}")
-        _gate_s_dt = ctx.get('gate_short', '')
-        _gate_l_dt = ctx.get('gate_long', '')
-        lines.append(f"  ├─ Gate链: 做空={'✅通' if not _gate_s_dt else '🚨'+_gate_s_dt[:40]} | 做多={'✅通' if not _gate_l_dt else '🚨'+_gate_l_dt[:40]}")
         _verdict_dt = ctx.get('step11_verdict', 'WAIT')
+        _pred_dir_dt = ctx.get('predictor_dir', 'NEUTRAL')
+        _pred_score_dt = ctx.get('predictor_score', 0)
+        lines.append(f"  ├─ 预判引擎: {_pred_dir_dt}({_pred_score_dt}铁律) → 裁决: {_verdict_dt}")
         lines.append(f"  └─ 裁决: {_verdict_dt}")
 
         # 先行信号层输出
@@ -1769,11 +1771,9 @@ def generate_vip(ctxs, cross, NOW):
         lines.append(f"\n——— {sym} ${px:,.{fmt0}f} ———")
 
         if unified == 'WAIT' or verdict == 'WAIT':
-            # WAIT输出明确触发条件（工程化改造P0）
-            if unified == 'WAIT':
-                lines.append(f"⏳ Step11={verdict} | {cross.get('note','')[:50]}")
-            else:
-                lines.append(f"⏳ Step11={verdict}")
+            # [零Gate版本 2026-11-09 苏摩111] Step11不再输出等待提示
+            # VIP卡片由预判引擎统一输出（在format_report末尾的predictor_cards）
+            pass
             # 获取当前最近FVG阻力作为触发价位
             fvg_data = ctx.get('fvg', {})
             nearest_bear = None
