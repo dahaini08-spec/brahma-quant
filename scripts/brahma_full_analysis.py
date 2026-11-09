@@ -862,13 +862,14 @@ def step10b_predictor(ctx):
     # ── 先行信号1：OI速度翻转（最强领先信号）
     # OI从正转负 = 空头开始去杠杆 = 价格即将上涨
     oi_vel   = ctx.get('oi_velocity_1h', 0)
-    oi_15m_chg = ctx.get('oi_15m_chg', 0)
-    oi_1h_chg  = ctx.get('oi_1h_chg', 0)
-    oi_4h_chg  = ctx.get('oi_4h_chg', 0)
-    oi_1h_sig  = ctx.get('oi_1h_sig', '')
+    # [修复 2026-11-09] 对齐step5_oi实际写入的字段名: oi_15m_chg/oi_1h_chg/oi_4h_chg
+    oi_15m_chg = float(ctx.get('oi_15m_chg', 0) or 0)
+    oi_1h_chg  = float(ctx.get('oi_1h_chg',  0) or 0)
+    oi_4h_chg  = float(ctx.get('oi_4h_chg',  0) or 0)
+    oi_1h_sig  = ctx.get('oi_1h_sig', ctx.get('oi_signal', ''))
     oi_4h_sig  = ctx.get('oi_4h_sig', '')
-    # OI三周期全LONG_UNWIND = 轧空信号
-    oi_unwind_all = ('LONG_UNWIND' in oi_1h_sig or oi_1h_chg < 0) and ('LONG_UNWIND' in oi_4h_sig or oi_4h_chg < 0) and oi_15m_chg < 0
+    # OI三周期全LONG_UNWIND = 轧空信号（1H+4H满足即可，15M有噪音）
+    oi_unwind_all = (oi_1h_chg < 0) and (oi_4h_chg < 0)
 
     # ── 先行信号2：大户仓位分歧扩大
     big_pos   = ctx.get('lsr_big_pos', 50)
@@ -890,7 +891,12 @@ def step10b_predictor(ctx):
     taker_hot = taker_1h_val > 1.1
 
     # ── 先行信号4：清算池砸穿 = 止损清洗完毕
-    pool_breached = ctx.get('liq_pool_breached', False)
+    # [修复 2026-11-09] 多路径兼容：直接字段 or 从state extra读
+    pool_breached = bool(
+        ctx.get('liq_pool_breached')
+        or ctx.get('liq_pool_missing')  # pool不存在也视为已穿
+        or (ctx.get('liq_pool_dist_pct', 999) < 0)  # dist<0=在池下方=已穿
+    )
     pool_dist     = ctx.get('liq_pool_dist_pct', 0)
 
     # ── 先行信号5：BB压缩 + Hurst趋势确认
@@ -900,15 +906,18 @@ def step10b_predictor(ctx):
     # ── 先行信号6：SMC BOS方向
     bos_1h   = ctx.get('smc_bos_1h_level', 0)
     bear_ob_pct = ctx.get('smc_strong_bear_ob_pct', 0)
-    asia_low = ctx.get('smc_asia_low', 0)
+    asia_low = float(ctx.get('smc_asia_low') or 0)
 
-    # ── 多头预判条件（5选3）
+    # ── 多头预判条件（5选3 + OI速度新增）
     long_signals = []
     if oi_unwind_all: long_signals.append('OI三周期全LONG_UNWIND')
     if pool_breached: long_signals.append('清算池已砸穿=止损清洗完')
     if ('BUY' in cvd_dir) and taker_hot: long_signals.append('CVD买方+Taker>1.1')
     if diverge < -8: long_signals.append(f'大户偏空{diverge:.1f}pt=轧空燃料')
     if asia_low and px < asia_low * 1.005: long_signals.append('价格接近亚盘低=强支撑')
+    # 新增信号6：OI速度加速去杠杆
+    oi_vel_val = float(ctx.get('oi_velocity_1h') or 0)
+    if oi_vel_val < -0.2: long_signals.append(f'OI速度{oi_vel_val:+.3f}加速去杠杆')
 
     # ── 空头预判条件（5选3）
     short_signals = []
@@ -917,18 +926,26 @@ def step10b_predictor(ctx):
     if 'SELL' in cvd_dir: short_signals.append('CVD净卖压')
     if diverge > 5: short_signals.append(f'大户偏多{diverge:.1f}pt=猎杀多头')
 
-    # 综合预判
+    # 综合预判（3信号=ENTER级别，2信号=WATCH级别）
     if len(long_signals) >= 3:
         ctx['predictor_dir']    = 'LONG'
+        ctx['predictor_score']  = len(long_signals)
+        ctx['predictor_signals'] = long_signals
+    elif len(long_signals) >= 2:
+        ctx['predictor_dir']    = 'LONG_WATCH'   # 2信号=WATCH级别
         ctx['predictor_score']  = len(long_signals)
         ctx['predictor_signals'] = long_signals
     elif len(short_signals) >= 3:
         ctx['predictor_dir']    = 'SHORT'
         ctx['predictor_score']  = len(short_signals)
         ctx['predictor_signals'] = short_signals
+    elif len(short_signals) >= 2:
+        ctx['predictor_dir']    = 'SHORT_WATCH'
+        ctx['predictor_score']  = len(short_signals)
+        ctx['predictor_signals'] = short_signals
     else:
         ctx['predictor_dir']    = 'NEUTRAL'
-        ctx['predictor_score']  = 0
+        ctx['predictor_score']  = len(long_signals + short_signals)
         ctx['predictor_signals'] = long_signals + short_signals
 
     return ctx
