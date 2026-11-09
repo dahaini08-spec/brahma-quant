@@ -1158,7 +1158,17 @@ def run_full_analysis(symbols=None) -> dict:
         cross = step12_cross_check(all_ctx['BTC'], all_ctx['ETH'])
         print(f'  [Step12] 跨标: {cross["note"]}', flush=True)
 
-    return {'ctxs': all_ctx, 'cross': cross, 'now': NOW, 'symbols': symbols}
+    # [梵天预判引擎接入 2026-11-09 苏摩111]
+    try:
+        import brahma_predictor_engine as _pe
+        predictor_cards = {}
+        for _sym, _ctx in all_ctx.items():
+            predictor_cards[_sym] = _pe.run_predictor(_sym, _ctx)
+        result_extra = {'predictor_cards': predictor_cards}
+    except Exception as _e:
+        result_extra = {'predictor_cards': {}, 'predictor_err': str(_e)}
+
+    return {**{'ctxs': all_ctx, 'cross': cross, 'now': NOW, 'symbols': symbols}, **result_extra}
 
 # ══════════════════════════════════════════════════
 # 输出格式化
@@ -1719,6 +1729,12 @@ def format_report(result: dict, verbose: bool = False) -> str:
     lines.append(f"{'═'*55}")
 
     lines.append(generate_vip(ctxs, cross, NOW))
+
+    # [梵天预判引擎卡片输出 2026-11-09 苏摩111]
+    for _sym in result.get('symbols', list(ctxs.keys())):
+        _card = result.get('predictor_cards', {}).get(_sym, '')
+        if _card:
+            lines.append(_card)
 
     return '\n'.join(lines)
 
