@@ -853,100 +853,120 @@ def step10_breakout(ctx):
 
 def step10b_predictor(ctx):
     """
-    [梵天预判层 2026-11-09 苏摩111]
-    40年实战经验：预判系统，不是确认系统
-    在Gate之前识别先行信号，为Step11提供预判方向
+    [梵天预判层 v3 2026-11-09 苏摩111]
+    40年顶级合约实战经验——4条铁律，每条独立触发，领先价格1-2小时
+
+    铁律1: OI去杠杆 = 空头被迫平仓 → 价格必然上涨（OI动了就入，不等价格涨）
+    铁律2: 清算池砸穿 = 止损清洗完毕 → 下方无卖压（池穿了就入，不等反弹确认）
+    铁律3: CVD买方+Taker>1.1 = 主力主动买入（1H出现就入，不等3根确认）
+    铁律4: 大户偏空>8pt = 轧空燃料充足（散户将被猎杀，方向确定）
+
+    每条单独触发=WATCH，2条及以上=ENTER方向确认
     """
-    px    = ctx.get('price', 0)
+    px = ctx.get('price', 0)
 
-    # ── 先行信号1：OI速度翻转（最强领先信号）
-    # OI从正转负 = 空头开始去杠杆 = 价格即将上涨
-    oi_vel   = ctx.get('oi_velocity_1h', 0)
-    # [修复 2026-11-09] 对齐step5_oi实际写入的字段名: oi_15m_chg/oi_1h_chg/oi_4h_chg
-    oi_15m_chg = float(ctx.get('oi_15m_chg', 0) or 0)
-    oi_1h_chg  = float(ctx.get('oi_1h_chg',  0) or 0)
-    oi_4h_chg  = float(ctx.get('oi_4h_chg',  0) or 0)
-    oi_1h_sig  = ctx.get('oi_1h_sig', ctx.get('oi_signal', ''))
-    oi_4h_sig  = ctx.get('oi_4h_sig', '')
-    # OI三周期全LONG_UNWIND = 轧空信号（1H+4H满足即可，15M有噪音）
-    oi_unwind_all = (oi_1h_chg < 0) and (oi_4h_chg < 0)
+    # ════════════════════════════════════════════════
+    # 铁律1：OI去杠杆（空头被迫平仓）
+    # ════════════════════════════════════════════════
+    oi_1h_chg = float(ctx.get('oi_1h_chg', 0) or 0)
+    oi_4h_chg = float(ctx.get('oi_4h_chg', 0) or 0)
+    oi_vel    = float(ctx.get('oi_velocity_1h', 0) or 0)
+    # 1H+4H双降 = 空头去杠杆，不需要等15M确认（15M有噪音）
+    rule1_long  = (oi_1h_chg < -0.05) and (oi_4h_chg < -0.05)   # 空头去杠杆 → 看多
+    rule1_short = (oi_1h_chg > +0.05) and (oi_4h_chg > +0.05)   # 多头加仓 → 看空（虚多）
+    rule1_accel = oi_vel < -0.15   # OI加速去杠杆，信号强度加倍
+    rule1_label_l = f'铁律1✅OI去杠杆(1H{oi_1h_chg:+.3f}%/4H{oi_4h_chg:+.3f}%{" 加速" if rule1_accel else ""})'
+    rule1_label_s = f'铁律1✅OI加仓建仓(1H{oi_1h_chg:+.3f}%/4H{oi_4h_chg:+.3f}%)虚多陷阱'
 
-    # ── 先行信号2：大户仓位分歧扩大
-    big_pos   = ctx.get('lsr_big_pos', 50)
-    retail    = ctx.get('lsr_retail', 50) * 100
-    diverge   = ctx.get('lsr_diverge', 0)
-    # 大户vs散户分歧>10pt = 方向确定性高
-    strong_diverge = abs(diverge) > 8
-
-    # ── 先行信号3：CVD + Taker组合
-    cvd_dir  = ctx.get('cvd_dir_1h', '')
-    _taker_1h_raw = ctx.get('taker_1h', [])
-    if isinstance(_taker_1h_raw, list) and _taker_1h_raw:
-        try:
-            taker_1h_val = sum(float(x.get('buySellRatio',1)) for x in _taker_1h_raw) / len(_taker_1h_raw)
-        except Exception:
-            taker_1h_val = 1.0
-    else:
-        taker_1h_val = float(ctx.get('taker_1h_avg', 1.0) or 1.0)
-    taker_hot = taker_1h_val > 1.1
-
-    # ── 先行信号4：清算池砸穿 = 止损清洗完毕
-    # [修复 2026-11-09] 多路径兼容：直接字段 or 从state extra读
+    # ════════════════════════════════════════════════
+    # 铁律2：清算池砸穿（止损清洗完毕）
+    # ════════════════════════════════════════════════
     pool_breached = bool(
         ctx.get('liq_pool_breached')
-        or ctx.get('liq_pool_missing')  # pool不存在也视为已穿
-        or (ctx.get('liq_pool_dist_pct', 999) < 0)  # dist<0=在池下方=已穿
+        or ctx.get('liq_pool_missing')
+        or (float(ctx.get('liq_pool_dist_pct', 999) or 999) < 0)
     )
-    pool_dist     = ctx.get('liq_pool_dist_pct', 0)
+    liq_wall  = float(ctx.get('liq_wall', 0) or 0)
+    wall_dist = (liq_wall - px) / px * 100 if (liq_wall > px and px > 0) else 0
+    rule2_long  = pool_breached                        # 池穿了=止损清洗完=反弹来了
+    rule2_label = f'铁律2✅清算池砸穿=止损清洗完毕→反弹磁铁${liq_wall:,.0f}(+{wall_dist:.1f}%)'
 
-    # ── 先行信号5：BB压缩 + Hurst趋势确认
-    bb_width = ctx.get('bb_1h_width', 5.0)
-    hurst    = ctx.get('hurst_1h', 0.5)
-
-    # ── 先行信号6：SMC BOS方向
-    bos_1h   = ctx.get('smc_bos_1h_level', 0)
-    bear_ob_pct = ctx.get('smc_strong_bear_ob_pct', 0)
-    asia_low = float(ctx.get('smc_asia_low') or 0)
-
-    # ── 多头预判条件（5选3 + OI速度新增）
-    long_signals = []
-    if oi_unwind_all: long_signals.append('OI三周期全LONG_UNWIND')
-    if pool_breached: long_signals.append('清算池已砸穿=止损清洗完')
-    if ('BUY' in cvd_dir) and taker_hot: long_signals.append('CVD买方+Taker>1.1')
-    if diverge < -8: long_signals.append(f'大户偏空{diverge:.1f}pt=轧空燃料')
-    if asia_low and px < asia_low * 1.005: long_signals.append('价格接近亚盘低=强支撑')
-    # 新增信号6：OI速度加速去杠杆
-    oi_vel_val = float(ctx.get('oi_velocity_1h') or 0)
-    if oi_vel_val < -0.2: long_signals.append(f'OI速度{oi_vel_val:+.3f}加速去杠杆')
-
-    # ── 空头预判条件（5选3）
-    short_signals = []
-    if bear_ob_pct > 50: short_signals.append(f'强Bear OB({bear_ob_pct:.0f}%)压制')
-    if bos_1h and px > bos_1h * 0.998: short_signals.append(f'接近BOS位${bos_1h:,.0f}')
-    if 'SELL' in cvd_dir: short_signals.append('CVD净卖压')
-    if diverge > 5: short_signals.append(f'大户偏多{diverge:.1f}pt=猎杀多头')
-
-    # 综合预判（3信号=ENTER级别，2信号=WATCH级别）
-    if len(long_signals) >= 3:
-        ctx['predictor_dir']    = 'LONG'
-        ctx['predictor_score']  = len(long_signals)
-        ctx['predictor_signals'] = long_signals
-    elif len(long_signals) >= 2:
-        ctx['predictor_dir']    = 'LONG_WATCH'   # 2信号=WATCH级别
-        ctx['predictor_score']  = len(long_signals)
-        ctx['predictor_signals'] = long_signals
-    elif len(short_signals) >= 3:
-        ctx['predictor_dir']    = 'SHORT'
-        ctx['predictor_score']  = len(short_signals)
-        ctx['predictor_signals'] = short_signals
-    elif len(short_signals) >= 2:
-        ctx['predictor_dir']    = 'SHORT_WATCH'
-        ctx['predictor_score']  = len(short_signals)
-        ctx['predictor_signals'] = short_signals
+    # ════════════════════════════════════════════════
+    # 铁律3：CVD买方 + Taker>1.1（主力主动买入）
+    # ════════════════════════════════════════════════
+    cvd_dir = ctx.get('cvd_dir_1h', '')
+    _taker_raw = ctx.get('taker_1h', [])
+    if isinstance(_taker_raw, list) and _taker_raw:
+        try:
+            taker_val = sum(float(x.get('buySellRatio', 1)) for x in _taker_raw[-4:]) / min(len(_taker_raw), 4)
+        except Exception:
+            taker_val = 1.0
     else:
-        ctx['predictor_dir']    = 'NEUTRAL'
-        ctx['predictor_score']  = len(long_signals + short_signals)
-        ctx['predictor_signals'] = long_signals + short_signals
+        taker_val = float(ctx.get('taker_1h_avg', 1.0) or 1.0)
+    # 1H出现即触发，不等3根确认（40年经验：等确认=追涨）
+    rule3_long  = ('BUY'  in str(cvd_dir)) and (taker_val > 1.1)
+    rule3_short = ('SELL' in str(cvd_dir)) and (taker_val < 0.9)
+    rule3_label_l = f'铁律3✅CVD买方+Taker{taker_val:.3f}>1.1=主力主动买入'
+    rule3_label_s = f'铁律3✅CVD卖方+Taker{taker_val:.3f}<0.9=主力主动抛售'
+
+    # ════════════════════════════════════════════════
+    # 铁律4：大户偏空>8pt（轧空燃料充足）
+    # ════════════════════════════════════════════════
+    diverge = float(ctx.get('lsr_diverge', 0) or 0)  # 仓位-散户，负=大户偏空
+    # 大户仓位比散户少8% → 散户做多将被猎杀
+    rule4_long  = diverge < -8    # 大户偏空=轧空行情，散户多头是子弹
+    rule4_short = diverge > +8    # 大户偏多=轧多行情，散户空头是子弹
+    rule4_label_l = f'铁律4✅大户偏空{diverge:.1f}pt>8pt=轧空燃料充足'
+    rule4_label_s = f'铁律4✅大户偏多{diverge:.1f}pt>8pt=轧多燃料充足'
+
+    # ════════════════════════════════════════════════
+    # 综合裁决：每条铁律独立权重
+    # 1条=WATCH  2条及以上=ENTER方向确认
+    # ════════════════════════════════════════════════
+    long_rules  = []
+    short_rules = []
+
+    if rule1_long:  long_rules.append(rule1_label_l)
+    if rule1_short: short_rules.append(rule1_label_s)
+    if rule2_long:  long_rules.append(rule2_label)
+    if rule3_long:  long_rules.append(rule3_label_l)
+    if rule3_short: short_rules.append(rule3_label_s)
+    if rule4_long:  long_rules.append(rule4_label_l)
+    if rule4_short: short_rules.append(rule4_label_s)
+
+    # 记录每条铁律激活状态（用于D9.5输出核对）
+    ctx['rule1_long']  = rule1_long
+    ctx['rule1_short'] = rule1_short
+    ctx['rule2_long']  = rule2_long
+    ctx['rule3_long']  = rule3_long
+    ctx['rule3_short'] = rule3_short
+    ctx['rule4_long']  = rule4_long
+    ctx['rule4_short'] = rule4_short
+    ctx['taker_1h_avg_calc'] = round(taker_val, 3)
+
+    n_long  = len(long_rules)
+    n_short = len(short_rules)
+
+    if n_long >= 2:
+        ctx['predictor_dir']     = 'LONG'
+        ctx['predictor_score']   = n_long
+        ctx['predictor_signals'] = long_rules
+    elif n_long == 1:
+        ctx['predictor_dir']     = 'LONG_WATCH'
+        ctx['predictor_score']   = 1
+        ctx['predictor_signals'] = long_rules
+    elif n_short >= 2:
+        ctx['predictor_dir']     = 'SHORT'
+        ctx['predictor_score']   = n_short
+        ctx['predictor_signals'] = short_rules
+    elif n_short == 1:
+        ctx['predictor_dir']     = 'SHORT_WATCH'
+        ctx['predictor_score']   = 1
+        ctx['predictor_signals'] = short_rules
+    else:
+        ctx['predictor_dir']     = 'NEUTRAL'
+        ctx['predictor_score']   = 0
+        ctx['predictor_signals'] = []
 
     return ctx
 
