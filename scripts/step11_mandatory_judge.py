@@ -101,6 +101,21 @@ class Step11Judge:
         self.score    = float(d.get('bs', {}).get('score_final', d.get('bs', {}).get('score', 0)) or 0)
         self.align    = int(res.get('align_count', 0))
         self.direction = str(tb_result.get('direction', 'NONE')).upper()
+        # [梵天预判层方向覆盖 2026-11-09 苏摩111]
+        # 先行信号>=3且方向为LONG/SHORT时，覆盖tb_result方向
+        # 解决7维共振偏空但OI/CVD/清算池显示反弹的矛盾
+        _pred_dir   = str(mac.get('predictor_dir', '') or '').replace('_WATCH','')
+        _pred_score = int(mac.get('predictor_score', 0) or 0)
+        if _pred_score >= 3 and _pred_dir in ('LONG', 'SHORT') and _pred_dir != self.direction:
+            self.reason.append(f'⚡ 先行信号覆盖方向: {self.direction}→{_pred_dir}({_pred_score}信号)')
+            self.direction = _pred_dir
+            # 方向被覆盖时，用对应方向的共振计数重算align
+            if _pred_dir == 'LONG':
+                self.align = int(res.get('resonance_long', res.get('long_count', self.align)) or self.align)
+            else:
+                self.align = int(res.get('resonance_short', res.get('short_count', self.align)) or self.align)
+            # 先行信号本身也当作共振读下加分
+            self.align = max(self.align, _pred_score)
         self.atr_1h   = float(vol.get('atr_1h', 0) or 0)
         self.atr_4h   = float(vol.get('atr_4h', 0) or 0)
         self.hurst    = float(vol.get('hurst', 0.5) or 0.5)
@@ -127,6 +142,24 @@ class Step11Judge:
         self.tp1      = float(tb_result.get('tp1',0) or _bs2.get('tp1',0) or 0)
         self.tp2      = float(tb_result.get('tp2',0) or _bs2.get('tp2',0) or 0)
         self.rr       = float(tb_result.get('rr1',0) or tb_result.get('rr',0) or _bs2.get('rr',0) or 0)
+        # [先行信号覆盖时重算SL/TP/RR 2026-11-09 苏摩111]
+        if _pred_score >= 3 and _pred_dir == self.direction and self.price > 0:
+            _atr = float(vol.get('atr_1h', 0) or 0)
+            _liq_wall = float(d.get('liq_wall', 0) or 0)
+            if _atr > 0 and self.direction == 'LONG':
+                if self.entry_lo <= 0:
+                    self.entry_lo = round(self.price * 0.998, 1)
+                    self.entry_hi = round(self.price * 1.001, 1)
+                if self.sl <= 0:
+                    self.sl = round(self.entry_lo - _atr * 2.0, 1)
+                if self.tp1 <= 0 and _liq_wall > 0:
+                    self.tp1 = _liq_wall
+                elif self.tp1 <= 0:
+                    self.tp1 = round(self.entry_hi + _atr * 3.0, 1)
+                _risk   = self.entry_lo - self.sl
+                _reward = self.tp1 - self.entry_hi
+                if _risk > 0 and _reward > 0:
+                    self.rr = round(_reward / _risk, 2)
 
     # ──────────────────────────────────────────────────────────
     # 11道闸门（每道返回 True=通过 / False=阻断）
