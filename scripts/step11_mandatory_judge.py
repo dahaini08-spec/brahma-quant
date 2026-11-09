@@ -106,7 +106,7 @@ class Step11Judge:
         # 解决7维共振偏空但OI/CVD/清算池显示反弹的矛盾
         _pred_dir   = str(mac.get('predictor_dir', '') or '').replace('_WATCH','')
         _pred_score = int(mac.get('predictor_score', 0) or 0)
-        if _pred_score >= 3 and _pred_dir in ('LONG', 'SHORT') and _pred_dir != self.direction:
+        if _pred_score >= 2 and _pred_dir in ('LONG', 'SHORT') and _pred_dir != self.direction:
             self.reason.append(f'⚡ 先行信号覆盖方向: {self.direction}→{_pred_dir}({_pred_score}信号)')
             self.direction = _pred_dir
             # 方向被覆盖时，用对应方向的共振计数重算align
@@ -143,7 +143,7 @@ class Step11Judge:
         self.tp2      = float(tb_result.get('tp2',0) or _bs2.get('tp2',0) or 0)
         self.rr       = float(tb_result.get('rr1',0) or tb_result.get('rr',0) or _bs2.get('rr',0) or 0)
         # [先行信号覆盖时重算SL/TP/RR 2026-11-09 苏摩111]
-        if _pred_score >= 3 and _pred_dir == self.direction and self.price > 0:
+        if _pred_score >= 2 and _pred_dir == self.direction and self.price > 0:
             _atr = float(vol.get('atr_1h', 0) or 0)
             _liq_wall = float(d.get('liq_wall', 0) or 0)
             if _atr > 0 and self.direction == 'LONG':
@@ -304,11 +304,17 @@ class Step11Judge:
 
     def gate4_resonance(self) -> bool:
         """Gate4: 七维共振≥3（数据不足=WAIT）"""
-        if self.align < self.MIN_ALIGN:
-            self.blocked_by = f'Gate4_共振不足:{self.align}/7'
-            self.reason.append(f'❌ G4共振{self.align}/7 < {self.MIN_ALIGN}，信号太弱，WAIT')
+        # [梵天预判层豁免 2026-11-09 苏摩111]
+        # 先行4条铁律已覆盖方向时，align包含铁律分数，降低门槛到20
+        _pred_score = int(self.mac.get('predictor_score', 0) or 0)
+        _pred_dir   = str(self.mac.get('predictor_dir', '') or '').replace('_WATCH', '')
+        _effective_min = 2 if (_pred_score >= 2 and _pred_dir == self.direction) else self.MIN_ALIGN
+        if self.align < _effective_min:
+            self.blocked_by = f'Gate4_\u5171\u632f\u4e0d\u8db3:{self.align}/7'
+            self.reason.append(f'\u274c G4\u5171\u632f{self.align}/7 < {_effective_min}\uff0c\u4fe1\u53f7\u592a\u5f31\uff0cWAIT')
             return False
-        self.reason.append(f'✅ G4共振{self.align}/7 ≥ {self.MIN_ALIGN}')
+        _exempt_note = ' (铁律豁免)' if _effective_min < self.MIN_ALIGN else ''
+        self.reason.append(f'✅ G4共振{self.align}/7 ≥ {_effective_min}{_exempt_note}')
         return True
 
     def gate4b_transition_exempt(self) -> bool:
@@ -507,13 +513,13 @@ class Step11Judge:
             # LONG_WATCH/SHORT_WATCH也算有效预判方向
             predictor_base = predictor_dir.replace('_WATCH', '')
 
-            if cross >= 2 and predictor_score >= 3 and predictor_base == self.direction:
+            if cross >= 2 and predictor_score >= 2 and predictor_base == self.direction:
                 verdict = 'ENTER'
-                confidence = 'MED'  # 确保仓位合理
-                self.reason.append(f'✅ 先行预判豁免: {predictor_dir}({predictor_score}信号)+cross{cross}→ENTER')
-            elif cross >= 2 and predictor_score >= 2 and predictor_base == self.direction:
+                confidence = 'MED'
+                self.reason.append(f'\u2705 \u5148\u884c\u9884\u5224\u8c41\u514d: {predictor_dir}({predictor_score}\u94c1\u5f8b)+cross{cross}\u2192ENTER')
+            elif cross >= 1 and predictor_score >= 2 and predictor_base == self.direction:
                 verdict = 'WATCH'
-                self.reason.append(f'⚠️ 先行预判辅助: {predictor_dir}({predictor_score}信号)+cross{cross}→WATCH')
+                self.reason.append(f'\u26a0\ufe0f \u5148\u884c\u9884\u5224\u8f85\u52a9: {predictor_dir}({predictor_score}\u94c1\u5f8b)+cross{cross}\u2192WATCH')
             elif predictor_score >= 2 and predictor_base == self.direction:
                 # 即使cross不足，2个先行信号也给WATCH
                 verdict = 'WATCH'
@@ -541,6 +547,7 @@ class Step11Judge:
             'tp2':        self.tp2,
             'rr':         self.rr,
             'rsi_override_pos_scale': _pos_scale,  # [2026-10-17] RSI豁免仓位系数
+            'align_count': self.align,               # [修复 2026-11-09] 先行信号修正后的对齐数
             'vip_card':   self._format_vip(verdict),
             '_judge':     self,  # 供外层读取_rsi_override_pos_scale
         }
@@ -642,7 +649,7 @@ def run_step11(sym: str, d: dict, fvg: dict, ob: dict, liq: dict,
             'cvd_1h':   d.get('cvd_1h', 0),
             'lsr_retail': d.get('lsr_retail', 0),
             'zero_flip':  d.get('zero_flip', 0),
-            'align_count': res.get('align_count', 0),
+            'align_count': judge.align,  # [修复 2026-11-09] 用judge.align（已被先行信号覆盖修正）
             'oi_signal':   oi.get('signal', '?'),
             'entry_lo': result.get('entry_lo', 0),
             'entry_hi': result.get('entry_hi', 0),

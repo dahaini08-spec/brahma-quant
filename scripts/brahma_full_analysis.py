@@ -988,7 +988,10 @@ def step11_gate(ctx):
         liq_d  = {'liq_wall': ctx.get('liq_wall',0), 'liq_pool': ctx.get('liq_pool',0),
                   'path_dir': ctx.get('path_dir','WAIT'), 'pool_breached': ctx.get('liq_pool_breached',False)}
         res_d  = {'direction': ctx.get('resonance_dir','NEUTRAL'),
-                  'long': ctx.get('resonance_long',0), 'short': ctx.get('resonance_short',0)}
+                  'long': ctx.get('resonance_long',0), 'short': ctx.get('resonance_short',0),
+                  'align_count': ctx.get('resonance_long',0) if ctx.get('resonance_dir')=='LONG' else ctx.get('resonance_short',0),
+                  'resonance_long': ctx.get('resonance_long',0),
+                  'resonance_short': ctx.get('resonance_short',0)}
         oi_d   = {'signal_1h': ctx.get('oi_1h_sig',''), 'change_1h': ctx.get('oi_1h_chg',0),
                   'signal_4h': ctx.get('oi_4h_sig',''), 'cvd_1h': ctx.get('cvd_1h',0)}
         sm_d   = {'lsr_retail': ctx.get('lsr_retail',50), 'lsr_big': ctx.get('lsr_big_acct',50),
