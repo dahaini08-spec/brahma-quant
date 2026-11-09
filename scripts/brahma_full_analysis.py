@@ -1205,6 +1205,10 @@ def format_report(result: dict, verbose: bool = False) -> str:
         oi_pct_lbl = ctx.get('oi_pct_label', '')
         if oi_pct_lbl:
             lines.append(f"  OI分位: {oi_pct_lbl}")
+        # [强制分析输出v2.0 2026-11-09 苏摩111] D5原始数据行（可核对）
+        _oi_pct_val = ctx.get('oi_percentile', 50)
+        lines.append(f"  📊 原始: 15M={oi15:+.3f}% 1H={oi1:+.3f}% 4H={oi4:+.3f}%")
+        lines.append(f"  📊 速度={vel:+.4f}% 分位={_oi_pct_val:.0f}pct")
         # Delta成交量分离
         buy_v = ctx.get('buy_vol_1h', 0); sell_v = ctx.get('sell_vol_1h', 0); delta_r = ctx.get('delta_ratio', 50)
         if buy_v > 0 or sell_v > 0:
@@ -1231,6 +1235,10 @@ def format_report(result: dict, verbose: bool = False) -> str:
         lines.append(f"  信号={lsr_sig or '—'} | {ctx.get('lsr_note','')}")
         lsr_z = ctx.get('lsr_zscore_label', '')
         lines.append(f"  LSR Z-score: {lsr_z} (8根历史分位)")
+        # [强制分析输出v2.0 2026-11-09 苏摩111] D6三维完整数据行（可核对）
+        _lsr_z_raw = ctx.get('lsr_zscore', 0)
+        lines.append(f"  📊 三维: 散户={lsr_r:.1f}% 大户账户={lsr_big:.1f}% 大户仓位={lsr_big_pos:.1f}%")
+        lines.append(f"  📊 分歧: 账户-散户={lsr_div:+.1f}pt 仓位-散户={div_pos:+.1f}pt Z-score={_lsr_z_raw:.2f}")
         # 大户净持仓变化率
         top_chg_lbl = ctx.get('top_pos_chg_label', '')
         if top_chg_lbl:
@@ -1258,6 +1266,10 @@ def format_report(result: dict, verbose: bool = False) -> str:
             lines.append(f"  HAR-RV预测: ${har_lo:,.{fmt0}f}~${har_hi:,.{fmt0}f} [{har_rg}]")
         else:
             lines.append(f"  HAR-RV: 待计算")
+        # [强制分析输出v2.0 2026-11-09 苏摩111] D7 Hurst/HAR-RV全量原始数据行（可核对）
+        lines.append(f"  📊 Hurst 1H={hurst:.3f} 1D={hurst_1d:.3f} [{hurst_rg}]")
+        lines.append(f"  📊 HAR-RV: ${har_lo:,.0f}~${har_hi:,.0f} [{har_rg}]")
+        lines.append(f"  📊 BB1H pos={bb_pos:.3f} width={bb_w:.2f}%")
 
         # RSI多周期（核心补强：方向背离检测）
         rsi_trend = '趋势一致' if (rsi15>50)==(rsi1h>50)==(rsi4h>50) else '周期背离⚠️'
@@ -1436,6 +1448,77 @@ def format_report(result: dict, verbose: bool = False) -> str:
         _smc_err = ctx.get('smc_bos_err') or ctx.get('smc_ob_err') or ctx.get('smc_sess_err')
         if _smc_err:
             lines.append(f"  [SMC] ⚠️ 部分维度异常: {_smc_err[:50]}")
+
+        # [决策树 2026-11-09 苏摩111] 梵天40年经验推演块 ─ 接入位置: D9 Gate输出后
+        lines.append(f"\n[决策树] 梵天40年经验推演")
+        _regime_dt = ctx.get('regime', 'UNKNOWN')
+        _regime_map_dt = {
+            'BEAR_TREND':    '空头趋势｜空为主×1.6，做多×0.5',
+            'BEAR_EARLY':    '空头早期｜偏空×1.2，谨慎做多×0.5',
+            'CHOP_MID':      '震荡体制｜禁趋势追单，等结构，score≥110才WATCH',
+            'BULL_TREND':    '多头趋势｜多为主×1.3，做空×0.5',
+            'BEAR_RECOVERY': '空头反弹｜仅多头，严禁做空',
+            'BULL_EARLY':    '多头早期｜多为主×1.1，谨慎建仓',
+            'CHOP_LOW':      '低波震荡｜等待突破，仓位×0.5',
+        }
+        lines.append(f"  ┌─ 体制: {_regime_dt}")
+        lines.append(f"  │   └─ {_regime_map_dt.get(_regime_dt, '体制未知，参数待标定')}")
+        _fc_sig_dt = ctx.get('fc_sig', '')
+        _fc_sim_dt = ctx.get('fc_sim', 0)
+        if _fc_sig_dt:
+            lines.append(f"  ├─ 方仓: {_fc_sig_dt}(相似度{_fc_sim_dt:.2f}) → 历史同类案例经验")
+        else:
+            lines.append(f"  ├─ 方仓: 无匹配（HCME未命中或相似度不足）")
+        _ev_dt = ctx.get('ev_pct', 0)
+        if _ev_dt:
+            lines.append(f"  ├─ WR期望值: EV={_ev_dt:+.3f}% {'✅正期望' if _ev_dt > 0 else '❌负期望'}")
+        _gate_s_dt = ctx.get('gate_short', '')
+        _gate_l_dt = ctx.get('gate_long', '')
+        lines.append(f"  ├─ Gate链: 做空={'✅通' if not _gate_s_dt else '🚨'+_gate_s_dt[:40]} | 做多={'✅通' if not _gate_l_dt else '🚨'+_gate_l_dt[:40]}")
+        _verdict_dt = ctx.get('step11_verdict', 'WAIT')
+        lines.append(f"  └─ 裁决: {_verdict_dt}")
+
+        # [D9.5 SMC结构全景 2026-11-09 苏摩111] 接入位置: 决策树后, D10前
+        lines.append(f"\n[D9.5] SMC结构全景")
+        _bos_1h_x   = ctx.get('smc_bos_1h_level', 0)
+        _bos_4h_x   = ctx.get('smc_bos_4h_level', 0)
+        _choch_x    = ctx.get('smc_choch_1h_level', 0)
+        _bear_top_x = ctx.get('smc_strong_bear_ob_top', 0)
+        _bear_bot_x = ctx.get('smc_strong_bear_ob_bot', 0)
+        _bear_pct_x = ctx.get('smc_strong_bear_ob_pct', 0)
+        _asia_h_x   = ctx.get('smc_asia_high', 0)
+        _asia_l_x   = ctx.get('smc_asia_low', 0)
+        _lon_h_x    = ctx.get('smc_london_high', 0)
+        _lon_l_x    = ctx.get('smc_london_low', 0)
+        _us_h_x     = ctx.get('smc_us_high', 0)
+        _us_l_x     = ctx.get('smc_us_low', 0)
+        _bos_parts_x = []
+        if _bos_1h_x: _bos_parts_x.append(f"1H=${_bos_1h_x:,.{fmt0}f}({'空头延续' if px > _bos_1h_x else '多头延续'})")
+        if _bos_4h_x: _bos_parts_x.append(f"4H=${_bos_4h_x:,.{fmt0}f}({'中期转空' if px > _bos_4h_x else '中期转多'})")
+        if _bos_parts_x:
+            lines.append(f"  BOS: {' '.join(_bos_parts_x)}")
+        if _choch_x:
+            lines.append(f"  CHoCH: ${_choch_x:,.{fmt0}f}({'上方=趋势反转信号' if _choch_x > px else '下方=已反转'})")
+        if _bear_top_x and _bear_pct_x > 50:
+            _ob_pos_x = '🎯价在OB内!' if _bear_bot_x <= px <= _bear_top_x else ('⬆上方' if px > _bear_top_x else '⬇下方')
+            lines.append(f"  强Bear OB({_bear_pct_x:.0f}%): ${_bear_bot_x:,.{fmt0}f}~${_bear_top_x:,.{fmt0}f} {_ob_pos_x}")
+        _sess_parts_x = []
+        if _asia_h_x:  _sess_parts_x.append(f"亚盘H=${_asia_h_x:,.{fmt0}f} L=${_asia_l_x:,.{fmt0}f}")
+        if _lon_h_x:   _sess_parts_x.append(f"伦敦H=${_lon_h_x:,.{fmt0}f} L=${_lon_l_x:,.{fmt0}f}")
+        if _us_h_x:    _sess_parts_x.append(f"美盘H=${_us_h_x:,.{fmt0}f} L=${_us_l_x:,.{fmt0}f}")
+        if _sess_parts_x:
+            lines.append(f"  时段: {' | '.join(_sess_parts_x)}")
+            if _asia_h_x and _lon_h_x:
+                _swept_low_x  = px < min(_asia_l_x, _lon_l_x) if _asia_l_x and _lon_l_x else False
+                _swept_high_x = px > max(_asia_h_x, _lon_h_x)
+                if _swept_low_x:
+                    lines.append(f"  ⚡时段推演: 已扫时段低点 → 止损清洗完毕 → 反弹动能释放")
+                elif _swept_high_x:
+                    lines.append(f"  ⚡时段推演: 突破时段高点 → 多头动能确认 → 等回踩入多")
+                else:
+                    lines.append(f"  ⚡时段推演: 价格在时段区间内 → 等待方向选择")
+        if not any([_bos_1h_x, _bos_4h_x, _bear_top_x, _asia_h_x]):
+            lines.append(f"  SMC数据待采集（smc_bos_1h_level/smc_asia_high未填入ctx）")
 
         # ══ D10: 果蝇检测 ══
         bs = ctx.get('breakout_score',0)
