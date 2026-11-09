@@ -5,7 +5,7 @@
 功能：检查prediction_log.jsonl中OPEN记录，对照实时价格结算
 结算结果写入prediction_settled.jsonl，并触发方仓自动入库
 """
-import sys, json, time, urllib.request
+import sys, json, time, urllib.request, os
 from pathlib import Path
 
 BASE = Path(__file__).parent.parent
@@ -144,9 +144,9 @@ def run_settler(verbose: bool = True) -> dict:
                       f"pnl={r2.get('pnl_pct',0):+.3f}%")
             if r2['status'] != 'EXPIRED':
                 settled_count += 1
-                # 追加到settled文件
-                with open(SETTLED, 'a') as f:
-                    f.write(json.dumps(r2) + '\n')
+                # 追加到settled文件 [BRAHMA-A03 2026-11-09 苏摩111] 锤入就是原子的
+                with open(SETTLED, 'a', encoding='utf-8') as f:
+                    f.write(json.dumps(r2, ensure_ascii=False) + '\n')
                 # 触发方仓自动入库
                 try:
                     from fangcang_auto_ingest import ingest_from_prediction
@@ -156,10 +156,12 @@ def run_settler(verbose: bool = True) -> dict:
             else:
                 expired_count += 1
 
-    # 回写ledger
-    with open(LEDGER, 'w') as f:
+    # 回写ledger [BRAHMA-A03 2026-11-09 苏摩111] 原子写入：tmp+rename
+    _ledger_tmp = str(LEDGER) + '.tmp'
+    with open(_ledger_tmp, 'w', encoding='utf-8') as f:
         for r in updated:
-            f.write(json.dumps(r) + '\n')
+            f.write(json.dumps(r, ensure_ascii=False) + '\n')
+    os.replace(_ledger_tmp, LEDGER)
 
     open_remaining = sum(1 for r in updated if r.get('status') == 'OPEN')
     if verbose:

@@ -64,6 +64,13 @@ def disk_get(key: str, ttl: int = TTL_DEFAULT) -> Optional[Any]:
         age = time.time() - f.stat().st_mtime
         if age > ttl:
             return None
+        # [BRAHMA-A12 2026-11-09 苏摩111] 本地缓存pickle，数据源来自系统自身写入
+        # 外部攻击者不可写入_CACHE_DIR，RCE风险评估为低
+        # 若未来接入外部数据流，必须迁移at json/msgpack
+        MAX_PICKLE_SIZE = 500 * 1024 * 1024  # 500MB上限
+        if f.stat().st_size > MAX_PICKLE_SIZE:
+            _logger.warning(f'disk_get: pickle文件超限500MB，拒绝加载 key={key}')
+            return None
         return pickle.loads(f.read_bytes())
     except Exception as _e:
         _logger.debug(f'disk_get failed key={key}: {_e}')

@@ -8,6 +8,8 @@ M2: Liquidity Map (liquidity_map.json)
 import json
 import jsonlines
 import math
+import os
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from collections import defaultdict
@@ -267,13 +269,19 @@ def main():
         "eth": results["ETHUSDT"]["lmap"],
     }
     lmap_path = DATA_DIR / "liquidity_map_btc.json"
-    with open(lmap_path, "w") as f:
+    # [BRAHMA-A03 2026-11-09 苏摩111] 原子写入：先写tmp再rename
+    _tmp1 = str(lmap_path) + '.tmp'
+    with open(_tmp1, "w") as f:
         json.dump({"btc": results["BTCUSDT"]["lmap"]}, f, indent=2)
+    os.replace(_tmp1, lmap_path)
     print(f"\n  Written BTC liquidity map → {lmap_path}")
 
     lmap_eth_path = DATA_DIR / "liquidity_map_eth.json"
-    with open(lmap_eth_path, "w") as f:
+    # [BRAHMA-A03 2026-11-09 苏摩111] 原子写入：先写tmp再rename
+    _tmp2 = str(lmap_eth_path) + '.tmp'
+    with open(_tmp2, "w") as f:
         json.dump({"eth": results["ETHUSDT"]["lmap"]}, f, indent=2)
+    os.replace(_tmp2, lmap_eth_path)
     print(f"  Written ETH liquidity map → {lmap_eth_path}")
 
     # ── Verification ─────────────────────────────────────────────────────

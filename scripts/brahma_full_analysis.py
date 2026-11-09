@@ -1185,7 +1185,8 @@ def format_report(result: dict, verbose: bool = False) -> str:
                 tk5m_prev = round(float(tk5m_raw[-3].get('buySellRatio',1)),3) if len(tk5m_raw)>=3 else tk5m_last
                 tk5m_trend = '↑买方加强' if tk5m_last>tk5m_prev*1.1 else ('↓卖方加强' if tk5m_last<tk5m_prev*0.9 else '→均衡')
                 lines.append(f"  Taker5M={tk5m_last} {tk5m_trend}  Taker1H={round(float(ctx.get('taker_1h',[{}])[-1].get('buySellRatio',1)),3) if ctx.get('taker_1h') else taker_1h}")
-            except: pass
+            except Exception:  # [BRAHMA-A02 2026-11-09] 显示层容错，非核心链路
+                pass
         # 盘口深度
         depth_raw = ctx.get('depth', {})
         if depth_raw and isinstance(depth_raw, dict):
@@ -1194,7 +1195,8 @@ def format_report(result: dict, verbose: bool = False) -> str:
                 bvol = sum(float(x[1]) for x in bids); avol = sum(float(x[1]) for x in asks)
                 ba = round(bvol/avol,3) if avol>0 else 1
                 lines.append(f"  盘口BA={ba}({'买盘厚' if ba>1.5 else '卖压倒' if ba<0.67 else '均衡'})  买挂={bvol:.1f} 卖挂={avol:.1f}")
-            except: pass
+            except Exception:  # [BRAHMA-A02 2026-11-09] 显示层容错，非核心链路
+                pass
         if verbose:
             # RSI背离判断
             if rsi15 > 50 and rsi1h < 45:

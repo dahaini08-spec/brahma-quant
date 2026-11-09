@@ -252,7 +252,9 @@ def main():
                         _tau = [_np.std(_np.subtract(_prices[lag:], _prices[:-lag])) for lag in _lags]
                         _poly = _np.polyfit(_np.log(_lags), _np.log(_tau), 1)
                         cleaned['hurst'] = round(float(_poly[0]), 3)
-                except Exception: pass
+                except Exception as _he:
+                    # [BRAHMA-A02 2026-11-09 苏摩111] Hurst计算失败，记录warning但不阻断流程
+                    print(f'[state_refresh] WARN hurst calc for {sym}: {_he}', file=sys.stderr)
             # liq_long / liq_short (从liq_density或coinglass获取)
             if not cleaned.get('liq_long'):
                 _liq_cg = (cleaned.get('extra',{}) or {}).get('coinglass',{}) or {}
@@ -901,7 +903,7 @@ def _inject_fangcang_to_state():
                     import urllib.request as _ur, json as _js, statistics as _st
                     _sym_for_kl = sym_key.upper() + 'USDT' if not sym_key.upper().endswith('USDT') else sym_key.upper()
                     _kl = _js.loads(_ur.urlopen(
-                        f'https://api.binance.com/api/v3/klines?symbol={_sym_for_kl}&interval=4h&limit=20',
+                        f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym_for_kl}&interval=4h&limit=20',  # [BRAHMA-A07 2026-11-09 苏摩111] 合约标的K线必须走fapi
                         timeout=5).read())
                     _cl = [float(k[4]) for k in _kl]
                     _mean = _st.mean(_cl)

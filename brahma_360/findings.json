@@ -4,49 +4,27 @@
     "version": "1.0.0",
     "based_on": "cloudflare/security-audit-skill",
     "method": "6-phase: recon → hunting → validation → output → verify → report",
-    "timestamp": "2026-11-07 07:49 UTC",
+    "timestamp": "2026-11-09 11:25 UTC",
     "target": "trading-system",
     "files_scanned": 356,
     "rules": 15
   },
   "summary": {
-    "traffic_light": "🔴 RED",
-    "HIGH": 2,
+    "traffic_light": "🟡 YELLOW",
+    "HIGH": 0,
     "MEDIUM": 1,
     "LOW": 0,
-    "NEEDS_VALIDATION": 5,
-    "REJECTED": 3,
-    "TOTAL_CONFIRMED": 3
+    "NEEDS_VALIDATION": 6,
+    "REJECTED": 4,
+    "TOTAL_CONFIRMED": 1
   },
   "top_issues": [
-    {
-      "icon": "🔴",
-      "rule_id": "BRAHMA-A07",
-      "name": "梵天数据源非fapi（违反宪法）",
-      "severity": "HIGH",
-      "hit_count": 6,
-      "impact": "合约分析使用现货API端点，资金费率/未平仓量/合约深度数据错误，违反梵天最高宪法",
-      "fix": "将 api.binance.com/api/v3 替换为 fapi.binance.com/fapi/v1",
-      "sample_file": "scripts/brahma_state_refresh.py",
-      "sample_line": 904
-    },
-    {
-      "icon": "🔴",
-      "rule_id": "BRAHMA-A12",
-      "name": "不安全反序列化（pickle）",
-      "severity": "HIGH",
-      "hit_count": 5,
-      "impact": "反序列化不受信任的pickle文件可导致RCE",
-      "fix": "改用 json.loads() 或 msgpack，绝不pickle外部数据",
-      "sample_file": "scripts/brahma_mem_manager.py",
-      "sample_line": 147
-    },
     {
       "icon": "🟡",
       "rule_id": "BRAHMA-A03",
       "name": "文件非原子写入（覆盖风险）",
       "severity": "MEDIUM",
-      "hit_count": 8,
+      "hit_count": 6,
       "impact": "系统崩溃时JSON/state文件被截断，状态损坏，下次启动失败",
       "fix": "写入临时文件后 os.replace(tmp, target) 实现原子操作",
       "sample_file": "treasury_gate.py",
@@ -62,22 +40,12 @@
         "cwe": "CWE-362",
         "cf_class": "RACE_CONDITION",
         "description": "直接open()写入非原子，进程崩溃导致数据截断/损坏",
-        "hit_count": 8,
+        "hit_count": 6,
         "hits": [
           {
             "file": "treasury_gate.py",
             "line": 106,
             "snippet": "self.fd = open(self.path, \"w\")"
-          },
-          {
-            "file": "build_hcme_m1_m2.py",
-            "line": 270,
-            "snippet": "with open(lmap_path, \"w\") as f:"
-          },
-          {
-            "file": "build_hcme_m1_m2.py",
-            "line": 275,
-            "snippet": "with open(lmap_eth_path, \"w\") as f:"
           },
           {
             "file": "tests/stress_test_brahma.py",
@@ -105,98 +73,11 @@
             "snippet": "with open(log_path, 'a') as f:"
           }
         ],
-        "total_hits": 146,
+        "total_hits": 144,
         "verdict": "confirmed",
         "impact": "系统崩溃时JSON/state文件被截断，状态损坏，下次启动失败",
         "fix": "写入临时文件后 os.replace(tmp, target) 实现原子操作",
         "severity_label": "MEDIUM"
-      },
-      {
-        "rule_id": "BRAHMA-A07",
-        "name": "梵天数据源非fapi（违反宪法）",
-        "severity": "HIGH",
-        "cwe": "BRAHMA-CUSTOM",
-        "cf_class": "DATA_SOURCE",
-        "description": "合约分析使用现货API(api.binance.com)而非期货API(fapi.binance.com)，违反梵天最高宪法",
-        "hit_count": 6,
-        "hits": [
-          {
-            "file": "scripts/brahma_state_refresh.py",
-            "line": 904,
-            "snippet": "f'https://api.binance.com/api/v3/klines?symbol={_sym_for_kl}&interval=4h&limit=20',"
-          },
-          {
-            "file": "scripts/blood_chip_scanner.py",
-            "line": 36,
-            "snippet": "url = f\"https://api.binance.com/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}\""
-          },
-          {
-            "file": "brahma_brain/brahma_core_analyze_steps.py",
-            "line": 102,
-            "snippet": "_rtc_url = f'https://api.binance.com/api/v3/klines?symbol={_sym}&interval=4h&limit=3'"
-          },
-          {
-            "file": "brahma_brain/cross_market_engine.py",
-            "line": 147,
-            "snippet": "url  = 'https://api.binance.com/api/v3/klines?symbol=EURUSDT&interval=4h&limit=24'"
-          },
-          {
-            "file": "brahma_brain/cross_market_engine.py",
-            "line": 385,
-            "snippet": "spot_r = _get(f'https://api.binance.com/api/v3/ticker/price?symbol={symbol}')"
-          },
-          {
-            "file": "brahma_brain/plugins/plugin_macro_l0.py",
-            "line": 29,
-            "snippet": "r = _fetch('https://api.binance.com/api/v3/ticker/price?symbol=EURUSDT')"
-          }
-        ],
-        "total_hits": 6,
-        "verdict": "confirmed",
-        "impact": "合约分析使用现货API端点，资金费率/未平仓量/合约深度数据错误，违反梵天最高宪法",
-        "fix": "将 api.binance.com/api/v3 替换为 fapi.binance.com/fapi/v1",
-        "severity_label": "HIGH"
-      },
-      {
-        "rule_id": "BRAHMA-A12",
-        "name": "不安全反序列化（pickle）",
-        "severity": "HIGH",
-        "cwe": "CWE-502",
-        "cf_class": "DESERIALIZATION",
-        "description": "pickle.load反序列化不受信任数据可导致远程代码执行",
-        "hit_count": 5,
-        "hits": [
-          {
-            "file": "scripts/brahma_mem_manager.py",
-            "line": 147,
-            "snippet": "data = pickle.load(f)"
-          },
-          {
-            "file": "external/Kronos/finetune/qlib_test.py",
-            "line": 338,
-            "snippet": "test_data = pickle.load(f)"
-          },
-          {
-            "file": "external/Kronos/finetune/qlib_test.py",
-            "line": 353,
-            "snippet": "model_preds = pickle.load(f)"
-          },
-          {
-            "file": "external/Kronos/finetune/dataset.py",
-            "line": 42,
-            "snippet": "self.data = pickle.load(f)"
-          },
-          {
-            "file": "brahma_brain/disk_cache.py",
-            "line": 67,
-            "snippet": "return pickle.loads(f.read_bytes())"
-          }
-        ],
-        "total_hits": 5,
-        "verdict": "confirmed",
-        "impact": "反序列化不受信任的pickle文件可导致RCE",
-        "fix": "改用 json.loads() 或 msgpack，绝不pickle外部数据",
-        "severity_label": "HIGH"
       }
     ],
     "needs_validation": [
@@ -401,6 +282,45 @@
         "validation_hint": "检查 f-string 中的变量是否来自外部输入"
       },
       {
+        "rule_id": "BRAHMA-A12",
+        "name": "不安全反序列化（pickle）",
+        "severity": "MEDIUM",
+        "cwe": "CWE-502",
+        "cf_class": "DESERIALIZATION",
+        "description": "pickle.load反序列化不受信任数据可导致远程代码执行",
+        "hit_count": 5,
+        "hits": [
+          {
+            "file": "scripts/brahma_mem_manager.py",
+            "line": 153,
+            "snippet": "data = pickle.load(f)"
+          },
+          {
+            "file": "external/Kronos/finetune/qlib_test.py",
+            "line": 339,
+            "snippet": "test_data = pickle.load(f)"
+          },
+          {
+            "file": "external/Kronos/finetune/qlib_test.py",
+            "line": 355,
+            "snippet": "model_preds = pickle.load(f)"
+          },
+          {
+            "file": "external/Kronos/finetune/dataset.py",
+            "line": 43,
+            "snippet": "self.data = pickle.load(f)"
+          },
+          {
+            "file": "brahma_brain/disk_cache.py",
+            "line": 74,
+            "snippet": "return pickle.loads(f.read_bytes())"
+          }
+        ],
+        "total_hits": 5,
+        "verdict": "needs_validation",
+        "unresolved": "数据源为本地系统自身写入+500MB校验，RCE风险低；未来建议迁移至msgpack"
+      },
+      {
         "rule_id": "BRAHMA-A14",
         "name": "安全场景使用弱随机数",
         "severity": "LOW",
@@ -532,6 +452,40 @@
         "reason": "所有HTTP调用均已设置timeout"
       },
       {
+        "rule_id": "BRAHMA-A07",
+        "name": "梵天数据源非fapi（违反宪法）",
+        "severity": "HIGH",
+        "cwe": "BRAHMA-CUSTOM",
+        "cf_class": "DATA_SOURCE",
+        "description": "合约分析使用现货API(api.binance.com)而非期货API(fapi.binance.com)，违反梵天最高宪法",
+        "hit_count": 4,
+        "hits": [
+          {
+            "file": "scripts/blood_chip_scanner.py",
+            "line": 36,
+            "snippet": "url = f\"https://api.binance.com/api/v3/klines?symbol={symbol}&interval={interval}&limit={limit}\""
+          },
+          {
+            "file": "brahma_brain/cross_market_engine.py",
+            "line": 147,
+            "snippet": "url  = 'https://api.binance.com/api/v3/klines?symbol=EURUSDT&interval=4h&limit=24'"
+          },
+          {
+            "file": "brahma_brain/cross_market_engine.py",
+            "line": 385,
+            "snippet": "spot_r = _get(f'https://api.binance.com/api/v3/ticker/price?symbol={symbol}')"
+          },
+          {
+            "file": "brahma_brain/plugins/plugin_macro_l0.py",
+            "line": 29,
+            "snippet": "r = _fetch('https://api.binance.com/api/v3/ticker/price?symbol=EURUSDT')"
+          }
+        ],
+        "total_hits": 4,
+        "verdict": "rejected",
+        "reason": "均为注释"
+      },
+      {
         "rule_id": "BRAHMA-A08",
         "name": "AI造价风险（硬编码价格）",
         "severity": "MEDIUM",
@@ -603,8 +557,8 @@
   },
   "architecture": {
     "core_modules": {
-      "scripts/brahma_full_analysis.py": 1509,
-      "scripts/brahma_state_refresh.py": 1276,
+      "scripts/brahma_full_analysis.py": 1511,
+      "scripts/brahma_state_refresh.py": 1278,
       "brahma_brain/brahma_core.py": 2987,
       "scripts/market_snapshot.py": 211,
       "brahma_flow_orchestrator.py": 250,

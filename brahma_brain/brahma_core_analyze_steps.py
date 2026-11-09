@@ -99,7 +99,7 @@ def _analyze_step1(symbol: str, signal_dir: str) -> dict:
         # 只在多头体制下检查，防止在已经是BEAR体制时重复覆盖
         if _cur_regime in ('BULL_TREND', 'BULL_EARLY', 'BULL_PEAK', 'BULL_CORRECTION'):
             import requests as _rtc_req
-            _rtc_url = f'https://api.binance.com/api/v3/klines?symbol={_sym}&interval=4h&limit=3'
+            _rtc_url = f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym}&interval=4h&limit=3'  # [BRAHMA-A07 2026-11-09 苏摩111] 合约标的K线必须走fapi
             _rtc_resp = _rtc_req.get(_rtc_url, timeout=3)
             if _rtc_resp.status_code == 200:
                 _rtc_klines = _rtc_resp.json()

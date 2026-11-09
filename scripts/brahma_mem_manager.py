@@ -143,6 +143,12 @@ class KlinesSharedCache:
         if cls._is_fresh(cache):
             try:
                 t0 = time.time()
+                # [BRAHMA-A12 2026-11-09 苏摩111] 本地缓存pickle，数据源来自系统自身写入
+                # 外部攻击者不可写入/tmp/brahma-cold/，RCE风险评估为低
+                # 若未来接入外部数据流，必须迁移at json/msgpack
+                MAX_PICKLE_SIZE = 500 * 1024 * 1024  # 500MB上限
+                if cache.stat().st_size > MAX_PICKLE_SIZE:
+                    raise ValueError(f"pickle文件超限: {cache}")
                 with open(cache, 'rb') as f:
                     data = pickle.load(f)
                 elapsed = time.time() - t0
