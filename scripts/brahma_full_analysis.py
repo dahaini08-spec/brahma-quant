@@ -309,6 +309,20 @@ def fvg_scan(k, px, mx=30, label=''):
 # ══════════════════════════════════════════════════
 # Step 1~10: 逐维度分析
 # ══════════════════════════════════════════════════
+def _build_ohlc_df(klines):
+    """将梵天kline列表转为pandas DataFrame供smc使用"""
+    if not klines or len(klines) < 10:
+        return None
+    try:
+        import pandas as _pd
+        df = _pd.DataFrame(klines, columns=['t','o','h','l','c','v','T','qv','n','tbv','tqv','x'] if len(klines[0])>=12 else ['t','o','h','l','c','v'])
+        df.index = _pd.to_datetime(df['t'].astype(float), unit='ms', utc=True)
+        df = df[['o','h','l','c','v']].astype(float)
+        df.columns = ['open','high','low','close','volume']
+        return df
+    except Exception:
+        return None
+
 def step1_fvg(ctx):
     """FVG全5周期 + mid有效性"""
     px = ctx['price']
@@ -338,6 +352,29 @@ def step1_fvg(ctx):
 
     # [新维度-CHoCH 2026-11-06 苏摩111] 结构转换检测（依赖swing，在step2_ob后swing已计算，这里用fallback）
     # 注：swing实际在step2_ob末尾计算，CHoCH逻辑在step2_ob末尾执行
+
+    # [SMC-BOS 2026-11-09 苏摩111] BOS延续信号接入 — 补全梵天CHoCH+BOS双维度
+    try:
+        from smartmoneyconcepts import smc as _smc_lib
+        _df_1h = _build_ohlc_df(ctx.get('k_1h', []))
+        _df_4h = _build_ohlc_df(ctx.get('k_4h', []))
+        if _df_1h is not None and len(_df_1h) > 20:
+            _sw_1h = _smc_lib.swing_highs_lows(_df_1h, swing_length=5)
+            _bc_1h = _smc_lib.bos_choch(_df_1h, _sw_1h, close_break=True)
+            _bos_1h = _bc_1h[_bc_1h['BOS']==1]
+            _choch_1h = _bc_1h[_bc_1h['CHOCH']==1]
+            ctx['smc_bos_1h_count']   = len(_bos_1h)
+            ctx['smc_bos_1h_level']   = float(_bos_1h['Level'].iloc[-1]) if not _bos_1h.empty else 0.0
+            ctx['smc_choch_1h_level'] = float(_choch_1h['Level'].iloc[-1]) if not _choch_1h.empty else 0.0
+        if _df_4h is not None and len(_df_4h) > 20:
+            _sw_4h = _smc_lib.swing_highs_lows(_df_4h, swing_length=5)
+            _bc_4h = _smc_lib.bos_choch(_df_4h, _sw_4h, close_break=True)
+            _bos_4h = _bc_4h[_bc_4h['BOS']==1]
+            ctx['smc_bos_4h_count'] = len(_bos_4h)
+            ctx['smc_bos_4h_level'] = float(_bos_4h['Level'].iloc[-1]) if not _bos_4h.empty else 0.0
+    except Exception as _smc_e:
+        ctx['smc_bos_err'] = str(_smc_e)[:60]
+
     ctx['step1_done'] = True
 
 def step2_ob(ctx):
@@ -421,6 +458,24 @@ def step2_ob(ctx):
         elif _sh > 0 and _px > _sh:
             choch = 'BULL_BREAK'
     ctx['choch'] = choch
+
+    # [SMC-OB-PCT 2026-11-09 苏摩111] OB成交量强度打分接入
+    try:
+        from smartmoneyconcepts import smc as _smc_lib
+        _df_1h = _build_ohlc_df(ctx.get('k_1h', []))
+        if _df_1h is not None and len(_df_1h) > 20:
+            _sw = _smc_lib.swing_highs_lows(_df_1h, swing_length=5)
+            _ob = _smc_lib.ob(_df_1h, _sw)
+            # 找强Bear OB（强度>50%）
+            _strong_bear = _ob[(_ob['OB']==-1) & (_ob['Percentage']>50)]
+            _strong_bull = _ob[(_ob['OB']==1)  & (_ob['Percentage']>50)]
+            ctx['smc_strong_bear_ob_top']  = float(_strong_bear['Top'].iloc[-1]) if not _strong_bear.empty else 0.0
+            ctx['smc_strong_bear_ob_bot']  = float(_strong_bear['Bottom'].iloc[-1]) if not _strong_bear.empty else 0.0
+            ctx['smc_strong_bear_ob_pct']  = float(_strong_bear['Percentage'].iloc[-1]) if not _strong_bear.empty else 0.0
+            ctx['smc_strong_bull_ob_top']  = float(_strong_bull['Top'].iloc[-1]) if not _strong_bull.empty else 0.0
+            ctx['smc_strong_bull_ob_pct']  = float(_strong_bull['Percentage'].iloc[-1]) if not _strong_bull.empty else 0.0
+    except Exception as _smc_e2:
+        ctx['smc_ob_err'] = str(_smc_e2)[:60]
 
     ctx['step2_done'] = True
 
@@ -693,6 +748,22 @@ def step7_vol(ctx):
     else:
         ctx['vol_anomaly'] = 0
         ctx['vol_anomaly_label'] = '成交量数据不足'
+
+    # [SMC-SESSION 2026-11-09 苏摩111] 交易时段高低点接入
+    try:
+        from smartmoneyconcepts import smc as _smc_lib
+        import numpy as _np
+        _df_15m = _build_ohlc_df(ctx.get('k_15m', []))
+        if _df_15m is not None and len(_df_15m) >= 20:
+            for _sess, _s, _e in [('asia','00:00','08:00'),('london','08:00','16:00'),('us','13:00','21:00')]:
+                _sd = _smc_lib.sessions(_df_15m, session='Custom', start_time=_s, end_time=_e, time_zone='UTC')
+                _active = _sd[_sd['Active']==1]
+                _H = _active['High'].replace(0, _np.nan).dropna()
+                _L = _active['Low'].replace(0, _np.nan).dropna()
+                ctx[f'smc_{_sess}_high'] = float(_H.max()) if len(_H)>0 else 0.0
+                ctx[f'smc_{_sess}_low']  = float(_L.min()) if len(_L)>0 else 0.0
+    except Exception as _smc_e3:
+        ctx['smc_sess_err'] = str(_smc_e3)[:60]
 
     ctx['step7_done'] = True
 
@@ -1276,6 +1347,29 @@ def format_report(result: dict, verbose: bool = False) -> str:
         if verbose:
             if gate_s: lines.append(f"  【推演】做空被封锁原因: {gate_s[:80]}")
             if gate_l: lines.append(f"  【推演】做多被封锁原因: {gate_l[:80]}")
+        # [SMC D9输出 2026-11-09 苏摩111] SMC三维接入展示
+        bos_1h = ctx.get('smc_bos_1h_level', 0)
+        bos_4h = ctx.get('smc_bos_4h_level', 0)
+        bear_ob_top = ctx.get('smc_strong_bear_ob_top', 0)
+        bear_ob_bot = ctx.get('smc_strong_bear_ob_bot', 0)
+        bear_ob_pct = ctx.get('smc_strong_bear_ob_pct', 0)
+        bull_ob_top = ctx.get('smc_strong_bull_ob_top', 0)
+        bull_ob_pct = ctx.get('smc_strong_bull_ob_pct', 0)
+        asia_high   = ctx.get('smc_asia_high', 0)
+        asia_low    = ctx.get('smc_asia_low', 0)
+        london_high = ctx.get('smc_london_high', 0)
+        us_high     = ctx.get('smc_us_high', 0)
+        if bos_1h or bos_4h:
+            lines.append(f"  [SMC] BOS: 1H近端=${bos_1h:,.1f}  4H近端=${bos_4h:,.1f}")
+        if bear_ob_top and bear_ob_pct > 50:
+            lines.append(f"  [SMC] 强Bear OB(>{bear_ob_pct:.0f}%): ${bear_ob_bot:,.1f}~${bear_ob_top:,.1f}")
+        if bull_ob_top and bull_ob_pct > 50:
+            lines.append(f"  [SMC] 强Bull OB(>{bull_ob_pct:.0f}%): 顶=${bull_ob_top:,.1f}")
+        if asia_high:
+            lines.append(f"  [SMC] 亚盘: H=${asia_high:,.1f} L=${asia_low:,.1f}" + (f"  伦敦: H=${london_high:,.1f}" if london_high else "") + (f"  美盘: H=${us_high:,.1f}" if us_high else ""))
+        _smc_err = ctx.get('smc_bos_err') or ctx.get('smc_ob_err') or ctx.get('smc_sess_err')
+        if _smc_err:
+            lines.append(f"  [SMC] ⚠️ 部分维度异常: {_smc_err[:50]}")
 
         # ══ D10: 果蝇检测 ══
         bs = ctx.get('breakout_score',0)
