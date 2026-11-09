@@ -2276,12 +2276,8 @@ def _gate_direction_check(sym: str, d: dict, direc: str) -> str:
     if shock_cnt >= 2 and direc == 'SHORT':
         return (f'[Gate-S2] 🚨 SHORT_SQUEEZE累计{shock_cnt}次/4H\n'
                 f'系统性逼空行情 = 空头仓位被强制清算。做空 = 站在被猎杀一方。')
-    # Gate-S3
-    if bs.get('liq_wall_breached') and direc == 'SHORT':
-        breach_ts = bs.get('liq_breach_ts', 0)
-        import time as _gt; ago = round((_gt.time() - float(breach_ts or 0))/3600, 1) if breach_ts else '?'
-        return (f'[Gate-S3] 🚨 清算墙已突破{ago}h前\n'
-                f'清算墙突破 = 结构由空转多。做空 = 逆结构操作，禁止。')
+    # Gate-S3 [零Gate系统 2026-11-09 苏摩111 已废除]
+    # 清算墙突破不再拦截做空，预判引擎自行判断
     # Gate-S4（不拦截，仅警告wave已失效）
     wave_conf = float(bs.get('wave_confidence', 1.0) or 1.0)
     if wave_conf < 0.3 and direc == 'SHORT':
