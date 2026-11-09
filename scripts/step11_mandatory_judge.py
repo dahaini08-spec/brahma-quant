@@ -467,8 +467,22 @@ class Step11Judge:
         if cross >= 3 and confidence in ('HIGH', 'MED'):
             verdict = 'ENTER'
         else:
-            verdict = 'WATCH'
-            self.reason.append(f'⚠️ 交叉验证{cross}/4，置信={confidence}，降为WATCH挂单')
+            # [梵天预判豌免 2026-11-09 苏摩111]
+            # 先行信号>=3个时，降低cross门槛（预判系统，不等确认）
+            predictor_dir   = str(self.mac.get('predictor_dir', 'NEUTRAL'))
+            predictor_score = int(self.mac.get('predictor_score', 0) or 0)
+
+            if cross >= 2 and predictor_score >= 3 and predictor_dir == self.direction:
+                # 先行信号3个以上 + 2维共振 = 预判入场（比原来条件宽松）
+                verdict = 'ENTER'
+                confidence = 'MED'  # 确保仓位合理
+                self.reason.append(f'✅ 先行预判豌免: {predictor_dir}({predictor_score}信号) + cross{cross} → ENTER')
+            elif cross >= 2 and predictor_score >= 2:
+                verdict = 'WATCH'   # 原来cross>=3才WATCH，现在2维+2先行=WATCH
+                self.reason.append(f'⚠️ 先行预判辅助: {predictor_dir}({predictor_score}信号) + cross{cross} → WATCH')
+            else:
+                verdict = 'WATCH'
+                self.reason.append(f'⚠️ 交叉验证{cross}/4，置信={confidence}，降为WATCH挂单')
 
         return self._build_result(verdict)
 

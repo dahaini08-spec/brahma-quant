@@ -851,6 +851,89 @@ def step10_breakout(ctx):
     ctx['breakout_signal'] = ctx['breakout_score'] >= 2
     ctx['step10_done'] = True
 
+def step10b_predictor(ctx):
+    """
+    [梵天预判层 2026-11-09 苏摩111]
+    40年实战经验：预判系统，不是确认系统
+    在Gate之前识别先行信号，为Step11提供预判方向
+    """
+    px    = ctx.get('price', 0)
+
+    # ── 先行信号1：OI速度翻转（最强领先信号）
+    # OI从正转负 = 空头开始去杠杆 = 价格即将上涨
+    oi_vel   = ctx.get('oi_velocity_1h', 0)
+    oi_15m_chg = ctx.get('oi_15m_chg', 0)
+    oi_1h_chg  = ctx.get('oi_1h_chg', 0)
+    oi_4h_chg  = ctx.get('oi_4h_chg', 0)
+    oi_1h_sig  = ctx.get('oi_1h_sig', '')
+    oi_4h_sig  = ctx.get('oi_4h_sig', '')
+    # OI三周期全LONG_UNWIND = 轧空信号
+    oi_unwind_all = ('LONG_UNWIND' in oi_1h_sig or oi_1h_chg < 0) and ('LONG_UNWIND' in oi_4h_sig or oi_4h_chg < 0) and oi_15m_chg < 0
+
+    # ── 先行信号2：大户仓位分歧扩大
+    big_pos   = ctx.get('lsr_big_pos', 50)
+    retail    = ctx.get('lsr_retail', 50) * 100
+    diverge   = ctx.get('lsr_diverge', 0)
+    # 大户vs散户分歧>10pt = 方向确定性高
+    strong_diverge = abs(diverge) > 8
+
+    # ── 先行信号3：CVD + Taker组合
+    cvd_dir  = ctx.get('cvd_dir_1h', '')
+    _taker_1h_raw = ctx.get('taker_1h', [])
+    if isinstance(_taker_1h_raw, list) and _taker_1h_raw:
+        try:
+            taker_1h_val = sum(float(x.get('buySellRatio',1)) for x in _taker_1h_raw) / len(_taker_1h_raw)
+        except Exception:
+            taker_1h_val = 1.0
+    else:
+        taker_1h_val = float(ctx.get('taker_1h_avg', 1.0) or 1.0)
+    taker_hot = taker_1h_val > 1.1
+
+    # ── 先行信号4：清算池砸穿 = 止损清洗完毕
+    pool_breached = ctx.get('liq_pool_breached', False)
+    pool_dist     = ctx.get('liq_pool_dist_pct', 0)
+
+    # ── 先行信号5：BB压缩 + Hurst趋势确认
+    bb_width = ctx.get('bb_1h_width', 5.0)
+    hurst    = ctx.get('hurst_1h', 0.5)
+
+    # ── 先行信号6：SMC BOS方向
+    bos_1h   = ctx.get('smc_bos_1h_level', 0)
+    bear_ob_pct = ctx.get('smc_strong_bear_ob_pct', 0)
+    asia_low = ctx.get('smc_asia_low', 0)
+
+    # ── 多头预判条件（5选3）
+    long_signals = []
+    if oi_unwind_all: long_signals.append('OI三周期全LONG_UNWIND')
+    if pool_breached: long_signals.append('清算池已砸穿=止损清洗完')
+    if ('BUY' in cvd_dir) and taker_hot: long_signals.append('CVD买方+Taker>1.1')
+    if diverge < -8: long_signals.append(f'大户偏空{diverge:.1f}pt=轧空燃料')
+    if asia_low and px < asia_low * 1.005: long_signals.append('价格接近亚盘低=强支撑')
+
+    # ── 空头预判条件（5选3）
+    short_signals = []
+    if bear_ob_pct > 50: short_signals.append(f'强Bear OB({bear_ob_pct:.0f}%)压制')
+    if bos_1h and px > bos_1h * 0.998: short_signals.append(f'接近BOS位${bos_1h:,.0f}')
+    if 'SELL' in cvd_dir: short_signals.append('CVD净卖压')
+    if diverge > 5: short_signals.append(f'大户偏多{diverge:.1f}pt=猎杀多头')
+
+    # 综合预判
+    if len(long_signals) >= 3:
+        ctx['predictor_dir']    = 'LONG'
+        ctx['predictor_score']  = len(long_signals)
+        ctx['predictor_signals'] = long_signals
+    elif len(short_signals) >= 3:
+        ctx['predictor_dir']    = 'SHORT'
+        ctx['predictor_score']  = len(short_signals)
+        ctx['predictor_signals'] = short_signals
+    else:
+        ctx['predictor_dir']    = 'NEUTRAL'
+        ctx['predictor_score']  = 0
+        ctx['predictor_signals'] = long_signals + short_signals
+
+    return ctx
+
+
 def step11_gate(ctx):
     """11道Gate硬闸"""
     try:
@@ -877,7 +960,9 @@ def step11_gate(ctx):
                   'atr_1h': atr, 'hurst': ctx.get('hurst',0.5),
                   'bb_pos': ctx.get('bb_1h_pos',0.5), 'bb_width': ctx.get('bb_1h_width',5)}
         mac_d  = {'fr': ctx.get('fr',0), 'fear_greed': ctx.get('fear_greed',50),
-                  'regime': ctx.get('regime','CHOP_MID'), 'score': ctx.get('score',0)}
+                  'regime': ctx.get('regime','CHOP_MID'), 'score': ctx.get('score',0),
+                  'predictor_dir': ctx.get('predictor_dir','NEUTRAL'),      # 新增
+                  'predictor_score': ctx.get('predictor_score',0)}          # 新增
         risk_d = {'gate_short': ctx.get('gate_short',''), 'gate_long': ctx.get('gate_long',''),
                   'breach': ctx.get('breach',False), 'oi_shock': ctx.get('oi_shock',0)}
         tb_d   = {'sl': sl, 'tp1': tp1, 'entry_lo': entry, 'entry_hi': round(px*1.001,1),
@@ -1011,6 +1096,7 @@ def run_full_analysis(symbols=None) -> dict:
         step8_macro(ctx)
         step9_risk(ctx)
         step10_breakout(ctx)
+        ctx = step10b_predictor(ctx)   # 先行信号层（在step11之前）
         step11_gate(ctx)
 
         # 周线/月线宏观结构注入（全周期K线扩充 2026-11-06 苏摩111）
@@ -1477,6 +1563,15 @@ def format_report(result: dict, verbose: bool = False) -> str:
         lines.append(f"  ├─ Gate链: 做空={'✅通' if not _gate_s_dt else '🚨'+_gate_s_dt[:40]} | 做多={'✅通' if not _gate_l_dt else '🚨'+_gate_l_dt[:40]}")
         _verdict_dt = ctx.get('step11_verdict', 'WAIT')
         lines.append(f"  └─ 裁决: {_verdict_dt}")
+
+        # 先行信号层输出
+        pred_dir    = ctx.get('predictor_dir', 'NEUTRAL')
+        pred_score  = ctx.get('predictor_score', 0)
+        pred_sigs   = ctx.get('predictor_signals', [])
+        pred_icon   = '\U0001f7e2' if pred_dir=='LONG' else ('\U0001f534' if pred_dir=='SHORT' else '\u26aa')
+        lines.append(f"  \u251c\u2500 \u5148\u884c\u4fe1\u53f7: {pred_icon}{pred_dir}({pred_score}/5\u4fe1\u53f7\u89e6\u53d1)")
+        for sig in pred_sigs[:4]:
+            lines.append(f"  \u2502   \u2514\u2500 \u2705 {sig}")
 
         # [D9.5 SMC结构全景 2026-11-09 苏摩111] 接入位置: 决策树后, D10前
         lines.append(f"\n[D9.5] SMC结构全景")
