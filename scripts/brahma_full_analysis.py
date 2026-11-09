@@ -938,6 +938,50 @@ def step12_cross_check(ctx_b: dict, ctx_e: dict) -> dict:
     }
 
 # ══════════════════════════════════════════════════
+# SMC状态持久化辅助函数
+# ══════════════════════════════════════════════════
+def _persist_smc_to_state(sym: str, ctx: dict):
+    """[SMC状态持久化 2026-11-09 苏摩111] ctx中的SMC字段回写state.extra，确保持久化"""
+    import json as _j, os as _os, tempfile as _tmp
+    from pathlib import Path as _P
+    state_file = _P(f'data/brahma_state_{sym.lower()}.json')
+    if not state_file.exists():
+        return
+    try:
+        state = _j.loads(state_file.read_text())
+        extra = state.get('extra', {}) or {}
+        # SMC BOS
+        extra['smc_bos_1h_level']        = ctx.get('smc_bos_1h_level', 0)
+        extra['smc_bos_1h_count']        = ctx.get('smc_bos_1h_count', 0)
+        extra['smc_bos_4h_level']        = ctx.get('smc_bos_4h_level', 0)
+        extra['smc_bos_4h_count']        = ctx.get('smc_bos_4h_count', 0)
+        extra['smc_choch_1h_level']      = ctx.get('smc_choch_1h_level', 0)
+        # SMC OB强度
+        extra['smc_strong_bear_ob_top']  = ctx.get('smc_strong_bear_ob_top', 0)
+        extra['smc_strong_bear_ob_bot']  = ctx.get('smc_strong_bear_ob_bot', 0)
+        extra['smc_strong_bear_ob_pct']  = ctx.get('smc_strong_bear_ob_pct', 0)
+        extra['smc_strong_bull_ob_top']  = ctx.get('smc_strong_bull_ob_top', 0)
+        extra['smc_strong_bull_ob_pct']  = ctx.get('smc_strong_bull_ob_pct', 0)
+        # SMC 交易时段
+        extra['smc_asia_high']           = ctx.get('smc_asia_high', 0)
+        extra['smc_asia_low']            = ctx.get('smc_asia_low', 0)
+        extra['smc_london_high']         = ctx.get('smc_london_high', 0)
+        extra['smc_london_low']          = ctx.get('smc_london_low', 0)
+        extra['smc_us_high']             = ctx.get('smc_us_high', 0)
+        extra['smc_us_low']              = ctx.get('smc_us_low', 0)
+        state['extra'] = extra
+        # 原子写入
+        fd, tmp_path = _tmp.mkstemp(dir=str(state_file.parent), suffix='.tmp')
+        with _os.fdopen(fd, 'w') as f:
+            _j.dump(state, f, ensure_ascii=False)
+        _os.replace(tmp_path, str(state_file))
+        _smc_keys = [k for k in extra if k.startswith('smc_') and extra[k] != 0]
+        print(f'  [SMC持久化] {sym} 写入{len(_smc_keys)}个SMC字段到state.extra', flush=True)
+    except Exception as e:
+        print(f'  [WARN] SMC持久化失败 {sym}: {e}', flush=True)
+
+
+# ══════════════════════════════════════════════════
 # 主流程：run_full_analysis()
 # ══════════════════════════════════════════════════
 def run_full_analysis(symbols=None) -> dict:
@@ -978,6 +1022,8 @@ def run_full_analysis(symbols=None) -> dict:
             print(f'  ⚠️ {sym} 步骤未完成: {missing}', flush=True)
 
         all_ctx[sym] = ctx
+        # [SMC状态持久化 2026-11-09 苏摩111] 每个标的分析完成后立即回写SMC字段
+        _persist_smc_to_state(sym, ctx)
         print(f'  ✅ {sym} Step0~11完成', flush=True)
 
     # Step12 跨标的
@@ -1358,15 +1404,35 @@ def format_report(result: dict, verbose: bool = False) -> str:
         asia_high   = ctx.get('smc_asia_high', 0)
         asia_low    = ctx.get('smc_asia_low', 0)
         london_high = ctx.get('smc_london_high', 0)
+        london_low  = ctx.get('smc_london_low', 0)
         us_high     = ctx.get('smc_us_high', 0)
-        if bos_1h or bos_4h:
-            lines.append(f"  [SMC] BOS: 1H近端=${bos_1h:,.1f}  4H近端=${bos_4h:,.1f}")
-        if bear_ob_top and bear_ob_pct > 50:
-            lines.append(f"  [SMC] 强Bear OB(>{bear_ob_pct:.0f}%): ${bear_ob_bot:,.1f}~${bear_ob_top:,.1f}")
-        if bull_ob_top and bull_ob_pct > 50:
-            lines.append(f"  [SMC] 强Bull OB(>{bull_ob_pct:.0f}%): 顶=${bull_ob_top:,.1f}")
-        if asia_high:
-            lines.append(f"  [SMC] 亚盘: H=${asia_high:,.1f} L=${asia_low:,.1f}" + (f"  伦敦: H=${london_high:,.1f}" if london_high else "") + (f"  美盘: H=${us_high:,.1f}" if us_high else ""))
+        us_low      = ctx.get('smc_us_low', 0)
+        choch_1h    = ctx.get('smc_choch_1h_level', 0)
+        # [SMC D9结构化输出 2026-11-09 苏摩111] 整合SMC三层：BOS+OB+时段
+        _has_smc = any([bos_1h, bos_4h, bear_ob_top, bull_ob_top, asia_high])
+        if _has_smc:
+            lines.append(f"  ─── SMC结构层 ───")
+            # BOS层
+            _bos_parts = []
+            if bos_1h: _bos_parts.append(f"1H=${bos_1h:,.{fmt0}f}({'空头延续' if px > bos_1h else '多头延续'})")
+            if bos_4h: _bos_parts.append(f"4H=${bos_4h:,.{fmt0}f}({'中期确认' if px > bos_4h else '中期转空'})")
+            if choch_1h: _bos_parts.append(f"CHoCH=${choch_1h:,.{fmt0}f}")
+            if _bos_parts:
+                lines.append(f"  BOS: {' '.join(_bos_parts)}")
+            # OB层
+            if bear_ob_top and bear_ob_pct > 50:
+                _bear_tag = '← 今日核心阻力' if bear_ob_top > px else '已跌破'
+                lines.append(f"  强Bear OB({bear_ob_pct:.0f}%): ${bear_ob_bot:,.{fmt0}f}~${bear_ob_top:,.{fmt0}f} {_bear_tag}")
+            if bull_ob_top and bull_ob_pct > 50:
+                _bull_tag = '← 今日核心支撑' if bull_ob_top < px else '已突破'
+                lines.append(f"  强Bull OB({bull_ob_pct:.0f}%): 顶=${bull_ob_top:,.{fmt0}f} {_bull_tag}")
+            # 交易时段层
+            _sess_parts = []
+            if asia_high:   _sess_parts.append(f"亚盘: H=${asia_high:,.{fmt0}f} L=${asia_low:,.{fmt0}f}")
+            if london_high: _sess_parts.append(f"伦敦: H=${london_high:,.{fmt0}f}" + (f" L=${london_low:,.{fmt0}f}" if london_low else ''))
+            if us_high:     _sess_parts.append(f"美盘: H=${us_high:,.{fmt0}f}" + (f" L=${us_low:,.{fmt0}f}" if us_low else ''))
+            if _sess_parts:
+                lines.append(f"  {'  |  '.join(_sess_parts)}")
         _smc_err = ctx.get('smc_bos_err') or ctx.get('smc_ob_err') or ctx.get('smc_sess_err')
         if _smc_err:
             lines.append(f"  [SMC] ⚠️ 部分维度异常: {_smc_err[:50]}")

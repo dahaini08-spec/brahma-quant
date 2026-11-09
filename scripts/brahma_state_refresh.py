@@ -612,6 +612,26 @@ def main():
 
     print(f'[state_refresh] 队列: 保留{len(active)}个有效 | 过期清理{expired_count}个 | 新增{len(new_signals)}个 | 合计{len(final_queue)}个')
 
+    # [强制分析同步 2026-11-09 苏摩111] state_refresh运行时同步触发full_analysis更新SMC字段
+    # 根因：state_refresh只调brahma_core.analyze()，SMC字段不写入state
+    # 修复：state_refresh完成后触发brahma_full_analysis并排居SMC字段
+    try:
+        import subprocess as _sp
+        _symbols = [s.replace('USDT', '') for s in SYMBOLS]
+        print(f'[state_refresh] 触发brahma_full_analysis SMC字段同步... symbols={_symbols}', flush=True)
+        _fa_result = _sp.run(
+            [sys.executable, str(BASE / 'scripts' / 'brahma_full_analysis.py')] +
+            ['--symbols'] + _symbols + ['--no-push'],
+            capture_output=True, text=True, timeout=180
+        )
+        if _fa_result.returncode != 0:
+            print(f'[state_refresh] ⚠️ brahma_full_analysis返回非零: {_fa_result.stderr[-200:]}', flush=True)
+        else:
+            _smc_lines = [l for l in _fa_result.stdout.splitlines() if 'SMC持久化' in l or 'SMC' in l]
+            print(f'[state_refresh] brahma_full_analysis同步完成. SMC: {_smc_lines[:3]}', flush=True)
+    except Exception as _fae:
+        print(f'[state_refresh] ⚠️ brahma_full_analysis同步失败: {_fae}', flush=True)
+
 
 
 def _update_vip_snapshot_from_state():
