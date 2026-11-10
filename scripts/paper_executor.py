@@ -15,6 +15,11 @@ paper_executor.py — 纸面系统专属开单执行器
 """
 import json, os, sys, time
 from pathlib import Path
+# [修复 2026-11-10 苏摩111] 确保brahma_brain包可导入
+_BASE_DIR = str(Path(__file__).parent.parent)
+if _BASE_DIR not in sys.path: sys.path.insert(0, _BASE_DIR)
+if str(Path(__file__).parent.parent / 'brahma_brain') not in sys.path:
+    sys.path.insert(0, str(Path(__file__).parent.parent / 'brahma_brain'))
 from datetime import datetime, timezone
 import sys
 
@@ -138,7 +143,7 @@ def _b_track_decision_package(signal: dict, sym: str, side: str) -> dict | None:
     """
     out = None
     try:
-        from brahma_decision_lifecycle import load_active_packages
+        raise ImportError('brahma_decision_lifecycle已归档')
         pkgs = [p for p in load_active_packages() if p.get('symbol') == sym]
         if not pkgs:
             return None
@@ -166,12 +171,14 @@ def _b_track_decision_package(signal: dict, sym: str, side: str) -> dict | None:
             out['divergence'] = 'D4_UNCONFIRMED:A开/B结构未确认'
         with open(BASE / 'data' / 'shadow_decisions.jsonl', 'a') as f:
             f.write(json.dumps(out, ensure_ascii=False) + '\n')
+    except (ImportError, ModuleNotFoundError):
+        pass  # [修复 2026-11-10] 废弃模块静默跳过
     except Exception as e:
-        from brahma_brain import error_ledger as _el
         try:
+            from brahma_brain import error_ledger as _el
             _el.count('decision_package', error=e, context={'phase': 'b_track_shadow', 'symbol': sym})
         except Exception:
-            pass  # [WARN-suppressed: no var]
+            pass
     return out
 
 

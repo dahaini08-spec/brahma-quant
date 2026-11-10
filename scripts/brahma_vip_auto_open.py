@@ -80,7 +80,7 @@ def build_signal(sym):
         return {
             'signal_id':    f'{sym}_IRON{iron_count}_{int(time.time())}',
             'source':       'brahma_iron_rule',
-            'symbol':       sym,
+            'symbol':       f'{sym}USDT',  # [修复 2026-11-10] paper_executor需要完整交易对
             'signal_dir':   pred_dir,
             'direction':    pred_dir,
             'action':       'EXECUTE',
