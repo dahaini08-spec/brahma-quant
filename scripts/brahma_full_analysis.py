@@ -1099,6 +1099,50 @@ def _persist_smc_to_state(sym: str, ctx: dict):
         extra['smc_london_low']          = ctx.get('smc_london_low', 0)
         extra['smc_us_high']             = ctx.get('smc_us_high', 0)
         extra['smc_us_low']              = ctx.get('smc_us_low', 0)
+        # ── VIP关键字段持久化 [2026-11-10 苏摩111] ──────────────────
+        # 这些字段必须写入state，否则brahma_predictor_engine读不到真实数据
+        # swing
+        extra['swing_low']           = ctx.get('swing_low', 0)
+        extra['swing_high']          = ctx.get('swing_high', 0)
+        extra['swing_low_prev']      = ctx.get('swing_low_prev', 0)
+        # 清算（实时拉取，每次覆盖）
+        _lw = float(ctx.get('liq_wall', 0) or 0)
+        _lp = float(ctx.get('liq_pool', 0) or 0)
+        if _lw > 0: extra['liq_wall']  = _lw
+        if _lp > 0: extra['liq_pool']  = _lp
+        extra['liq_pool_breached']   = bool(ctx.get('liq_pool_breached', False))
+        extra['liq_pool_dist_pct']   = float(ctx.get('liq_pool_dist_pct', 0) or 0)
+        # ATR（从K线实时计算）
+        _atr = float(ctx.get('atr_1h', 0) or 0)
+        _a4h = float(ctx.get('atr_4h', 0) or 0)
+        if _atr > 0: extra['atr_1h'] = _atr
+        if _a4h > 0: extra['atr_4h'] = _a4h
+        # Taker
+        _tk1h = ctx.get('taker_1h_avg_calc', 0)
+        if _tk1h: extra['taker_1h_avg_calc'] = float(_tk1h)
+        # OI
+        _oi1h = ctx.get('oi_1h_chg', None)
+        _oi4h = ctx.get('oi_4h_chg', None)
+        if _oi1h is not None: extra['oi_1h_chg'] = float(_oi1h)
+        if _oi4h is not None: extra['oi_4h_chg'] = float(_oi4h)
+        # LSR
+        _div = ctx.get('lsr_diverge', None)
+        _ret = ctx.get('lsr_retail', None)
+        if _div is not None: extra['lsr_diverge'] = float(_div)
+        if _ret is not None: extra['lsr_retail']  = float(_ret)
+        # Hurst
+        _hurst = ctx.get('hurst', 0)
+        if _hurst: extra['hurst'] = float(_hurst)
+        # FR
+        _fr = ctx.get('fr', None)
+        if _fr is not None: extra['fr'] = float(_fr)
+        # 15M Taker序列（供铁律3使用）
+        _tk15 = ctx.get('taker_15m_seq', [])
+        if _tk15: extra['taker_15m_seq'] = _tk15
+        # 15M OI序列
+        _oi15 = ctx.get('oi_15m_seq', [])
+        if _oi15: extra['oi_15m_seq'] = _oi15
+        # ── END VIP关键字段 ──────────────────────────────────────────
         state['extra'] = extra
         # 原子写入
         fd, tmp_path = _tmp.mkstemp(dir=str(state_file.parent), suffix='.tmp')
