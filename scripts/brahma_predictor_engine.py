@@ -235,10 +235,13 @@ def score_dimensions(ctx: dict) -> dict:
 
 
 def calc_net_score(scores: dict) -> tuple:
-    """计算净得分和方向"""
-    total   = sum(scores.values())
-    long_s  = sum(v for v in scores.values() if v > 0)
-    short_s = sum(abs(v) for v in scores.values() if v < 0)
+    """计算净得分和方向 [兼容dict/数值两种格式 2026-11-10 苏摩111]"""
+    def _val(v):
+        """兼容 {'score':15,...} 和原始数值"""
+        return float(v['score']) if isinstance(v, dict) else float(v)
+    total   = sum(_val(v) for v in scores.values())
+    long_s  = sum(_val(v) for v in scores.values() if _val(v) > 0)
+    short_s = sum(abs(_val(v)) for v in scores.values() if _val(v) < 0)
     pct     = total / TOTAL_WEIGHT * 100  # -100% ~ +100%
     if pct >= 20:
         direction = 'LONG'
