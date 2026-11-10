@@ -271,6 +271,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 
 # [9.26苏摩111 P0-2] state_refresh挂回调度（entry SSOT，错开07,37/08,38/12,42/30 1|9）
 13 * * * * cd /root/.openclaw/workspace/trading-system && BRAHMA_NO_LLM=1 timeout 240 python3 scripts/brahma_state_refresh.py >> logs/state_refresh.log 2>&1  # [优化: 每30min→每1h, BRAHMA_NO_LLM防卡死]
+7 * * * * cd /root/.openclaw/workspace/trading-system && BRAHMA_NO_LLM=1 timeout 90 python3 scripts/brahma_state_refresh.py --symbols BTC ETH --no-push >> logs/state_refresh.log 2>&1  # [hourly保障 2026-11-10 苏摩111]
 
 # [梵天2.0 T2 A/B对照盘 2026-09-27 苏摩111] 影子分歧报告+回放CI（每日23:50北京=15:50UTC复盘前）
 # 50 15 * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/divergence_report.py >> logs/t2_divergence.log 2>&1
@@ -382,6 +383,9 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 
 # [封印 2026-10-27 苏摩111] 先行信号独立执行通道（每15min，绕过CHOP门控）
 */15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 50 python3 scripts/leading_signal_executor.py --symbols BTC ETH >> logs/leading_executor.log 2>&1
+
+# [铁律实时监控 2026-11-10 苏摩111] 每15分钟检测4条铁律变化，推送Jarvis
+*/15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/iron_rule_monitor.py >> logs/iron_rule.log 2>&1  # [铁律实时监控 2026-11-10 苏摩111]
 
 # [封印 2026-10-27 苏摩111] 体制切换预判维度（每10min）
 */30 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/regime_transition_detector.py --no-push --quiet >> logs/regime_transition.log 2>&1
