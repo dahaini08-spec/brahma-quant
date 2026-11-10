@@ -172,8 +172,8 @@ def step0_fetch_all(sym: str) -> dict:
         ctx['breach']    = bool(st.get('liq_wall_breached', False))
         ctx['trend_type'] = str(st.get('trend_day_type', '') or '')
         ex = st.get('extra', {}) or {}
-        ctx['fc_sig']    = ex.get('fangcang_signal', ctx['direction'])
-        ctx['fc_sim']    = float(ex.get('fangcang_sim', 1.0) or 1.0)
+        ctx['fc_sig']    = ex.get('fangcang_signal', '')  # [P0-2修复 2026-11-10 苏摩111] 无数据时=空，不用direction伪造
+        ctx['fc_sim']    = float(ex.get('fangcang_sim', 0) or 0)  # 默认0非1.0，避免误显示sim=1.00
         ctx['ob_list']   = ex.get('ob_list', [])
         ctx['liq_heatmap'] = ex.get('liq_heatmap', {})
         ctx['oi_signal'] = st.get('oi_signal', '')
@@ -957,8 +957,12 @@ def step10b_predictor(ctx):
     _tk15m_seq = ctx.get('taker_15m_seq', [])
     _tk15m_ok  = len(_tk15m_seq) >= 2 and float(_tk15m_seq[-1]) > 1.1 and float(_tk15m_seq[-1]) > float(_tk15m_seq[-2])
     _oi_rev_ok  = ctx.get('oi_15m_bottom_rev', False) or ctx.get('oi_15m_strong_rev', False)
-    rule3_long  = ('BUY'  in str(cvd_dir)) and (taker_val > 1.1 or (_tk15m_ok and float(ctx.get('taker_1h_avg_calc', 0) or 0) > 1.0) or ctx.get('taker_5m_cross_bull', False) or _oi_rev_ok)  # [P0-C+MA3/MA6+OI反转 2026-11-10 苏摩111]
-    rule3_short = ('SELL' in str(cvd_dir)) and (taker_val < 0.9)
+    _cvd_buy  = 'BUY'  in str(cvd_dir)
+    _cvd_sell = 'SELL' in str(cvd_dir)
+    _cvd_live = bool(cvd_dir and cvd_dir not in ('', 'NEUTRAL', '0', 0))  # CVD是否有效数据
+    # [P2修复 CVD断链降级 2026-11-10 苏摩111] CVD无数据时铁律3仅用Taker判断（不封锁）
+    rule3_long  = (_cvd_buy or not _cvd_live) and (taker_val > 1.1 or (_tk15m_ok and float(ctx.get('taker_1h_avg_calc', 0) or 0) > 1.0) or ctx.get('taker_5m_cross_bull', False) or _oi_rev_ok)  # [P0-C+MA3/MA6+OI反转+CVD降级]
+    rule3_short = (_cvd_sell or not _cvd_live) and (taker_val < 0.9)  # [P2 CVD降级]
     rule3_label_l = f'铁律3✅CVD买方+Taker{taker_val:.3f}>1.1=主力主动买入'
     rule3_label_s = f'铁律3✅CVD卖方+Taker{taker_val:.3f}<0.9=主力主动抛售'
 
@@ -1572,7 +1576,7 @@ def format_report(result: dict, verbose: bool = False) -> str:
         # RSI多周期（核心补强：方向背离检测）
         rsi_trend = '趋势一致' if (rsi15>50)==(rsi1h>50)==(rsi4h>50) else '周期背离⚠️'
         rsi_dir   = '偏强' if rsi1h>55 else ('偏弱' if rsi1h<45 else '中性')
-        lines.append(f"  RSI: 15M={rsi15}{'🔥' if rsi15<20 else ''} | 1H={rsi1h}{'🔥' if rsi1h<20 else ''}({'已解锁做空' if rsi1h>25 else 'G3封锁做空'}) | 4H={rsi4h} | {rsi_trend}")
+        lines.append(f"  RSI: 15M={rsi15}{'🔥' if rsi15<20 else ''} | 1H={rsi1h}{'🔥' if rsi1h<20 else ''}({'已解锁做空' if rsi1h>=20 else 'G3封锁做空RSI<20'}) | 4H={rsi4h} | {rsi_trend}")
         macd_src = '实时' if ctx.get('macd_1h_realtime') else 'state'
         lines.append(f"  MACD1H={'金叉✅' if macd_h>0 else ('死叉❌' if macd_h<0 else '待计算⚠️')} hist={macd_h:.1f}[{macd_src}]")
         lines.append(f"  BB1H pos={bb_pos:.3f} width={bb_w:.2f}%{'🔥压缩' if bb_w<4 else ''}")
@@ -1629,9 +1633,12 @@ def format_report(result: dict, verbose: bool = False) -> str:
             if rsi15 > 50 and rsi1h < 45:
                 lines.append(f"  【推演】RSI背离：15M偏强({rsi15}) vs 1H偏弱({rsi1h}) = 短期反弹但趋势仍弱")
                 lines.append(f"   策略：反弹到FVG阻力做空，不追多")
-            elif rsi1h < 25:
-                lines.append(f"  【推演】RSI1H={rsi1h}<25极端超卖 → G3封锁做空（底部追空=高风险）")
+            elif rsi1h < 20:
+                lines.append(f"  【推演】RSI1H={rsi1h}<20极端超卖 → G3封锁做空（底部追空=高风险）")
                 lines.append(f"   历史规律：RSI<20后72H内反弹概率>65%")
+            elif rsi1h < 30:
+                lines.append(f"  【推演】RSI1H={rsi1h} 超卖区（20~30）→ 做空需铁律≥3条保护（2条不够）")
+                lines.append(f"   40年经验：超卖≠底部，主力抛售时RSI可持续<30数天")
             if macd_h > 0:
                 lines.append(f"  【推演】MACD金叉=短期动能翻正 → 支撑先行信号多方向")
 
