@@ -151,6 +151,12 @@ def step0_fetch_all(sym: str) -> dict:
         ctx['liq_pool']   = liq_pool_v
         ctx['liq_wall_missing'] = (liq_wall_v == 0)
         ctx['liq_pool_missing'] = (liq_pool_v == 0)
+        # [P0-3 清算热图新鲜度 2026-11-10 苏摩111] >30min过期告警
+        import time as _t_, os as _os_
+        _hm_path = f'data/liq_heatmap_{sym.lower()}usdt.json'
+        _hm_age  = round((_t_.time() - _os_.path.getmtime(_hm_path)) / 60, 1) if _os_.path.exists(_hm_path) else 999
+        ctx['liq_heatmap_age_min'] = _hm_age
+        ctx['liq_heatmap_stale']   = _hm_age > 30
         ctx['state'] = st
         ctx['gex_zf']    = float(st.get('gex_zf',    0) or 0)
         ctx['gex_mag']   = st.get('gex_magnets', [])
@@ -569,7 +575,7 @@ def step5_oi(ctx):
         sig = oi_classify(c, chg)
         ctx[f'oi_{period}_chg'] = c
         ctx[f'oi_{period}_sig'] = sig
-    # [15M序列持久化 2026-11-10 苏摩111] OI 15M序列供预判引擎使用
+    # [P0 OI底部反转形态 2026-11-10 苏摩111] 40年经验：连续下降后第一根转升=最强入场先行
     _oi15_raw = ctx.get('oi_15m', [])
     if len(_oi15_raw) >= 2:
         ctx['oi_15m_seq'] = [round((float(_oi15_raw[i]['sumOpenInterest'])-float(_oi15_raw[i-1]['sumOpenInterest']))/float(_oi15_raw[i-1]['sumOpenInterest'])*100,3)
@@ -615,6 +621,22 @@ def step5_oi(ctx):
     else:
         ctx['buy_vol_1h'] = ctx['sell_vol_1h'] = 0; ctx['delta_ratio'] = 50
 
+    # [P0-2 OI底部反转识别 2026-11-10 苏摩111]
+    _oi15_seq = ctx.get('oi_15m_seq', [])
+    if len(_oi15_seq) >= 4:
+        # 连续2根负值后第一根转正 = 底部反转
+        _oi_bottom_rev = (_oi15_seq[-3] < 0 and _oi15_seq[-2] < 0 and _oi15_seq[-1] > 0)
+        # 连续3根负值加速后转正 = 强反转
+        _oi_strong_rev = (_oi15_seq[-4] < 0 and _oi15_seq[-3] < 0 and _oi15_seq[-2] < 0 and _oi15_seq[-1] > 0)
+        # 连续2根正值 = OI企稳确认
+        _oi_stabilize  = (_oi15_seq[-2] > 0 and _oi15_seq[-1] > 0)
+        ctx['oi_15m_bottom_rev']    = _oi_bottom_rev
+        ctx['oi_15m_strong_rev']    = _oi_strong_rev
+        ctx['oi_15m_stabilize']     = _oi_stabilize
+        ctx['oi_15m_rev_signal']    = '🟢底部反转' if _oi_strong_rev else ('🟡转正' if _oi_bottom_rev else ('⚪企稳' if _oi_stabilize else ''))
+    else:
+        ctx['oi_15m_bottom_rev'] = ctx['oi_15m_strong_rev'] = ctx['oi_15m_stabilize'] = False
+        ctx['oi_15m_rev_signal'] = ''
     ctx['step5_done'] = True
 
 def step6_lsr(ctx):
@@ -915,10 +937,27 @@ def step10b_predictor(ctx):
             taker_val = 1.0
     else:
         taker_val = float(ctx.get('taker_1h_avg', 1.0) or 1.0)
+    # [P0 Taker5M MA3/MA6 2026-11-10 苏摩111] 40年经验：序列均值比单值早45分钟
+    _tk5m_raw = ctx.get('taker_5m', [])
+    if len(_tk5m_raw) >= 6:
+        _tk5m_vals = [float(x.get('buySellRatio',1)) for x in _tk5m_raw]
+        _tk5m_ma3  = sum(_tk5m_vals[-3:]) / 3
+        _tk5m_ma6  = sum(_tk5m_vals[-6:]) / 6
+        _tk5m_cross_bull = _tk5m_ma3 > _tk5m_ma6 * 1.05  # MA3上穿MA6 5%确认
+        _tk5m_cross_bear = _tk5m_ma3 < _tk5m_ma6 * 0.95
+        ctx['taker_5m_ma3']        = round(_tk5m_ma3, 3)
+        ctx['taker_5m_ma6']        = round(_tk5m_ma6, 3)
+        ctx['taker_5m_cross_bull'] = _tk5m_cross_bull
+        ctx['taker_5m_cross_bear'] = _tk5m_cross_bear
+    else:
+        ctx['taker_5m_ma3'] = ctx['taker_5m_ma6'] = 1.0
+        ctx['taker_5m_cross_bull'] = ctx['taker_5m_cross_bear'] = False
+
     # 1H出现即触发，不等3根确认（40年经验：等确认=追涨）
     _tk15m_seq = ctx.get('taker_15m_seq', [])
     _tk15m_ok  = len(_tk15m_seq) >= 2 and float(_tk15m_seq[-1]) > 1.1 and float(_tk15m_seq[-1]) > float(_tk15m_seq[-2])
-    rule3_long  = ('BUY'  in str(cvd_dir)) and (taker_val > 1.1 or (_tk15m_ok and float(ctx.get('taker_1h_avg_calc', 0) or 0) > 1.0))  # [P0-C 2026-11-10 苏摩111]
+    _oi_rev_ok  = ctx.get('oi_15m_bottom_rev', False) or ctx.get('oi_15m_strong_rev', False)
+    rule3_long  = ('BUY'  in str(cvd_dir)) and (taker_val > 1.1 or (_tk15m_ok and float(ctx.get('taker_1h_avg_calc', 0) or 0) > 1.0) or ctx.get('taker_5m_cross_bull', False) or _oi_rev_ok)  # [P0-C+MA3/MA6+OI反转 2026-11-10 苏摩111]
     rule3_short = ('SELL' in str(cvd_dir)) and (taker_val < 0.9)
     rule3_label_l = f'铁律3✅CVD买方+Taker{taker_val:.3f}>1.1=主力主动买入'
     rule3_label_s = f'铁律3✅CVD卖方+Taker{taker_val:.3f}<0.9=主力主动抛售'
@@ -1148,6 +1187,11 @@ def _persist_smc_to_state(sym: str, ctx: dict):
         # 15M Taker序列（供铁律3使用）
         _tk15 = ctx.get('taker_15m_seq', [])
         if _tk15: extra['taker_15m_seq'] = _tk15
+        # [P0-1/2/3 新增字段持久化 2026-11-10 苏摩111]
+        for _k in ['taker_5m_ma3','taker_5m_ma6','taker_5m_cross_bull','taker_5m_cross_bear',
+                   'oi_15m_bottom_rev','oi_15m_strong_rev','oi_15m_stabilize','oi_15m_rev_signal',
+                   'liq_heatmap_age_min','liq_heatmap_stale']:
+            if ctx.get(_k) is not None: extra[_k] = ctx[_k]
         # 15M OI序列
         _oi15 = ctx.get('oi_15m_seq', [])
         if _oi15: extra['oi_15m_seq'] = _oi15
@@ -1354,6 +1398,11 @@ def format_report(result: dict, verbose: bool = False) -> str:
         lines.append(f"\n[D3] 清算地图")
         liq_wall_miss = ctx.get('liq_wall_missing', liq_wall==0)
         liq_pool_miss = ctx.get('liq_pool_missing', liq_pool==0)
+        # [P0-3] 清算热图新鲜度告警
+        _hm_age   = ctx.get('liq_heatmap_age_min', 0)
+        _hm_stale = ctx.get('liq_heatmap_stale', False)
+        if _hm_stale:
+            lines.append(f"  ⚠️ 清算热图{_hm_age}min未更新！清算位参考保守处理")
         # 分别显示墙/池，哪个有数据显示哪个
         wall_str = f"${liq_wall:,.{fmt0}f}({wall_pct:+.1f}%)" if not liq_wall_miss else "待刷新⚠️"
         pool_str = f"${liq_pool:,.{fmt0}f}({'已穿✅' if pool_breached else f'{pool_pct:+.1f}%'})" if not liq_pool_miss else "待刷新⚠️"
@@ -1729,6 +1778,16 @@ def format_report(result: dict, verbose: bool = False) -> str:
         bs = ctx.get('breakout_score',0)
         lines.append(f"\n[D10] 果蝇检测 {bs}/3{'🔥突破临近!' if bs>=2 else ''}")
         lines.append(f"  C1 BB压缩={'✅' if ctx.get('breakout_c1') else '❌'} C2 极空={'✅' if ctx.get('breakout_c2') else '❌'} C3 Taker突变={'✅' if ctx.get('breakout_c3') else '❌'}")
+        # [P0-1] Taker5M MA3/MA6交叉
+        _ma3 = ctx.get('taker_5m_ma3', 0); _ma6 = ctx.get('taker_5m_ma6', 0)
+        _cross_bull = ctx.get('taker_5m_cross_bull', False); _cross_bear = ctx.get('taker_5m_cross_bear', False)
+        if _ma3 and _ma6:
+            _cross_s = '🟢MA3上穿MA6=买盘加速' if _cross_bull else ('🔴MA3下穿MA6=卖盘加速' if _cross_bear else '⚪均线平行')
+            lines.append(f"  Taker5M MA3={_ma3:.3f} MA6={_ma6:.3f} {_cross_s}")
+        # [P0-2] OI15M底部反转
+        _oi_rev = ctx.get('oi_15m_rev_signal','')
+        if _oi_rev:
+            lines.append(f"  OI15M: {_oi_rev} {'← 最强入场先行信号！' if ctx.get('oi_15m_strong_rev') else ''}")
         if verbose and bs >= 2:
             lines.append(f"  【推演】果蝇{bs}/3条件满足 → BB压缩后突破临近，Taker方向决定爆发方向")
 
