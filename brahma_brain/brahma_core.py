@@ -1950,6 +1950,8 @@ def analyze(symbol: str, signal_dir: str = None, deep: bool = False) -> dict:
             _score_raw = max(0, round(_score_raw - _t_penalty, 1))
             cf = _fork_cf(cf)  # [2.0 懒拷贝]; cf['total'] = _score_raw
     except Exception as _e: print(f'[WARN] {__name__}: {_e}', file=sys.stderr)
+    # [根治 2026-11-10 苏摩111] _regime_key防护默认值，防止smc_engine导入失败时NameError
+    _regime_key = ''
     # ── [设计院 2026-05-31] L0 结构质量门（Structure Quality Gate）─────────
     # 哲学：好信号的本质是「入场区有真实价格结构」，而非「评分高」
     # 无结构入场(grade<30) = 拒绝，无论评分多高
