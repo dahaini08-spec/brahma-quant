@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""
+square_morning_macro.py — 每日宏观一句话 [2026-11-10 苏摩111]
+
+定位：极简高频触达，北京08:00发布
+策略：一个数字 + 一句判断 + 一个选项
+目标：日均+1条，建立「每天早上看姓赵不宣」的习惯
+"""
+import sys, json, time, random, re
+from pathlib import Path
+from datetime import datetime, timezone, timedelta
+
+BASE = Path(__file__).parent.parent
+sys.path.insert(0, str(BASE / 'scripts'))
+sys.path.insert(0, str(BASE / 'scripts' / 'square'))
+
+CST = timezone(timedelta(hours=8))
+
+API_KEY = 'd9f19e3f6ba3480584db27b09bec0f27'
+API_URL = 'https://www.binance.com/bapi/composite/v1/public/pgc/openApi/content/add'
+LOG_FILE = BASE / 'data' / 'square_post_log.jsonl'
+DEDUP_FILE = BASE / 'data' / 'square_post_dedup.json'
+
+
+def _already_posted_today() -> bool:
+    """今日是否已发morning_macro"""
+    try:
+        today = datetime.now(CST).strftime('%Y-%m-%d')
+        if not LOG_FILE.exists():
+            return False
+        with open(LOG_FILE, 'r', encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    d = json.loads(line)
+                    if d.get('post_type') != 'morning_macro':
+                        continue
+                    ts = float(d.get('ts', 0))
+                    post_day = datetime.fromtimestamp(ts, tz=CST).strftime('%Y-%m-%d')
+                    if post_day == today:
+                        return True
+                except Exception:
+                    pass
+        return False
+    except Exception:
+        return False
+
+
+def _fetch_macro() -> dict:
+    """拉取BTC/ETH/DXY基础数据"""
+    import urllib.request, ssl
+    ctx = ssl.create_default_context()
+
+    def fapi(ep, params=''):
+        url = f'https://fapi.binance.com{ep}{"?" + params if params else ""}'
+        try:
+            return json.loads(urllib.request.urlopen(url, timeout=6, context=ctx).read())
+        except Exception:
+            return {}
+
+    btc = fapi('/fapi/v1/ticker/24hr', 'symbol=BTCUSDT')
+    eth = fapi('/fapi/v1/ticker/24hr', 'symbol=ETHUSDT')
+    fr_btc = fapi('/fapi/v1/premiumIndex', 'symbol=BTCUSDT')
+    lsr = fapi('/futures/data/globalLongShortAccountRatio', 'symbol=BTCUSDT&period=1h&limit=1')
+
+    return {
+        'btc_price': float(btc.get('lastPrice', 0)),
+        'btc_chg':   float(btc.get('priceChangePercent', 0)),
+        'eth_price': float(eth.get('lastPrice', 0)),
+        'eth_chg':   float(eth.get('priceChangePercent', 0)),
+        'fr':        float(fr_btc.get('lastFundingRate', 0)) * 100,
+        'lsr_long':  float(lsr[0].get('longAccount', 0)) * 100 if lsr else 0,
+    }
+
+
+def _build_content(data: dict) -> str:
+    """生成每日一句话帖子"""
+    btc_p = data['btc_price']
+    btc_c = data['btc_chg']
+    eth_p = data['eth_price']
+    eth_c = data['eth_chg']
+    fr    = data['fr']
+    lsr_l = data['lsr_long']
+
+    now_str = datetime.now(CST).strftime('%m/%d')
+
+    # ── 核心判断句：根据数据选最强信号 ──
+    if fr > 0.05:
+        core = f'今天最重要的一个数字：FR {fr:.4f}%。多头在付保险费，追多成本每8小时累积，这种时候开多要算清楚你在赌什么。'
+        signal = 'FR偏高'
+    elif fr < -0.02:
+        core = f'今天FR {fr:.4f}%，负值。空头在付费维持仓位——轧空逻辑存在，但不是追多的理由，是注意反转的信号。'
+        signal = 'FR负值'
+    elif lsr_l > 72:
+        core = f'今天散户多头比例 {lsr_l:.0f}%。超过70%意味着什么？意味着绝大多数人站在同一边——主力最喜欢的猎杀场景。'
+        signal = '多头拥挤'
+    elif lsr_l < 45:
+        core = f'今天散户多头比例降到 {lsr_l:.0f}%。这是少有的多空均衡状态——意味着市场共识分歧最大，往往是方向变化前的信号。'
+        signal = '多空均衡'
+    elif abs(btc_c) > 3:
+        direction = '涨' if btc_c > 0 else '跌'
+        core = f'BTC今天{direction}了{abs(btc_c):.1f}%，${btc_p:,.0f}。超过3%的单日波动，往往不是终点，是加速的起点。'
+        signal = f'BTC大{direction}'
+    else:
+        # 默认：每日价位提示
+        hooks = [
+            f'今天最值得盯的不是BTC涨跌，而是它停在哪里——${btc_p:,.0f}这个位置上方的止损密度，决定了下一波方向。',
+            f'BTC ${btc_p:,.0f}，ETH ${eth_p:,.0f}。两个数字背后的问题只有一个：现在的价格，是在累积做多仓位，还是在分发？',
+            f'今天什么信号都没触发，系统判断等待。这是一条很无聊的帖子——但做合约，「今天不做」才是最难学会的技能。',
+        ]
+        core = random.choice(hooks)
+        signal = '日常观察'
+
+    # ── 互动选项（每天换） ──
+    day_of_week = datetime.now(CST).weekday()
+    hooks = [
+        '今天你有仓位吗？评论 A（有多单）B（有空单）C（空仓等信号）',
+        '今天最让你纠结的是什么？评论 A（想进场但信号不确定）B（有仓位但不知道该不该加）C（昨天亏了，今天要不要追回来）',
+        '你今天看多还是看空？评论 A（看多）B（看空）C（今天不做）',
+        '合约里最难的是什么？评论 A（进场时机）B（止损纪律）C（持仓心态）D（认识自己）',
+        '你有没有在错误的时间做了正确的方向？评论 A（有，但还是亏了）B（有，运气救了我）C（方向和时机都对过）',
+        '今天市场给你什么感觉？评论 A（方向清晰，准备进）B（看不懂，观望）C（觉得要大涨）D（觉得要大跌）',
+        '你上一笔单是赢还是亏？评论 A（赢了，按计划）B（赢了，靠运气）C（亏了，止损了）D（亏了，扛着没走）',
+    ]
+    interaction = hooks[day_of_week % len(hooks)]
+
+    content = f"""🌅 {now_str} 早安，今天的一个信号
+
+{core}
+
+BTC ${btc_p:,.0f}  {btc_c:+.2f}%
+ETH ${eth_p:,.0f}  {eth_c:+.2f}%
+FR {fr:.4f}%  |  散户多头 {lsr_l:.0f}%
+
+{interaction}
+
+关注我，每晚21:00直播+SMC教学
+🌿 姓赵不宣 | 仅供参考
+$BTC $ETH #BTC #ETH #合约交易 #永续合约"""
+
+    return content
+
+
+def _post(content: str) -> dict:
+    import urllib.request, ssl
+    ctx = ssl.create_default_context()
+    body = json.dumps({'bodyTextOnly': content}).encode('utf-8')
+    req = urllib.request.Request(API_URL, data=body, headers={
+        'X-Square-OpenAPI-Key': API_KEY,
+        'Content-Type': 'application/json',
+        'clienttype': 'binanceSkill',
+    }, method='POST')
+    with urllib.request.urlopen(req, timeout=20, context=ctx) as r:
+        return json.loads(r.read())
+
+
+def _log(content: str, resp: dict):
+    try:
+        entry = {
+            'ts': time.time(),
+            'post_type': 'morning_macro',
+            'post_id': resp.get('data', {}).get('id', 0),
+            'chars': len(content),
+            'preview': content[:120].replace('\n', ' '),
+        }
+        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with open(LOG_FILE, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + '\n')
+    except Exception as e:
+        print(f'[WARN] log失败: {e}', file=sys.stderr)
+
+
+def run(dry_run=False):
+    if _already_posted_today() and not dry_run:
+        print('[morning_macro] 今日已发，HEARTBEAT_OK')
+        return
+
+    data = _fetch_macro()
+    if not data.get('btc_price'):
+        print('[morning_macro] 数据拉取失败，跳过')
+        return
+
+    content = _build_content(data)
+    tags = re.findall(r'#\S+', content)
+    coins = re.findall(r'\$[A-Z]+', content)
+    print(f'[morning_macro] 字数:{len(content)} 标签:{len(tags)} 币:{coins}')
+
+    if dry_run:
+        print(content)
+        return
+
+    try:
+        resp = _post(content)
+        if resp.get('code') == '000000':
+            post_id = resp.get('data', {}).get('id', 0)
+            link = resp.get('data', {}).get('shareLink', '')
+            print(f'[morning_macro] ✅ 发布成功 id={post_id} {link}')
+            _log(content, resp)
+        else:
+            print(f'[morning_macro] ❌ API错误: {resp}')
+    except Exception as e:
+        print(f'[morning_macro] ❌ 异常: {e}')
+
+
+if __name__ == '__main__':
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--dry-run', action='store_true')
+    args = parser.parse_args()
+    run(dry_run=args.dry_run)

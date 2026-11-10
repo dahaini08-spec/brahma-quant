@@ -49,8 +49,11 @@ INTERACTION_HOOKS = {
     # [2026-10-20 苏摩111] 新规则升级：互动奖励金按周结算，每条评论=真实收益
     # 核心原则：A/B/C强迫选择 > 开放式提问；具体场景 > 泛泛而谈；承诺回应 > 单向输出
     'battlefield': (
-        '今天 BTC 会先打哪边？评论 A（先破上方止损墙）B（先破下方支撑池）C（继续横盘）\n'
-        '——明天战场报告里我会公布昨天投票结果。'
+        # [2026-11-10 苏摩111] IP烙印版：从「今天BTC打哪边」→「你最难学会的交易技能」
+        # 原则：让读者说出自己的问题 > 让读者猜价格方向；情感共鸣 > 价格博弈
+        '做合约最难学会的一件事是什么？\n'
+        '评论 A（等——有信号不敢进）B（等——没信号忍不住进）C（止损——总想着会反弹）D（持仓——赚了就跑亏了死扛）\n'
+        '——说的就是你，不用假装没事。选完我告诉你每种情况怎么破。'
     ),
     'deep_analysis': (
         '你现在的操作是？评论 A（空仓等信号）B（已持多）C（已持空）D（做了反方向）\n'
@@ -235,26 +238,52 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
     n_bear = sum(1 for b in bias_map.values() if b == 'SHORT')
     n_bull = sum(1 for b in bias_map.values() if b == 'LONG')
 
-    # ── 主题钩子：事件反直觉公式（数据支撑）——三选一，缩小重复风险 ──
+    # ── 主题钩子：IP烙印句式库（2026-11-10 苏摩111升级）──
+    # 原则：反直觉开篇 > 数据播报；个人立场 > 中立叙述；制造悬念 > 给出答案
+    import random as _rnd_hook
+    _btc_lsr_now = analysis_by_sym.get('BTC',{}).get('lsr_retail',0) or 0
+    _eth_lsr_now = analysis_by_sym.get('ETH',{}).get('lsr_retail',0) or 0
+    _lsr_max = max(_btc_lsr_now, _eth_lsr_now)
+    _beijing_h = datetime.now(CST).hour
+    _period_str = '早盘' if _beijing_h < 11 else ('午间' if _beijing_h < 13 else ('午后' if _beijing_h < 18 else '晚间'))
+
     if n_bear >= 1 and n_bull >= 1:
-        # 分歧反共振：一多一空
-        if bias_map['BTC'] == 'SHORT':
-            hook = (f'BTC系统判空，ETH反而看多——同一个盘面，两个币种却走向两个方向。'
-                    f'这不是矛盾，是主力在换仓位。')
+        # 分歧行情：IP最强叙事
+        _div_hooks = [
+            f'BTC和ETH今天走向了两个方向。这种分歧在历史上只有一个结局：弱的那个会被补跌。',
+            f'同一个市场，两个主流币方向相反。不是我的系统出错了，是主力在同时做两笔对冲单。',
+            f'分歧盘面里最危险的操作是：两个都做。今天我只动其中一个。',
+            f'BTC和ETH出现方向分歧，这种时候追任何一边都是赌。我的原则：只做确认那边，另一边放弃。',
+        ]
+        hook = _rnd_hook.choice(_div_hooks)
+        if bias_map.get('BTC') == 'SHORT':
+            hook += f'  今天BTC系统判空，ETH系统偏多。我的选择：只看空BTC。'
         else:
-            hook = (f'ETH系统判空，BTC反而看多——同一个盘面，两个币种却走向两个方向。'
-                    f'这不是矛盾，是主力在换仓位。')
+            hook += f'  今天ETH系统判空，BTC系统偏多。我的选择：只看空ETH。'
     elif n_bear == 2:
-        hook = (f'BTC和ETH系统判空，但大户持仓偶然偏多。'
-                f'聊天室里吼抄底的人不少——聊天室从来不是仓位，只是情绪。')
+        _bear_hooks = [
+            f'今天两个盘子都没给多信号。不是机会没来——是这种盘面做多的人，大概率是在给空头送钱。',
+            f'系统今天判空。很多人问我为什么不做多：因为大多数时候，抗拒方向才是亏钱的开始。',
+            f'双空信号。我知道有人在等反弹抄底——散户{_lsr_max:.0f}%多头拥挤，主力最爱的就是这种场景。',
+            f'两个盘子都判空了。这不是悲观，这是系统在读懂主力正在做什么。',
+        ]
+        hook = _rnd_hook.choice(_bear_hooks)
     elif n_bull == 2:
-        hook = (f'BTC和ETH系统同时看多，但散户多空比已经挤向同一边。'
-                f'方向一致的时候我反而要问：谁在对面开单？')
+        _bull_hooks = [
+            f'双多信号，但我反而要提醒一件事：散户{_lsr_max:.0f}%多头，方向一致的时候才是最危险的时候。',
+            f'系统今天看多，但我不会追第一波。等过了主力的第一次清洗，才是真正的入场窗口。',
+            f'两个盘子都给多信号了。但我的操作从来不是「信号出来就冲」——而是等回踩确认。',
+            f'多信号出来了。接下来最重要的问题不是「买不买」，是「在哪里买才不会被洗掉」。',
+        ]
+        hook = _rnd_hook.choice(_bull_hooks)
     else:
-        beijing_hour2 = datetime.now(CST).hour
-        period2 = '早盘' if beijing_hour2 < 11 else ('午间' if beijing_hour2 < 13 else ('午后' if beijing_hour2 < 18 else '晚间'))
-        hook = (f'{period2}最值得注意的不是方向，是BTC和ETH的多空分歧在变大。'
-                f'分歧不可怕，怕的是一边倒带另一边被动。')
+        _wait_hooks = [
+            f'{_period_str}，系统还没给方向。这不是坏事——没有高确定性机会的时候，空仓就是最好的仓位。',
+            f'今天两个盘子都没有触发信号。我做了5年合约，最难学会的一件事就是：等。',
+            f'{_period_str}最值得注意的不是价格，是两侧都没有给入场条件——这种时候手痒才是最大的风险。',
+            f'系统今天的答案是：等。不是等不起，是这种盘面做单的胜率根本不支持进场。',
+        ]
+        hook = _rnd_hook.choice(_wait_hooks)
 
     # ── 两币并重判断（每币1~2句，数据缺失降级观察句） ──
     segments = []
