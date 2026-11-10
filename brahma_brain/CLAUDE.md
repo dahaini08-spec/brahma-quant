@@ -481,3 +481,39 @@ format_full_report() 输出顺序强制调整：
 3. 现货api.binance.com ← 仅限基差计算
 
 违反此宪法的分析输出作废，必须重新拉取。
+
+## 🔴 持仓审查Step0 铁律（2026-11-10 苏摩111封印）
+
+**止损触发判断 = 价格路径问题，不是当前快照问题**
+
+```
+LONG持仓前置检查（Step0，优先于一切分析）：
+  if 24H_low ≤ SL  → 止损已触发，单子不存在，终止分析
+  if 24H_high ≥ TP → 止盈已触发，单子不存在，终止分析
+
+SHORT持仓前置检查：
+  if 24H_high ≥ SL → 止损已触发，单子不存在，终止分析
+  if 24H_low ≤ TP  → 止盈已触发，单子不存在，终止分析
+```
+
+**代码实现（paper_tp_monitor.py已修复 88fe9bb2）：**
+```python
+price_low  = min(current_price, low_1h)   # 含影线
+price_high = max(current_price, high_1h)  # 含影线
+# LONG SL判断
+if price_low <= sl: → 已触发，close_price = sl
+# SHORT SL判断
+if price_high >= sl: → 已触发，close_price = sl
+```
+
+**血的教训（BNB 2026-11-10）：**
+- 信号发出 $687.17，止损 $684.58
+- 24H插针 $680.55 < $684.58 → 止损已触发
+- 错误分析：看当前价 $685.06 > $684.58 → 判断"未触发"
+- 根因：当前价快照≠价格路径，AI建模错误
+- 修复：所有持仓分析必须先做Step0轨迹检查
+
+**永久禁止：**
+- 禁止用 `current_price <= sl` 判断止损是否触发
+- 禁止在止损已触发的持仓上继续分析铁律/OI/Taker
+- 禁止忽略K线影线（插针）的止损触发效果
