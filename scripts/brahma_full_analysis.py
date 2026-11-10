@@ -1195,6 +1195,54 @@ def _persist_smc_to_state(sym: str, ctx: dict):
         # 15M OI序列
         _oi15 = ctx.get('oi_15m_seq', [])
         if _oi15: extra['oi_15m_seq'] = _oi15
+
+        # [P0 根因C修复 2026-11-10 苏摩111] ctx字段→state.extra完整持久化
+        # ① 铁律裁决结果（predictor_dir/score/rule1~4）
+        for _k in ['predictor_dir','predictor_score','predictor_iron_count',
+                   'rule1_long','rule1_short','rule2_long','rule3_long','rule3_short',
+                   'rule4_long','rule4_short']:
+            _v = ctx.get(_k)
+            if _v is not None: extra[_k] = int(_v) if isinstance(_v, bool) else _v
+
+        # ② CVD/LSR信号字段
+        for _k in ['cvd_dir_1h','cvd_net_1h','lsr_signal','lsr_zscore']:  # [根因B修复 lsr_zscore]
+            _v = ctx.get(_k)
+            if _v is not None: extra[_k] = _v
+
+        # ③ FVG方向（D1）ctx字段名=fvg_consensus，写入extra['fvg_dir']
+        _fvg_con = ctx.get('fvg_consensus', '')
+        if _fvg_con: extra['fvg_dir'] = _fvg_con
+        _fvg_votes = ctx.get('fvg_votes', {})
+        if _fvg_votes:
+            extra['fvg_bull_votes'] = int(_fvg_votes.get('bull', 0))
+            extra['fvg_bear_votes'] = int(_fvg_votes.get('bear', 0))
+
+        # ④ 宏观字段（state顶层→extra同步）
+        _st_top = ctx.get('state', {}) or {}
+        if _st_top.get('regime'):     extra['regime']     = _st_top['regime']
+        if _st_top.get('fear_greed'): extra['fear_greed'] = _st_top['fear_greed']
+        if ctx.get('gex_zf'):         extra['gex_zf']     = float(ctx['gex_zf'])
+
+        # ⑤ 果蝇检测（bool→int，防止False被误判为空）
+        for _k in ['breakout_c1','breakout_c2','breakout_c3','breakout_signal','breakout_score']:
+            _v = ctx.get(_k)
+            if _v is not None: extra[_k] = int(_v) if isinstance(_v, bool) else _v
+
+        # [P1 根因B修复 2026-11-10 苏摩111] HAR-RV字段名统一（state顶层=harv_lo/hi/har_rv_lo/hi）
+        # state顶层已有harv_lo/hi（hurst_refresh写入），直接同步到extra
+        for _harv_k, _extra_k in [('harv_lo','harv_lo'),('harv_hi','harv_hi'),
+                                   ('har_rv_lo','harv_lo'),('har_rv_hi','harv_hi'),
+                                   ('har_rv_regime','harv_level')]:
+            _hv = _st_top.get(_harv_k)
+            if _hv and not extra.get(_extra_k): extra[_extra_k] = _hv
+
+        # [P1 根因A修复 2026-11-10 苏摩111] Hurst从state顶层同步到extra
+        if _st_top.get('hurst'):    extra['hurst_1h'] = float(_st_top['hurst'])
+        if _st_top.get('hurst_1d'): extra['hurst_1d'] = float(_st_top['hurst_1d'])
+        # ctx里也有hurst（step7计算）
+        if ctx.get('hurst'):    extra.setdefault('hurst_1h', float(ctx['hurst']))
+        if ctx.get('hurst_1d'): extra.setdefault('hurst_1d', float(ctx['hurst_1d']))
+
         # ── END VIP关键字段 ──────────────────────────────────────────
         state['extra'] = extra
         # 原子写入
