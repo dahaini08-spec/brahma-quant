@@ -516,6 +516,7 @@ class Step11Judge:
     def _build_result(self, verdict: str) -> dict:
         gate_count = sum(1 for r in self.reason if r.startswith('✅'))
         _pos_scale = float(getattr(self, '_rsi_override_pos_scale', 1.0))
+        _ps = int(self.mac.get('predictor_score', 0) or 0)  # [P0-D 2026-11-10 苏摩111]
         return {
             'verdict':    verdict,
             'direction':  self.direction,
@@ -531,6 +532,8 @@ class Step11Judge:
             'rr':         self.rr,
             'rsi_override_pos_scale': _pos_scale,  # [2026-10-17] RSI豁免仓位系数
             'align_count': self.align,               # [修复 2026-11-09] 先行信号修正后的对齐数
+            'position_pct': {0:0, 1:1, 2:2, 3:3, 4:5}.get(_ps, 2),  # [P0-D] 按铁律数分级
+            'leverage': {0:0, 1:2, 2:3, 3:5, 4:7}.get(_ps, 3),       # [P0-D] 按铁律数分级
             'vip_card':   self._format_vip(verdict),
             '_judge':     self,  # 供外层读取_rsi_override_pos_scale
         }

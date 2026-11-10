@@ -888,7 +888,10 @@ def step10b_predictor(ctx):
     )
     liq_wall  = float(ctx.get('liq_wall', 0) or 0)
     wall_dist = (liq_wall - px) / px * 100 if (liq_wall > px and px > 0) else 0
-    rule2_long  = pool_breached                        # 池穿了=止损清洗完=反弹来了
+    _pool = float(ctx.get('liq_pool', 0) or 0)
+    _px   = float(ctx.get('price', 1))
+    _pool_dist = (_px - _pool) / _px if _pool > 0 else -1
+    rule2_long  = pool_breached or (_pool_dist >= 0 and _pool_dist < 0.001)  # 池穿了或<0.1%触发 [P0-A 2026-11-10 苏摩111]
     rule2_label = f'铁律2✅清算池砸穿=止损清洗完毕→反弹磁铁${liq_wall:,.0f}(+{wall_dist:.1f}%)'
 
     # ════════════════════════════════════════════════
@@ -904,7 +907,9 @@ def step10b_predictor(ctx):
     else:
         taker_val = float(ctx.get('taker_1h_avg', 1.0) or 1.0)
     # 1H出现即触发，不等3根确认（40年经验：等确认=追涨）
-    rule3_long  = ('BUY'  in str(cvd_dir)) and (taker_val > 1.1)
+    _tk15m_seq = ctx.get('taker_15m_seq', [])
+    _tk15m_ok  = len(_tk15m_seq) >= 2 and float(_tk15m_seq[-1]) > 1.1 and float(_tk15m_seq[-1]) > float(_tk15m_seq[-2])
+    rule3_long  = ('BUY'  in str(cvd_dir)) and (taker_val > 1.1 or (_tk15m_ok and float(ctx.get('taker_1h_avg_calc', 0) or 0) > 1.0))  # [P0-C 2026-11-10 苏摩111]
     rule3_short = ('SELL' in str(cvd_dir)) and (taker_val < 0.9)
     rule3_label_l = f'铁律3✅CVD买方+Taker{taker_val:.3f}>1.1=主力主动买入'
     rule3_label_s = f'铁律3✅CVD卖方+Taker{taker_val:.3f}<0.9=主力主动抛售'

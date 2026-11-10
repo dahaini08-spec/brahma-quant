@@ -210,6 +210,27 @@ def score_dimensions(ctx: dict) -> dict:
     else:
         scores['weekly_pos'] = 0
 
+    # ── S5: 15M先行信号层 [2026-11-10 苏摩111]
+    # 数据从ctx取（brahma_full_analysis已拉取15M数据注入ctx）
+    tk15m = ctx.get('taker_15m_seq', [])
+    bb15m_w = float(ctx.get('bb_15m_width', 5.0) or 5.0)
+    oi15m_seq = ctx.get('oi_15m_seq', [])
+    s5 = 0
+    if len(tk15m) >= 2:
+        tk15m_rising = float(tk15m[-1]) > float(tk15m[-2]) and float(tk15m[-1]) > 1.0
+        if tk15m_rising: s5 += 1
+    bb15m_compressed = bb15m_w < 0.8
+    if bb15m_compressed: s5 += 1
+    if len(oi15m_seq) >= 2:
+        oi15m_turning = float(oi15m_seq[-1]) > 0 and float(oi15m_seq[-2]) < 0
+        if oi15m_turning: s5 += 1
+    if s5 >= 2:
+        scores['15M先行信号层'] = {'score': 15, 'max': 15, 'pct': 100,
+            'icon': '🟢', 'note': f'15M先行信号{s5}/3触发'}
+    elif s5 == 1:
+        scores['15M先行信号层'] = {'score': 5, 'max': 15, 'pct': 33,
+            'icon': '🟡', 'note': '15M先行信号弱'}
+
     return scores
 
 
@@ -257,7 +278,7 @@ def calc_entry_zones(ctx: dict, direction: str) -> dict:
             'label': '短线(1H)',
             'entry_lo': round(px * 0.998, 1),
             'entry_hi': round(px * 1.001, 1),
-            'sl':       round(px - atr_1h * 1.5, 1),
+            'sl':       (lambda _swl=float(ctx.get('swing_low',0) or 0): (round(_swl - atr_1h * 0.2, 1) if _swl > 0 and _swl < px * 0.99 else round(px - atr_1h * 1.5, 1)))(),  # [P0-E] 结构位SL [2026-11-10 苏摩111]
             'tp1':      round(liq_wall, 1) if liq_wall > px else round(px + atr_1h * 2, 1),
             'tp2':      round(swing_h, 1) if swing_h > px else 0,
             'note':     '顺势短线，目标清算墙'
