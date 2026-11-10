@@ -1208,10 +1208,17 @@ def _persist_smc_to_state(sym: str, ctx: dict):
         for _k in ['cvd_dir_1h','cvd_net_1h','lsr_signal','lsr_zscore']:  # [根因B修复 lsr_zscore]
             _v = ctx.get(_k)
             if _v is not None: extra[_k] = _v
+        # cvd_1h 是 ctx实际字段名，同时写入cvd_net_1h別名
+        _cvd1h = ctx.get('cvd_1h')
+        if _cvd1h is not None:
+            extra['cvd_1h'] = float(_cvd1h)
+            extra.setdefault('cvd_net_1h', float(_cvd1h))
 
-        # ③ FVG方向（D1）ctx字段名=fvg_consensus，写入extra['fvg_dir']
+        # ③ FVG方向（D1）ctx字段名=fvg_consensus，写入extra['fvg_dir']和extra['fvg_consensus']
         _fvg_con = ctx.get('fvg_consensus', '')
-        if _fvg_con: extra['fvg_dir'] = _fvg_con
+        if _fvg_con:
+            extra['fvg_dir'] = _fvg_con
+            extra['fvg_consensus'] = _fvg_con  # 同时保留原始字段名
         _fvg_votes = ctx.get('fvg_votes', {})
         if _fvg_votes:
             extra['fvg_bull_votes'] = int(_fvg_votes.get('bull', 0))
