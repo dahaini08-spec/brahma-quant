@@ -181,3 +181,10 @@ for sym_lower in ['btc','eth']:
     ) &
 fi
 # ══ State自愈层结束 ══════════════════════════════════════════════════════
+
+# [SMC依赖保障 2026-11-10 苏摩111] smartmoneyconcepts重启后需重装
+if ! python3 -c "import smartmoneyconcepts" 2>/dev/null; then
+    echo "[$(date -u '+%H:%M')] SMC模块缺失 → 自动安装"
+    pip install smartmoneyconcepts --break-system-packages -q >> logs/smc_install.log 2>&1
+fi
+
