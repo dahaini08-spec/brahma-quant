@@ -191,19 +191,33 @@ def _main_locked():
         open_ts = pos.get('open_ts', now_ts)
         hours_open = (now_ts - open_ts) / 3600
 
+        # [修复 2026-11-10 苏摩111] 止损判断必须用价格轨迹（高/低），不能只用当前价
+        # 24H低点<止损 = 止损已触发（即使当前价已反弹）
+        low_24h  = data.get('low_24h',  price)   # 24H最低价（含插针）
+        high_24h = data.get('high_24h', price)   # 24H最高价（含插针）
+        # 1H低/高点（更精确）
+        low_1h   = data.get('low_1h',   low_24h)
+        high_1h  = data.get('high_1h',  high_24h)
+        # 止损检查用 min(当前价, 1H低点) / max(当前价, 1H高点)
+        price_low  = min(price, low_1h)
+        price_high = max(price, high_1h)
+
         # 72H超时平仓
         if hours_open >= TIMEOUT_HOURS:
             close_position(pos, f'⏰72H超时平仓', price, data)
             continue
 
-        # SL触达
+        # SL触达 [修复 2026-11-10 苏摩111] 用price_low/high而非当前价
+        # 止损=价格路径问题：持仓期间任意低点<=SL即触发，不管当前价反弹到哪
         sl = pos.get('sl_price', 0)
         if sl:
-            if side == 'LONG' and price <= sl:
-                close_position(pos, '🔴SL止损', price, data)
+            if side == 'LONG' and price_low <= sl:
+                close_price = min(price, sl)  # 实际止损价=止损位（滑点保守估计）
+                close_position(pos, f'🔴SL止损(低点${price_low:.4f}<=SL${sl:.4f})', close_price, data)
                 continue
-            elif side == 'SHORT' and price >= sl:
-                close_position(pos, '🔴SL止损', price, data)
+            elif side == 'SHORT' and price_high >= sl:
+                close_price = max(price, sl)
+                close_position(pos, f'🔴SL止损(高点${price_high:.4f}>=SL${sl:.4f})', close_price, data)
                 continue
 
         # TP2触达（全平）
