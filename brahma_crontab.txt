@@ -319,7 +319,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # 原：RSI触发依赖导致60min内信号变化检测不到；新：hash扩展entry/sl维度
 7 * * * * cd /root/.openclaw/workspace/trading-system && timeout 20 python3 scripts/signal_change_detector.py  >> logs/signal_change.log 2>&1 # [优化 2026-10-21]   # [频率优化 2026-10-10] →60min，brahma_state每小时更新，score变化感知1H足够
 */10 * * * * cd /root/.openclaw/workspace/trading-system && timeout 20 python3 scripts/price_alert_monitor.py  >> logs/price_alert.log 2>&1 # [降频 2026-10-28 苏摩111]   # [频率优化 2026-10-10] 1min→5min，M7已覆盖FR/LSR，price_alert专注价位+冲突检查
-*/2 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_copilot.lock timeout 55 python3 scripts/trading_copilot.py  >> logs/copilot.log 2>&1 # [降频 2026-10-28 苏摩111] 1min→2min
+*/5 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_copilot.lock timeout 55 python3 scripts/trading_copilot.py >> logs/copilot.log 2>&1  # [整治降频 2026-11-10 苏摩111] 2min→5min
 0 * * * * cd /root/.openclaw/workspace/trading-system && timeout 25 python3 scripts/brahma_strategy_validator.py check >> logs/strategy_validator.log 2>&1
 */30 * * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/neuron_dashboard.py >> logs/neuron_dashboard.log 2>&1  # [频率优化 2026-10-10] 15min→30min，仪表盘读取copilot已有数据
 
@@ -406,7 +406,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 
 # [方案A 2026-11-05] Qdrant预热（每小时第5分钟，state_refresh后）
 5 * * * * cd /root/.openclaw/workspace/trading-system && python3 -c "import sys; sys.path.insert(0,"brahma_brain"); from fangcang_engine import FangcangEngine; FangcangEngine()" >> logs/fangcang_warmup.log 2>&1
-* * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/market_snapshot.py >> logs/market_snapshot.log 2>&1  # [封印 2026-11-06 苏摩111] 统一数据快照
+*/2 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/market_snapshot.py >> logs/market_snapshot.log 2>&1  # [整治降频 2026-11-10 苏摩111] 1min→2min 每分钟1次过激进
 15 */4 * * * cd /root/.openclaw/workspace/trading-system && timeout 300 python3 scripts/vol_engine.py >> logs/vol_engine.log 2>&1  # [封印 2026-11-06 苏摩111] 统一波动率引擎
 3,33 * * * * cd /root/.openclaw/workspace/trading-system && timeout 90 python3 scripts/liq_engine.py >> logs/liq_engine.log 2>&1  # [封印 2026-11-06 苏摩111] 统一清算引擎
 
