@@ -84,13 +84,9 @@ PAPER_GRADE_MIN  = 0  # [P0对齐 2026-09-24] grade线废除——SSOT唯一裁�
 PAPER_NAV_PCT    = 0.05   # 5%NAV per trade
 MAX_POSITIONS    = 1       # 每个标的最多1单
 
-# 允许的体制（纸面系统不开死穴）
-ALLOWED_REGIMES = {
-    'LONG':  ['BULL_EARLY', 'BULL_TREND', 'BEAR_RECOVERY', 'CHOP_MID'],
-    'SHORT': ['BEAR_TREND', 'BEAR_EARLY', 'CHOP_MID'],
-}
-# CHOP_MID纸面允许但仓位减半
-CHOP_HALF_SIZE = True
+# [废除 2026-11-10 苏摩111] 体制不再作为任何维度，ALLOWED_REGIMES全废
+ALLOWED_REGIMES = {}   # 空=不过滤
+CHOP_HALF_SIZE  = False  # 体制仓位降权废除
 
 
 def load_paper_positions() -> dict:
@@ -238,11 +234,7 @@ def open_paper_position(signal: dict, positions_data: dict) -> bool:
         log(f'SKIP {sym} {side}: grade={grade:.1f} < {PAPER_GRADE_MIN}')
         return False
 
-    # 体制检查
-    allowed = ALLOWED_REGIMES.get(side, [])
-    if regime and regime not in allowed:
-        log(f'SKIP {sym} {side}: regime={regime} 不在允许列表 {allowed}')
-        return False
+    # [废除 2026-11-10 苏摩111] 体制门控已废除，不过滤任何regime
 
     # 重复持仓检查
     existing = [p for p in positions_data['positions'] if p['symbol'] == sym]
@@ -261,9 +253,7 @@ def open_paper_position(signal: dict, positions_data: dict) -> bool:
     if nav_override is not None:
         nav_pct = float(nav_override)
         log(f'CHOP解锁信号，仓位上限: {nav_pct*100:.1f}%NAV')
-    elif CHOP_HALF_SIZE and 'CHOP' in regime:
-        nav_pct = PAPER_NAV_PCT / 2
-        log(f'CHOP体制，仓位减半 → {nav_pct*100:.1f}%NAV')
+    # [废除 2026-11-10 苏摩111] CHOP体制仓位减半已废除
 
     # [B分级降权 2026-09-27 苏摩111] 评分层SKIP warn通道：仓位再×0.5（EV门保留）
     if signal.get('score_gate_warn'):

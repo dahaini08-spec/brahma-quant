@@ -1656,7 +1656,7 @@ def format_report(result: dict, verbose: bool = False) -> str:
         fr_annual = ctx.get('fr_annual', 0); fr_arb = ctx.get('fr_arb', '')
         lines.append(f"  FR年化={fr_annual:.1f}% [{fr_arb}]")
         lines.append(f"  恐贪={fg}{'😱<25极度恐慌' if fg<25 else '😊>75贪婪' if fg>75 else '→中性'} | BTC主导率={dom:.1f}%")
-        lines.append(f"  体制={regime_now}{'（仅展示，不参与Gate决策）' if regime_now!='UNKNOWN' else ''}{(' | 趋势='+trend_now) if trend_now else ''}")
+        # [废除 2026-11-10] 体制展示已移除
         pcr_v = ctx.get('pcr', 0); pcr_sig_s = ctx.get('pcr_signal', '')
         if pcr_v > 0:
             pcr_label = '看跌参考' if pcr_v > 1.2 else ('看涨参考' if pcr_v < 0.8 else '中性')
@@ -1768,8 +1768,7 @@ def format_report(result: dict, verbose: bool = False) -> str:
             'BULL_EARLY':    '多头早期｜多为主×1.1，谨慎建仓',
             'CHOP_LOW':      '低波震荡｜等待突破，仓位×0.5',
         }
-        lines.append(f"  ┌─ 体制: {_regime_dt}")
-        lines.append(f"  │   └─ {_regime_map_dt.get(_regime_dt, '体制未知，参数待标定')}")
+        # [废除 2026-11-10 苏摩111] 决策树不再展示体制
         _fc_sig_dt = ctx.get('fc_sig', '')
         _fc_sim_dt = ctx.get('fc_sim', 0)
         if _fc_sig_dt:
