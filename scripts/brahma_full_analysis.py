@@ -94,8 +94,12 @@ def step0_fetch_all(sym: str) -> dict:
 
     # Taker（快照优先）
     _tk = _snap.get('taker', {})
-    ctx['taker_5m'] = _tk.get('5m') or _fetch(f'{FAPI}/futures/data/takerlongshortRatio?symbol={sym}USDT&period=5m&limit=12')
-    ctx['taker_1h'] = _tk.get('1h') or _fetch(f'{FAPI}/futures/data/takerlongshortRatio?symbol={sym}USDT&period=1h&limit=6')
+    ctx['taker_5m']  = _tk.get('5m')  or _fetch(f'{FAPI}/futures/data/takerlongshortRatio?symbol={sym}USDT&period=5m&limit=12')
+    ctx['taker_15m'] = _tk.get('15m') or _fetch(f'{FAPI}/futures/data/takerlongshortRatio?symbol={sym}USDT&period=15m&limit=8')  # [15M先行层 2026-11-10 苏摩111]
+    ctx['taker_1h']  = _tk.get('1h')  or _fetch(f'{FAPI}/futures/data/takerlongshortRatio?symbol={sym}USDT&period=1h&limit=6')
+    # 15M Taker序列写入ctx（供铁律3和预判引擎使用）
+    if ctx['taker_15m']:
+        ctx['taker_15m_seq'] = [round(float(x.get('buySellRatio',1)),3) for x in ctx['taker_15m']]
 
     # FR历史（快照优先）
     ctx['fr_hist'] = _snap.get('fr_hist') or _fetch(f'{FAPI}/fapi/v1/fundingRate?symbol={sym}USDT&limit=8')
@@ -565,6 +569,11 @@ def step5_oi(ctx):
         sig = oi_classify(c, chg)
         ctx[f'oi_{period}_chg'] = c
         ctx[f'oi_{period}_sig'] = sig
+    # [15M序列持久化 2026-11-10 苏摩111] OI 15M序列供预判引擎使用
+    _oi15_raw = ctx.get('oi_15m', [])
+    if len(_oi15_raw) >= 2:
+        ctx['oi_15m_seq'] = [round((float(_oi15_raw[i]['sumOpenInterest'])-float(_oi15_raw[i-1]['sumOpenInterest']))/float(_oi15_raw[i-1]['sumOpenInterest'])*100,3)
+                             for i in range(1,len(_oi15_raw))]
     # [P0四维新增 2026-11-06 苏摩111] OI Velocity = OI变化加速度
     oi_1h = ctx.get('oi_1h', [])
     if len(oi_1h) >= 3:
