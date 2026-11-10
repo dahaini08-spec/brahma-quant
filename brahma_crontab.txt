@@ -136,6 +136,8 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # square auto post BTC ETH（快照帖）— 01:30 + 09:30
 # [2026-11-10 苏摩111] 每日宏观一句话 — 北京08:00=UTC00:00，高频IP触达
 0 0 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_morning_macro.py >> logs/morning_macro.log 2>&1
+# [2026-11-10 苏摩111] 跟单周报 — 每周五UTC09=北京17:00，最强转化武器
+0 9 * * 5 cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_copytrade_weekly.py >> logs/copytrade_weekly.log 2>&1
 30 1 * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/square_auto_post.py --sym BTC ETH 2>&1 >> logs/syscron.log
 # [TRIM2 2026-10-04] 重复的square_auto_post，保留daily_postmortem统一出口 || 30 9 * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/square_auto_post.py --sym BTC ETH 2>&1 >> logs/syscron.log
 # [2026-10-03 苏摩111 P1-图文帖] 图文战场报告(K线图+止据墙/支撑池/FVG)→images字段，算法推流权重×3~5
