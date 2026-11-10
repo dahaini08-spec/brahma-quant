@@ -56,6 +56,15 @@ OR_API_URL = 'https://openrouter.ai/api/v1/chat/completions'
 CEREBRAS_MODEL   = 'llama-3.3-70b'
 CEREBRAS_API_URL = 'https://api.cerebras.ai/v1/chat/completions'
 
+def _load_bai_key() -> str:
+    for ep in [Path(__file__).parent.parent / 'alerts' / '.env',
+               Path(__file__).parent.parent / '.env']:
+        if ep.exists():
+            for line in ep.read_text().splitlines():
+                if line.startswith('BAI_API_KEY='):
+                    return line.split('=', 1)[1].strip()
+    return os.environ.get('BAI_API_KEY', '')
+
 def _load_cerebras_key() -> str:
     for ep in [Path(__file__).parent.parent / 'alerts' / '.env',
                Path(__file__).parent.parent / '.env']:
@@ -66,6 +75,13 @@ def _load_cerebras_key() -> str:
     return os.environ.get('CEREBRAS_API_KEY', '')
 
 CEREBRAS_KEY = _load_cerebras_key()
+
+# b.ai: grok-4.6 高质量深度分析备用（延迟高，仅用于离线任务）
+# [接入 2026-11-10 苏摩111] 可用模型: glm-5.2 / grok-4.6 / grok-4.5
+BAI_API_URL   = 'https://api.b.ai/v1/chat/completions'
+BAI_MODEL     = 'grok-4.6'    # 旗舰，深度分析首选
+BAI_MODEL_GLM = 'glm-5.2'     # 轻量备用
+BAI_KEY       = _load_bai_key()
 
 # Groq退避（429时）
 _groq_backoff_until = 0.0
@@ -217,6 +233,47 @@ def _cerebras_chat(messages: list, max_tokens: int = 200, timeout: int = 15) -> 
         print(f'[cerebras] error: {e}', file=sys.stderr)
         return ''
 
+
+# ── b.ai 深度分析通道（高质量，高延迟，仅离线任务）─────────────────────────
+# [接入 2026-11-10 苏摩111] grok-4.6旗舰模型，timeout=90s
+
+def _bai_chat(messages: list, max_tokens: int = 800, timeout: int = 90, model: str = None) -> str:
+    """b.ai通道: grok-4.6高质量深度分析，延迟高仅用于离线任务"""
+    if not BAI_KEY:
+        return ''
+    _model = model or BAI_MODEL
+    try:
+        import requests as _req
+        resp = _req.post(
+            BAI_API_URL,
+            headers={'Authorization': f'Bearer {BAI_KEY}', 'Content-Type': 'application/json'},
+            json={'model': _model, 'messages': messages, 'max_tokens': max_tokens,
+                  'temperature': 0.3, 'stream': False},
+            timeout=timeout
+        )
+        if resp.status_code == 200:
+            return resp.json()['choices'][0]['message']['content'].strip()
+        print(f'[b.ai] {resp.status_code}: {resp.text[:100]}', file=sys.stderr)
+        return ''
+    except Exception as e:
+        print(f'[b.ai] error: {e}', file=sys.stderr)
+        return ''
+
+def bai_deep_analysis(prompt: str, system: str = '', max_tokens: int = 1500) -> str:
+    """
+    梵天深度分析入口（b.ai grok-4.6）。
+    用于: 离线深度分析/brahma_manual_analysis/AI议会
+    不用于: 实时铁律判断（延迟>15s）
+    """
+    messages = []
+    if system:
+        messages.append({'role': 'system', 'content': system})
+    messages.append({'role': 'user', 'content': prompt})
+    result = _bai_chat(messages, max_tokens=max_tokens, timeout=90)
+    if result:
+        return result
+    # 降级到glm-5.2
+    return _bai_chat(messages, max_tokens=max_tokens, timeout=90, model=BAI_MODEL_GLM)
 
 # ── 主AI兜底 ─────────────────────────────────────────────────────────────
 

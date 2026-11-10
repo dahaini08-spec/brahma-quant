@@ -1,1 +1,39 @@
-{"symbol": "BTC", "ts": 1794296191.2256591, "dt": "2026-11-10T07:36:31Z", "current_px": 74849.9, "bucket_pct": 0.3, "heatmap": [{"price": 74101.4, "dist_pct": -1.0, "long_oi": 545.17, "short_oi": 196.61, "net_oi": 348.56, "total_oi": 741.79, "bias": "LONG", "count": 3}, {"price": 74326.0, "dist_pct": -0.7, "long_oi": 375.5, "short_oi": 929.88, "net_oi": -554.38, "total_oi": 1305.38, "bias": "SHORT", "count": 4}, {"price": 74550.5, "dist_pct": -0.4, "long_oi": 107.54, "short_oi": 905.5, "net_oi": -797.96, "total_oi": 1013.04, "bias": "SHORT", "count": 4}, {"price": 74775.1, "dist_pct": -0.1, "long_oi": 2208.4, "short_oi": 330.35, "net_oi": 1878.04, "total_oi": 2538.75, "bias": "LONG", "count": 11}, {"price": 74999.6, "dist_pct": 0.2, "long_oi": 794.07, "short_oi": 1121.39, "net_oi": -327.33, "total_oi": 1915.46, "bias": "SHORT", "count": 8}, {"price": 75224.1, "dist_pct": 0.5, "long_oi": 4068.99, "short_oi": 27.55, "net_oi": 4041.44, "total_oi": 4096.54, "bias": "LONG", "count": 6}, {"price": 75673.2, "dist_pct": 1.1, "long_oi": 406.47, "short_oi": 489.17, "net_oi": -82.7, "total_oi": 895.64, "bias": "SHORT", "count": 14}, {"price": 75897.8, "dist_pct": 1.4, "long_oi": 2179.81, "short_oi": 1491.98, "net_oi": 687.83, "total_oi": 3671.8, "bias": "LONG", "count": 35}, {"price": 76122.3, "dist_pct": 1.7, "long_oi": 470.01, "short_oi": 524.48, "net_oi": -54.47, "total_oi": 994.49, "bias": "SHORT", "count": 10}], "buy_walls": [{"price": 75224.1, "long_oi": 4068.99, "dist_pct": 0.5}, {"price": 74775.1, "long_oi": 2208.4, "dist_pct": -0.1}, {"price": 75897.8, "long_oi": 2179.81, "dist_pct": 1.4}], "sell_walls": [{"price": 74999.6, "short_oi": 1121.39, "dist_pct": 0.2}, {"price": 74326.0, "short_oi": 929.88, "dist_pct": -0.7}, {"price": 74550.5, "short_oi": 905.5, "dist_pct": -0.4}], "total_buckets": 9, "data_source": "fapi_oi_hist_klines_reconstruction"}
+{
+  "symbol": "BTCUSDT",
+  "price": 74317.0,
+  "short_liq_map": {
+    "2": 111475.5,
+    "3": 99089.3,
+    "5": 89180.4,
+    "10": 81748.7,
+    "20": 78032.9,
+    "50": 75803.3
+  },
+  "long_liq_map": {
+    "2": 37158.5,
+    "3": 49544.7,
+    "5": 59453.6,
+    "10": 66885.3,
+    "20": 70601.1,
+    "50": 72830.7
+  },
+  "nearest_short_liq": 75803.3,
+  "nearest_long_liq": 72830.7,
+  "dist_to_short_liq": 2.0,
+  "dist_to_long_liq": 2.0,
+  "top_ask_clusters": [
+    [
+      74317.0,
+      1504871.0
+    ]
+  ],
+  "top_bid_clusters": [
+    [
+      74317.0,
+      1542518.0
+    ]
+  ],
+  "liq_bull_score": 5,
+  "liq_bear_score": 5,
+  "ts": 1794302080.6577759
+}

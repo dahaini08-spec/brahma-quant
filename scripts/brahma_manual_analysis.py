@@ -1169,6 +1169,7 @@ def step4_resonance(d: dict, fvg: dict, ob: dict, liq: dict, oi: dict = None, vo
     # 共振分 = Σ(维度通过 × 体制权重) / Σ(体制权重)
     # 共振分 > 0.6 = 有效共振（替代原≥4/7）
     # [2026-11-06 苏摩111 去体制化] 各维度等权，不依赖体制调整权重
+    _regime_key = ''  # [2026-11-10 根治] 去体制化后无体制key，保留字段防NameError
     _rw = {'FVG':1.0,'OB':1.0,'LIQ':1.0,'OI':1.0,'GEX':1.0,'FC':1.0,'CMA':1.0}
     
     # 加权共振分计算
