@@ -52,11 +52,12 @@ def push_alert(msg):
     """推送到Jarvis"""
     try:
         sys.path.insert(0, str(BASE / 'scripts'))
-        from push_hub import push
-        push(msg, level='P1')
-    except Exception:
-        # fallback: openclaw message
-        os.system(f'openclaw message send --channel jarvis --to 73295708:thread:01a12e17-726c-78da-9857-4edab995522b --message "{msg[:200]}"')
+        from push_hub import push_jarvis
+        push_jarvis(msg, priority='P1')
+    except Exception as _pe:
+        # fallback: openclaw CLI
+        safe = msg[:300].replace('"', "'")
+        os.system(f'openclaw message send --channel jarvis --target 73295708:thread:01a12e17-726c-78da-9857-4edab995522b --message "{safe}"')
 
 def main():
     now = time.strftime('%H:%M UTC')
