@@ -89,6 +89,19 @@ def analyze_one(sym: str) -> dict:
         patterns = detect_patterns(sym, r)
         r['patterns'] = [(pid, conf, ev) for pid, conf, ev in patterns]
         r['fc_weight'] = 1.0 if sym in FC_COVERED else 0.5
+        # [P1-4 47标的预判引擎 2026-11-10 苏摩111]
+        try:
+            import sys as _sys
+            _sys.path.insert(0, str(BASE / 'scripts'))
+            import brahma_predictor_engine as pe
+            pred_card = pe.run_predictor(sym, r)
+            r['predictor_dir']   = pred_card.get('direction', 'NEUTRAL')
+            r['predictor_score'] = pred_card.get('total_score', 0)
+            r['predictor_pct']   = pred_card.get('score_pct', 0)
+        except Exception as _pe:
+            r['predictor_dir']   = 'NEUTRAL'
+            r['predictor_score'] = 0
+            r['predictor_err']   = str(_pe)
         return r
     except Exception as e:
         return {'sym': sym, 'error': str(e), 'price': 0}

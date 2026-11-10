@@ -63,6 +63,15 @@ def score_dimensions(ctx: dict) -> dict:
     else:
         scores['oi_unwind'] = 0
 
+    # [P1-1 OI15M纳入S3维度 2026-11-10 苏摩111]
+    # 15M序列反转形态叠加加分（今日P0已写入ctx字段）
+    if ctx.get('oi_15m_strong_rev'):    # 强反转：OI急降+价格反弹
+        scores['oi_unwind'] = scores.get('oi_unwind', 0) + 5
+    elif ctx.get('oi_15m_bottom_rev'):  # 普通反转：OI降速放缓
+        scores['oi_unwind'] = scores.get('oi_unwind', 0) + 3
+    elif ctx.get('oi_15m_stabilize'):   # 企稳：OI不再下降
+        scores['oi_unwind'] = scores.get('oi_unwind', 0) + 1
+
     # ── 维度2：清算池砸穿（铁律2）
     pool_breached = bool(ctx.get('liq_pool_breached') or ctx.get('liq_pool_missing') or
                         (float(ctx.get('liq_pool_dist_pct', 999) or 999) < 0))

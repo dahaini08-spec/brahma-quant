@@ -408,6 +408,20 @@ def main():
 
 
 def _main_locked():
+    # [P1-3 接入预判引擎 2026-11-10 苏摩111]
+    # 读取brahma_state的predictor_dir字段，方向=ENTER时记录预判信号
+    for sym in ['BTC', 'ETH']:
+        try:
+            st = json.load(open(BASE / f'data/brahma_state_{sym.lower()}.json'))
+            ex = st.get('extra', {})
+            pred_dir   = ex.get('predictor_dir', '')     # 'LONG'/'SHORT'/'NEUTRAL'
+            pred_score = int(ex.get('predictor_score', 0) or 0)
+            if pred_dir in ('LONG', 'SHORT') and pred_score >= 2:
+                print(f'[paper] {sym} 预判引擎ENTER信号: {pred_dir} score={pred_score}')
+                # 触发逻辑：信号已通过auto_signal_queue流转，这里只记录预判方向供调试
+        except Exception as e:
+            print(f'[paper] {sym} 读取brahma_state失败: {e}')
+
     signals = load_signal_queue()
     if not signals:
         print('HEARTBEAT_OK')
