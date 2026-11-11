@@ -2757,7 +2757,7 @@ def step10_vip(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk) -> str:
             _short_sl = round(_short_entry + max(_short_entry * 0.025, atr_4h * 1.5 if atr_4h else _short_entry * 0.025), 1)
             _short_tp1 = round(entry_lo, 1)  # 空单目标=多单入场区
             _short_tp2 = round(_short_tp1 - atr_1h * 1.5, 1) if atr_1h else round(_short_tp1 * 0.98, 1)
-            side_line  = f'🔴 空单（条件）｜止损墙 ${_short_entry:,.1f} 附近假突破回落再空'
+            side_line  = f'🔴 暂无空单｜等待结构'  # [宪法格式 2026-11-11]
             side_params= f'止损 ${_short_sl:,.1f}｜目标 ${_short_tp1:,.0f}→${_short_tp2:,.0f}'
         else:
             side_hi    = round(entry_lo + atr_1h * 2.0, 1)
@@ -2768,7 +2768,7 @@ def step10_vip(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk) -> str:
             side_tp1   = round(entry_lo - atr_1h * 1.5, 1)
             side_tp2   = round(side_tp1 - atr_1h * 1.5, 1)
             side_tp    = f'${side_tp1:,.0f}→${side_tp2:,.0f}'
-            side_line  = f'🔴 空单（轻）｜若反弹到 ${side_lo:,.1f}~${side_hi:,.1f} 再空'
+            side_line  = f'🔴 暂无空单｜等待结构'  # [宪法格式 2026-11-11]
             side_params= f'止损 ${side_sl:,.1f}｜目标 {side_tp}'
         main_dir   = '主方向做多'
 
@@ -2795,7 +2795,7 @@ def step10_vip(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk) -> str:
             _long_sl = round(_long_entry_lo - max(_long_entry_lo * 0.02, atr_4h * 1.5 if atr_4h else _long_entry_lo * 0.02), 1)
             _long_tp1 = round(entry_hi, 1)  # 多单目标=空单入场区
             _long_tp2 = round(_long_tp1 + atr_1h * 1.5, 1) if atr_1h else round(_long_tp1 * 1.02, 1)
-            side_line  = f'🟢 多单（条件）｜支搜池 ${_long_entry_lo:,.1f}~${_long_entry_hi:,.1f} 接多'
+            side_line  = f'🟢 暂无多单｜等待结构'  # [宪法格式 2026-11-11] 单标的唯一方向
             side_params= f'止损 ${_long_sl:,.1f}｜目标 ${_long_tp1:,.0f}→${_long_tp2:,.0f}'
         else:
             # [2026-09-21 P2修复 苏摩111] entry_lo=0时用tp1(支撑池)作为多单入场区
@@ -2809,7 +2809,7 @@ def step10_vip(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk) -> str:
             side_tp1   = round(_hunt_base + atr_1h * 1.5, 1)
             side_tp2   = round(side_tp1 + atr_1h * 1.5, 1)
             side_tp    = f'${side_tp1:,.0f}→${side_tp2:,.0f}'
-            side_line  = f'🟢 多单（轻）｜若下探 ${hunt_lo:,.1f}~${hunt_hi:,.1f} 被扫后接'
+            side_line  = f'🟢 暂无多单｜等待结构'  # [宪法格式 2026-11-11]
             side_params= f'止损 ${side_sl:,.1f}｜目标 {side_tp}'
         main_dir   = '主方向做空'
 
