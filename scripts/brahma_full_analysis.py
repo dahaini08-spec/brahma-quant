@@ -1107,6 +1107,32 @@ def step10b_predictor(ctx):
     ctx['predictor_sl_long']   = _dyn_sl_l
     ctx['predictor_sl_short']  = _dyn_sl_s
 
+    # [P1 铁律置信度→动态仓位 2026-11-11 苏摩111]
+    # 借鉴 Polymarket Bot 集合预报31成员概率分布
+    # 铁律4条各自输出强度0~100% → 加权置信度 → 动态仓位
+    _o1h_abs  = abs(float(ctx.get('oi_1h_chg', 0) or 0))
+    _o4h_abs  = abs(float(ctx.get('oi_4h_chg', 0) or 0))
+    _r1_conf  = min((_o1h_abs/0.30 + _o4h_abs/0.50)/2, 1.0)
+    _swl_c    = float(ctx.get('swing_low', 0) or 0)
+    _l24_c    = float(ctx.get('price_low_24h', _px_v) or _px_v)
+    _pierce   = max((_swl_c - _l24_c)/_swl_c, 0) if _swl_c > 0 else 0
+    _r2_conf  = min(_pierce / 0.003, 1.0)
+    _lvl_sum  = int(ctx.get('taker_lvl_sum', 0) or 0)
+    _r3_conf  = _lvl_sum / 3.0
+    _div_abs  = abs(float(ctx.get('lsr_div_pos', 0) or 0))
+    _r4_conf  = min(_div_abs / 15.0, 1.0)
+    _conf_raw = (_r1_conf + _r2_conf + _r3_conf + _r4_conf) / 4
+    # SMC加成：4/5共振→+20% 3/5→+10%
+    _smc_sc   = int(ctx.get('smc_space', 0) or 0)
+    _smc_bst  = 1.0 + max(_smc_sc - 2, 0) * 0.10
+    _conf_pct = round(_conf_raw * _smc_bst * 100, 1)
+    # 动态仓位 = 基础5%NAV × 置信度
+    _base_nav = 0.05
+    _pos_pct  = round(_base_nav * _conf_raw * _smc_bst * 100, 2)
+    ctx['iron_confidence']  = _conf_pct
+    ctx['position_pct_nav'] = _pos_pct
+    ctx['taker_lvl_sum']    = _lvl_sum  # 确保字段持久化
+
     # Hurst降权：随机游走市场需3/4铁律才ENTER（防止噪音信号）
     _hurst_v = float(ctx.get('hurst_1h', 0.5) or 0.5)
     _min_iron = 3 if _hurst_v < 0.48 else 2  # 随机游走提高门槛
@@ -1362,6 +1388,23 @@ def _persist_smc_to_state(sym: str, ctx: dict):
         if ctx.get('hurst_1d'): extra.setdefault('hurst_1d', float(ctx['hurst_1d']))
 
         # ── END VIP关键字段 ──────────────────────────────────────────
+        # [P1 置信度+仓位持久化 2026-11-11 苏摩111]
+        if ctx.get('iron_confidence') is not None:
+            extra['iron_confidence']  = float(ctx['iron_confidence'])
+        if ctx.get('position_pct_nav') is not None:
+            extra['position_pct_nav'] = float(ctx['position_pct_nav'])
+        if ctx.get('taker_lvl_sum') is not None:
+            extra['taker_lvl_sum']    = int(ctx['taker_lvl_sum'])
+        # 铁律分项置信度
+        for _fk in ['predictor_rr_long','predictor_rr_short',
+                    'predictor_tp_long','predictor_tp_short',
+                    'predictor_sl_long','predictor_sl_short']:
+            if ctx.get(_fk) is not None:
+                extra[_fk] = float(ctx[_fk])
+        # 顶层也写（供日报Bot直接读state根）
+        state['iron_confidence']  = float(ctx.get('iron_confidence', 0) or 0)
+        state['position_pct_nav'] = float(ctx.get('position_pct_nav', 0) or 0)
+
         state['extra'] = extra
         # 原子写入
         fd, tmp_path = _tmp.mkstemp(dir=str(state_file.parent), suffix='.tmp')
