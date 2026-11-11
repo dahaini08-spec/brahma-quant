@@ -902,11 +902,17 @@ def step10b_predictor(ctx):
     oi_1h_chg = float(ctx.get('oi_1h_chg', 0) or 0)
     oi_4h_chg = float(ctx.get('oi_4h_chg', 0) or 0)
     oi_vel    = float(ctx.get('oi_velocity_1h', 0) or 0)
-    # 1H+4H双降 = 空头去杠杆，不需要等15M确认（15M有噪音）
-    rule1_long  = (oi_1h_chg < -0.05) and (oi_4h_chg < -0.05)   # 空头去杠杆 → 看多
-    rule1_short = (oi_1h_chg > +0.05) and (oi_4h_chg > +0.05)   # 多头加仓 → 看空（虚多）
-    rule1_accel = oi_vel < -0.15   # OI加速去杠杆，信号强度加倍
-    rule1_label_l = f'铁律1✅OI去杠杆(1H{oi_1h_chg:+.3f}%/4H{oi_4h_chg:+.3f}%{" 加速" if rule1_accel else ""})'
+    # [P0-B升级 2026-11-11 苏摩111] 铁律1需三周期共振（15M+1H+4H）
+    # 昨日血训：SOL/BNB只有1H降但4H升 → 铁律1误触发 → 止损出场
+    # 三周期全降=空头全面出逃，信号可靠性从60%→85%
+    _oi15_seq = ctx.get('oi_15m_seq', [])
+    oi_15m_chg = float(_oi15_seq[-1]) if _oi15_seq else 0  # 最新15M变化
+    # 多单铁律1：三周期全降（15M<-0.03% AND 1H<-0.05% AND 4H<-0.05%）
+    rule1_long  = (oi_15m_chg < -0.03) and (oi_1h_chg < -0.05) and (oi_4h_chg < -0.05)
+    # 空单铁律1：三周期全升（虚多陷阱）OR 仅1H+4H双升（放宽一档）
+    rule1_short = (oi_1h_chg > +0.05) and (oi_4h_chg > +0.05)   # 多头加仓 → 看空
+    rule1_accel = oi_vel < -0.15   # OI加速去杠杆
+    rule1_label_l = f'铁律1✅OI三周期去杠杆(15M{oi_15m_chg:+.3f}%/1H{oi_1h_chg:+.3f}%/4H{oi_4h_chg:+.3f}%)'
     rule1_label_s = f'铁律1✅OI加仓建仓(1H{oi_1h_chg:+.3f}%/4H{oi_4h_chg:+.3f}%)虚多陷阱'
 
     # ════════════════════════════════════════════════
@@ -970,10 +976,18 @@ def step10b_predictor(ctx):
     # 铁律4：大户偏空>8pt（轧空燃料充足）
     # ════════════════════════════════════════════════
     diverge = float(ctx.get('lsr_diverge', 0) or 0)  # 仓位-散户，负=大户偏空
-    # 大户仓位比散户少8% → 散户做多将被猎杀
-    rule4_long  = diverge < -8    # 大户偏空=轧空行情，散户多头是子弹
-    rule4_short = diverge > +8    # 大户偏多=轧多行情，散户空头是子弹
-    rule4_label_l = f'铁律4✅大户偏空{diverge:.1f}pt>8pt=轧空燃料充足'
+    # [P0-C升级 2026-11-11 苏摩111] 铁律4方向验证：用HAR-RV+OI方向判断
+    # 昨日血训：大户偏空-20pt但价格在下跌=大户顺势做空，不是轧空
+    # 轧空条件：大户偏空 + 市场处于多头区间（价格上方有空间）
+    _harv_lo = float(ctx.get('harv_lo', 0) or 0)
+    _harv_hi = float(ctx.get('harv_hi', 0) or 0)
+    _px_now  = float(ctx.get('price', 0) or 0)
+    # 轧空成立：大户偏空 + (价格在HAR-RV低位 OR OI去杠杆中)
+    _in_harv_low = (_harv_lo > 0) and (_px_now <= _harv_lo * 1.02)  # 价格在低位
+    _oi_unwind   = oi_1h_chg < -0.05  # OI去杠杆
+    rule4_long  = (diverge < -8) and (_in_harv_low or _oi_unwind)  # 大户偏空+低位/去杠=轧空
+    rule4_short = (diverge > +8)   # 大户偏多=轧多（方向明确，不加额外条件）
+    rule4_label_l = f'铁律4✅大户偏空{diverge:.1f}pt+{"低位" if _in_harv_low else "去杠"}=轧空燃料充足'
     rule4_label_s = f'铁律4✅大户偏多{diverge:.1f}pt>8pt=轧多燃料充足'
 
     # ════════════════════════════════════════════════

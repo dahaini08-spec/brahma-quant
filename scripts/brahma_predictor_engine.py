@@ -290,7 +290,13 @@ def calc_entry_zones(ctx: dict, direction: str) -> dict:
             'label': '短线(1H)',
             'entry_lo': round(px * 0.998, 1),
             'entry_hi': round(px * 1.001, 1),
-            'sl':       (lambda _swl=float(ctx.get('swing_low',0) or 0): (round(_swl - atr_1h * 0.2, 1) if _swl > 0 and _swl < px * 0.99 else round(px - atr_1h * 1.5, 1)))(),  # [P0-E] 结构位SL [2026-11-10 苏摩111]
+            'sl':       (lambda _swl=float(ctx.get('swing_low',0) or 0), _atr=atr_1h, _px=px: (
+                            # [P0-A修复 2026-11-11 苏摩111] SL=max(结构位, 1.5×ATR)
+                            # 昨日血训：BCH SL=0.74×ATR/SOL SL=0.46×ATR → 必死
+                            round(min(_swl - _atr * 0.1, _px - _atr * 1.5), 1)
+                            if _swl > 0 and _swl < _px * 0.99
+                            else round(_px - _atr * 1.5, 1)
+                        ))(),  # SL=min(结构位下方, entry-1.5×ATR) 取更远的那个
             'tp1':      round(liq_wall, 1) if liq_wall > px else round(px + atr_1h * 2, 1),
             'tp2':      round(swing_h, 1) if swing_h > px else 0,
             'note':     '顺势短线，目标清算墙'
