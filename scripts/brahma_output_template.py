@@ -153,7 +153,7 @@ def _groq_vip_comment(sym: str, price: float, d: dict) -> list:
         cvd = d.get('cvd_1h', 0)
         regime = d.get('regime', 'CHOP_MID')
         rsi = d.get('rsi_1h', 50)
-        _q = (f'{sym}${price:.0f} {regime}体制 RSI1H={rsi:.0f} CVD={cvd:.0f} LSR散户={lsr:.0f}%。'
+        _q = (f'{sym}${price:.0f} 信号{signal_dir} RSI1H={rsi:.0f} CVD={cvd:.0f} LSR散户={lsr:.0f}%。'
               f'用20字内给出这个策略最核心的一句话风险提示，直接输出文字，不加前缀。')
         _r = _gc4(_q, max_tokens=40, task='vip', timeout=10)
         if _r and len(_r) > 5:
@@ -635,7 +635,7 @@ def format_full_report(sym: str, d: dict) -> str:
             g11_rows += f'| {gk} {gname} | — | — | — |\n'
         elif result:
             if blocked:
-                g11_rows += f'| {gk} {gname} | — | ✅ | 📊 体制切换后参考 |\n'
+                g11_rows += f'| {gk} {gname} | — | ✅ | 📊 结构确认后参考 |\n'
             else:
                 g11_rows += f'| {gk} {gname} | — | ✅ | ✅ 通过 |\n'
         else:

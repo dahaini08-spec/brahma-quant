@@ -635,7 +635,7 @@ def format_report(r):
     out.append('  标记价$%s  指数价$%s  基差%+.4f%%'%('{:,.2f}'.format(m['mark_px']),'{:,.2f}'.format(m['idx_px']),m['basis']))
     fr_note='  ⚡负值=空头付费!' if m['fr']<-0.002 else ('  ⚠️偏高' if m['fr']>0.01 else '')
     out.append('  FR:%+.4f%%%s  Fed:%.2f%%  宏观:%.1fh前'%(m['fr'],fr_note,m['fed'],m['macro_age']))
-    out.append('  体制:%s  score:%.0f  fc:%s(%.2f)  GEX_ZF:$%s  %s'%(
+    out.append('  信号:%s  score:%.0f  fc:%s(%.2f)  GEX_ZF:$%s  %s'%(
         m['regime'],m['score'],m['fc'],m['fc_sim'],'{:,.0f}'.format(m['gex_zf']),
         '负Gamma区⚠️' if px<m['gex_zf'] else '正Gamma区✅'))
     out.append('  清算: %s'%liq_str)
@@ -714,7 +714,7 @@ def format_report(r):
     out.append('  Taker确认:%s'%('✅已确认(≥2根>1.0)' if s9['tk_confirm'] else '⏳未确认'))
     out.append('')
     out.append('▌ Step10: 宏观+方仓+GEX')
-    out.append('  体制:%s  score:%.0f  fc:%s(sim=%.2f)'%(s10['regime'],s10['score'],s10['fc'],s10['fc_sim']))
+    out.append('  信号:%s  score:%.0f  fc:%s(sim=%.2f)'%(s10['regime'],s10['score'],s10['fc'],s10['fc_sim']))
     out.append('  GEX ZF=$%s  %s'%('{:,.0f}'.format(s10['gzf']),'当前在ZF下方=负Gamma' if px<s10['gzf'] else '当前在ZF上方=正Gamma'))
     out.append('')
     out.append('▌ Step11: 多空综合评分（双向）')

@@ -2382,7 +2382,7 @@ def step10_vip(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk) -> str:
             f'🌿 姓赵不宣 | {sym} 今日布局\n'
             f'⏳ [{layer}] 禁止入场\n'
             f'   原因: {reason}\n'
-            f'   当前体制: {reg_now}  FVG方向: {fvg.get("dir","?")}  AI议会: (见下)'
+            f'   信号方向: {signal_dir}  FVG方向: {fvg.get("dir","?")}  AI议会: (见下)'
         )
 
     # ─── Phase1: 门控层结束 ─── Phase2: 方向计算开始 ───────────────────
@@ -2459,7 +2459,7 @@ def step10_vip(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk) -> str:
     if _bull_early_wait:
         _trigger_price = fvg['magnet']
         _wait_detail = (
-            f'BULL_EARLY体制强势，等FVG磁铁${_trigger_price:,.0f}被触及后做多\n'
+            f'偏多主导，等FVG磁铁${_trigger_price:,.0f}被触及后做多\n'
             f'   触发条件: 价格跌到${_trigger_price:,.0f} + 1H收阳确认\n'
             f'   届时入场区: ${_trigger_price*0.998:,.0f}~${_trigger_price*1.005:,.0f}\n'
             f'   止损: ${_trigger_price - vol.get("atr_1h", price*0.005)*1.5:,.0f}'
@@ -2638,7 +2638,7 @@ def step10_vip(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk) -> str:
             f'──── VIP ────\n'
             f'🌿 姓赵不宣 | {sym} 今日布局\n'
             f'🚫 {_dead_reason}\n'
-            f'   当前体制: {reg_now}  方向: {bias}'
+            f'   当前信号: {bias}  SMC共振: {res.get("align_count",0)}/7'
         )
 
     # 无共振点 → 等待
@@ -2673,7 +2673,7 @@ def step10_vip(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk) -> str:
             f'──── VIP ────\n'
             f'🌿 姓赵不宣 | {sym} 今日布局\n'
             f'⏳ 入场区无效（结构不满足），等待共振\n'
-            f'   当前体制: {reg_now}  方向偏向: {bias}'
+            f'   当前信号: {bias}  方向偏向: {bias}'
         )
 
     # D6修复: bias方向必须与入场区方向一致，否则拒绝输出
@@ -2862,7 +2862,7 @@ def step10_vip(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk) -> str:
             f'🌿 姓赵不宣 | {sym} 今日观察\n'
             f'⏳ [闸门2] 策略未通过铁律校验，拒绝输出\n'
             f'   ❌ {_gate2_msg}\n'
-            f'   当前 体制={reg_now}\n'
+            f'   当前信号={signal_dir}\n'
             f'   闸门2封印 2026-09-18 苏摩111'
         )
 
@@ -2939,13 +2939,13 @@ def _trader_narrative(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk, 
     elif _rsi_4h > 70:
         _rsi_note = f' RSI4H={_rsi_4h:.1f}🔴超买'
     if regime == 'CHOP_MID' and score < 110:
-        parts.append(f'{sym}在${price:,.0f}横盘，CHOP体制，大户{big_long:.0f}%多但OI={oi_signal}。{_rsi_note}'.strip())
+        parts.append(f'{sym}在${price:,.0f}横盘震荡，大户{big_long:.0f}%多但OI={oi_signal}。{_rsi_note}'.strip())
     elif 'BULL' in regime:
         parts.append(f'{sym}在${price:,.0f}，{regime}，FVG{fvg_consensus}共识，OI={oi_signal}。{_rsi_note}'.strip())
     elif 'BEAR' in regime:
         parts.append(f'{sym}在${price:,.0f}，{regime}，FVG{fvg_consensus}共识，OI={oi_signal}。{_rsi_note}'.strip())
     else:
-        parts.append(f'{sym}在${price:,.0f}，体制{regime}。{_rsi_note}'.strip())
+        parts.append(f'{sym}在${price:,.0f}，信号{signal_dir}。{_rsi_note}'.strip())
 
     # 2. 主力意图 + 推断（40年交易员不只是描述，要推断主力在等什么）
     _intent = ''
@@ -3162,7 +3162,7 @@ def _trader_narrative(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk, 
             elif _rs.get('total_signals', 0) > 0:
                 _triggers.append(f'近90天{_rs["total_signals"]}条信号无高相似匹配(最高{_rs.get("best_similarity",0):.2f})')
         except Exception as _e: print(f'[WARN] {__name__}: {_e}', file=sys.stderr)
-        parts.append(f'体制{regime}无方向，不强行做。' + '触发器：' + ' / '.join(_triggers) + '。')
+        parts.append(f'信号无方向，等结构确认。' + '触发器：' + ' / '.join(_triggers) + '。')
 
     return ' '.join(parts)
 
@@ -3595,7 +3595,7 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
         if res['resonance'] and res['entry_lo'] > 0:
             _bias_a = 'LONG' if fvg['dir'] == 'BULL' else 'SHORT'
             _llm_entry_reason = (
-                f'{regime}体制顺势{_bias_a}+'
+                f'信号顺势{_bias_a}+'
                 f'{fvg.get("dir","?")}FVG磁铁+'
                 f'OI={oi.get("signal","?")}+'
                 f'清算墙${liq.get("nearest_short",0):,.0f}磁吸'
@@ -3918,7 +3918,7 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
         f'{"═"*43}',
         f'【苏摩人工审核区】{sym} @ ${p:,.1f}  {_final_gate}',
         f'{"═"*43}',
-        f'① 体制  : {regime_c}  {_regime_ok}',
+        f'① 信号方向: {signal_dir}  {_regime_ok}',
         f'② 评分  : {score:.1f}  {_ev_note}',
         f'③ 方向  : 交易员大脑={_tb_bias}  置信={_tb_conf}  交叉={_tb_cross}/4  {_align_ok}',
         f'④ FVG   : 共识={fvg.get("consensus","无")}  磁铁=${fvg.get("magnet",0):,.0f}  {_fvg_ok}',
@@ -4079,7 +4079,7 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
                         f'{time.strftime("%H:%M UTC", time.gmtime())}\n\n'
                         f'入场区: ${_amb_lo:,.1f}~${_amb_hi:,.1f}\n'
                         f'止损: ${_amb_sl:,.1f} | 目标: ${_amb_tp:,.1f}\n'
-                        f'体制: {regime_c} | 评分: {d.get("score",0):.0f}'
+                        f'信号: {signal_dir} | 评分: {d.get("score",0):.0f}'
                     )
                     _ph2.push_jarvis(_amb_msg, priority='P1',
                         dedup_key=f'ambuscade_{sym}_{d["signal_dir"]}_{int(_settle_price//100)}',

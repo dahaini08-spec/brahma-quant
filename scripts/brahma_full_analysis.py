@@ -2070,7 +2070,7 @@ def format_report(result: dict, verbose: bool = False) -> str:
     # 接入位置：format_report末尾，generate_vip之后，return之前
     try:
         lines.append(f"\n{'━'*55}")
-        lines.append(f"[v5.0] 三角共振验证 + 体制门控状态")
+        lines.append(f"[v5.0] 三角共振验证 + 铁律4条状态")
         lines.append(f"{'━'*55}")
         for _sym in result.get('symbols', list(ctxs.keys())):
             _ctx = ctxs.get(_sym, {})

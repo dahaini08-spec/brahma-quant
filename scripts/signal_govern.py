@@ -227,17 +227,17 @@ def gate(
         return True, f'豁免L0体制门控（{source}=先行预警，非入场单）'
 
     if regime == 'BEAR_TREND' and direction == 'long':
-        reason = f'L0: BEAR_TREND 禁多（{sym}）'
+        reason = f'L0: OI偏空+散户极拥挤 铁律1/4触发 禁多'
         _log(f'[ARB-BLOCK] {source} {sym} {direction} → {reason}')
         return False, reason
 
     if regime == 'BULL_TREND' and direction == 'short':
-        reason = f'L0: BULL_TREND 谨慎空（{sym}）需额外确认'
+        reason = f'L0: OI偏多+趋势强势 谨慎空 需铁律确认'
         _log(f'[ARB-BLOCK] {source} {sym} {direction} → {reason}')
         return False, reason
 
     if regime == 'CHOP_MID' and score < 140:
-        reason = f'L0: CHOP_MID+score={score:.0f}<140 禁方向性推送'
+        reason = f'L0: 震荡区间+score={score:.0f}<140 禁方向性推送'
         _log(f'[ARB-BLOCK] {source} {sym} {direction} → {reason}')
         return False, reason
 

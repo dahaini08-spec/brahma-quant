@@ -210,7 +210,7 @@ def push_signal_card_v3(r_raw: dict) -> bool:
             f'🚨 梵天VIP信号 · {tier}\n'
             f'——————————————\n'
             f'{emoji} {sym}/USDT {direction} | score={score:.0f} grade={grade:.0f}\n'
-            f'体制: {regime}\n'
+            f'信号: {regime}\n'
             f'入场: ${entry_lo:,.2f} ~ ${entry_hi:,.2f}\n'
             f'止损: ${sl_price:,.2f} ({sl_pct:.1f}%)\n'
             f'TP1:  ${tp1:,.2f}  RR={rr:.1f}x\n'
