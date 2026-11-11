@@ -5029,14 +5029,23 @@ def main():
                 _lines.append(f'{_icon} {_s}: {_regime} score={_score:.0f} {_action_tag} {_liq_str}'.strip())
                 _all_scores_v2 = _all_scores_v2 if '_all_scores_v2' in dir() else []
                 _all_scores_v2.append(_score)
-            # [P1修复 2026-10-28 苏摩111] score=0时跳过推送（数据未就绪）
+            # [修复 2026-11-11 苏摩111] score<10时仍推送Gate1拒绝原因，不静默
+            _lines.append(f'耗时{_elapsed_s:.0f}s | 下次: {symbols[0] if symbols else "BTC"} brahma_cpu :04')
             if not _all_scores_v2 or max(_all_scores_v2) < 10:
-                print(f'[auto_analysis] score全部<10，跳过推送', file=sys.stderr)
-            else:
-              _lines.append(f'耗时{_elapsed_s:.0f}s | 下次: {symbols[0] if symbols else "BTC"} brahma_cpu :04')
-              _ph.push_jarvis('\n'.join(_lines), priority='P3',
+                _lines.append('⚠️ 注意: score<10 Gate1数据门控拒绝 → PNG图为实时数据，文字分析待下次刷新')
+                print(f'[auto_analysis] score<10但仍推送摘要', file=sys.stderr)
+            _ph.push_jarvis('\n'.join(_lines), priority='P3',
                 dedup_key=f'auto_analysis_{_summary.get("ts_utc","")[:13]}',
                 dedup_ttl=3300)
+            # [修复 2026-11-11 苏摩111] full_reports完整分析推送（Gate1拒绝时也执行）
+            _fr_dict = _summary.get('full_reports', {})
+            for _fs in symbols:
+                _fr_text = _fr_dict.get(_fs, '')
+                if _fr_text and len(_fr_text) > 100:
+                    _ph.push_jarvis(_fr_text, priority='P2', source='full_analysis', sym=_fs,
+                        dedup_key=f'full_report_{_fs}_{_summary.get("ts_utc","")[:13]}',
+                        dedup_ttl=3300)
+                    print(f'[auto_analysis] {_fs} full_report推送({len(_fr_text)}字) ✅', file=sys.stderr)
             print(f'[auto_analysis] 摘要推送苏摩 ✅', file=sys.stderr)
         except Exception as _push_e:
             print(f'[auto_analysis] 摘要推送失败: {_push_e}', file=sys.stderr)
@@ -5130,10 +5139,17 @@ def main():
             _ty=76+390+16
             _rect(20,_ty,_W-40,200)
             _txt(30,_ty+12,'Step11 · Three-Party Final Decision',_fn_med,'#e5e7eb')
+            # [修复 2026-11-11 苏摩111] 三方决策从brahma_state实时读取，废弃硬编码
+            def _get_verdict_line(st, sym):
+                _vd=st.get('step11_verdict','WAIT'); _sc=float(st.get('confluence_score',0))
+                _oi=str(st.get('oi_signal',st.get('oi_direction','?')))
+                _dir=st.get('signal_dir','?')
+                _lc=int(st.get('iron_long_count',0)); _sc2=int(st.get('iron_short_count',0))
+                return f'{sym}: {_vd} | 铁律多{_lc}/4空{_sc2}/4 | OI={_oi} | score={_sc:.0f}'
             _decisions=[
-                ('Quant:','BTC OI-CVD diverge [WAIT] / ETH OI+CVD aligned SHORT','#6b7280'),
-                ('Damo:','BTC Gate4 2/7 blocked / ETH Gate5 Plan-A score<75','#f59e0b'),
-                ('Trader:','BTC wait $86k/$83k break / ETH wait $2732-$2740 entry','#10b981'),
+                ('Quant:',_get_verdict_line(_btc_st,'BTC')+' / '+_get_verdict_line(_eth_st,'ETH'),'#6b7280'),
+                ('Damo:', f'BTC score={float(_btc_st.get("confluence_score",0)):.0f} align={_btc_st.get("align_count",0)}/7 / ETH score={float(_eth_st.get("confluence_score",0)):.0f}','#f59e0b'),
+                ('Trader:',f'BTC verdict={_btc_st.get("step11_verdict","WAIT")} / ETH verdict={_eth_st.get("step11_verdict","WAIT")} | 实时价位见下','#10b981'),
             ]
             _dy=_ty+40
             for _rl,_dc,_cc in _decisions:
@@ -5146,12 +5162,25 @@ def main():
             _rect(20,_vy,_W-40,130)
             _txt(30,_vy+10,'VIP Strategy · ZhaoZhiXuan Standard Format',_fn_med,'#e5e7eb')
             _btc_p2=float(_btc_st.get('price',0)); _eth_p2=float(_eth_st.get('price',0))
-            _vlines=[
-                f'BTC ${_btc_p2:,.0f}  No position | Wait $86,436 short / $83,047 long',
-                f'ETH ${_eth_p2:,.0f}  SHORT entry $2,732~$2,740 | SL $2,795 | TP $2,633',
-                f'RR 2.17  |  FVG BEAR + CVD-432 + OI SHORT_BUILD + Hurst 0.717',
-                f'Plan-A active: CHOP+Hurst>0.65 gate unlocked (need score>=40)',
-            ]
+            # [修复 2026-11-11 苏摩111] VIP价位从brahma_state实时读取
+            def _vip_line(st, sym, px):
+                _swl=float(st.get('swing_low', px*0.98))
+                _swh=float(st.get('swing_high', px*1.02))
+                _a1h=float(st.get('atr_1h', px*0.005))
+                _lw=float(st.get('liq_short', _swh*1.015))
+                _lp=float(st.get('liq_long', _swl*0.985))
+                _sl_l=round(_swl-_a1h*1.5, 0 if px>1000 else 2)
+                _sl_s=round(_swh+_a1h*1.5, 0 if px>1000 else 2)
+                _rr_l=round((_lw-_swl)/(_swl-_sl_l),1) if _swl>_sl_l else 0
+                _rr_s=round((_swh-_lp)/(_sl_s-_swh),1) if _sl_s>_swh and _swh>_lp else 0
+                _vd=st.get('step11_verdict','WAIT')
+                f0=0 if px>1000 else 2
+                return (f'{sym} ${px:,.{f0}f} | {_vd} | SwH${_swh:,.{f0}f} SwL${_swl:,.{f0}f}',
+                        f'  多: 触发${_swl:,.{f0}f}→SL${_sl_l:,.{f0}f} TP${_lw:,.{f0}f} RR={_rr_l}',
+                        f'  空: 触发${_swh:,.{f0}f}→SL${_sl_s:,.{f0}f} TP${_lp:,.{f0}f} RR={_rr_s}')
+            _bl1,_bl2,_bl3=_vip_line(_btc_st,'BTC',_btc_p2)
+            _el1,_el2,_el3=_vip_line(_eth_st,'ETH',_eth_p2)
+            _vlines=[_bl1, _bl2, _el1, _el2]
             _vly=_vy+34
             for _vl in _vlines:
                 _txt(30,_vly,_vl,_fn_xs,'#d1fae5')

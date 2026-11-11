@@ -48,7 +48,7 @@ def refresh_all(symbols=None):
     # ── CVD 刷新（Taker近似注入）──
     for sym in symbols:
         s = sym + 'USDT'
-        cvd_path = DATA / f'cvd_realtime_{s}.json'
+        cvd_path = DATA / f'cvd_realtime_{s.lower()}.json'  # [修复 2026-11-11] 统一小写匹配Gate1
         try:
             tk = requests.get(f'{FAPI}/futures/data/takerlongshortRatio?symbol={s}&period=5m&limit=24', timeout=5).json()
             ratios = [float(x['buySellRatio']) for x in tk]
