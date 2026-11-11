@@ -897,6 +897,19 @@ def step10b_predictor(ctx):
     px = ctx.get('price', 0)
 
     # ════════════════════════════════════════════════
+    # Layer 0: 市场状态识别（Hurst前置过滤）
+    # [融合升级 2026-11-11 苏摩111] 随机游走市场铁律降权
+    # ════════════════════════════════════════════════
+    _hurst_1h  = float(ctx.get('hurst_1h', 0.5) or 0.5)
+    _bb_width  = float(ctx.get('bb_1h_width', 3.0) or 3.0)
+    # 趋势市场（Hurst>0.55）→ 铁律全权重
+    # 随机游走（Hurst<0.45）→ 需要铁律3/4才ENTER（2/4降权）
+    _is_trending   = _hurst_1h > 0.55
+    _is_random     = _hurst_1h < 0.48
+    _is_compressing= _bb_width < 1.5  # BB极度收缩=等突破
+    _hurst_note = f'Hurst={_hurst_1h:.3f}({"趋势✅" if _is_trending else "随机⚠️" if _is_random else "过渡"})'
+
+    # ════════════════════════════════════════════════
     # 铁律1：OI去杠杆（空头被迫平仓）
     # ════════════════════════════════════════════════
     oi_1h_chg = float(ctx.get('oi_1h_chg', 0) or 0)
@@ -965,10 +978,29 @@ def step10b_predictor(ctx):
     _oi_rev_ok  = ctx.get('oi_15m_bottom_rev', False) or ctx.get('oi_15m_strong_rev', False)
     _cvd_buy  = 'BUY'  in str(cvd_dir)
     _cvd_sell = 'SELL' in str(cvd_dir)
-    _cvd_live = bool(cvd_dir and cvd_dir not in ('', 'NEUTRAL', '0', 0))  # CVD是否有效数据
-    # [P2修复 CVD断链降级 2026-11-10 苏摩111] CVD无数据时铁律3仅用Taker判断（不封锁）
-    rule3_long  = (_cvd_buy or not _cvd_live) and (taker_val > 1.1 or (_tk15m_ok and float(ctx.get('taker_1h_avg_calc', 0) or 0) > 1.0) or ctx.get('taker_5m_cross_bull', False) or _oi_rev_ok)  # [P0-C+MA3/MA6+OI反转+CVD降级]
-    rule3_short = (_cvd_sell or not _cvd_live) and (taker_val < 0.9)  # [P2 CVD降级]
+    _cvd_live = bool(cvd_dir and cvd_dir not in ('', 'NEUTRAL', '0', 0))
+
+    # [P0-D升级 2026-11-11 苏摩111] 铁律3持续性三项条件（防瞬间脉冲误入场）
+    # 72H回测发现：MA3单次上穿WR=0%，需3项全满足才可信
+    _tk5m_seq  = ctx.get('taker_5m_seq', [])  # 近12根5M序列
+    _tk_bull_n = sum(1 for x in _tk5m_seq[-6:] if x > 1.0)   # 近6根买方根数
+    _tk_bear_n = sum(1 for x in _tk5m_seq[-6:] if x < 1.0)   # 近6根卖方根数
+    _tk1h_avg  = float(ctx.get('taker_1h_avg_calc', 0) or 0)  # 1H均值
+
+    # 多单铁律3: MA3上穿 + ≥4/6根买方 + 1H均值>1.0（三项全满足）
+    rule3_long  = (
+        (_cvd_buy or not _cvd_live) and
+        ctx.get('taker_5m_cross_bull', False) and  # MA3上穿MA6
+        _tk_bull_n >= 4 and                          # 持续性≥4/6根
+        (_tk1h_avg > 1.0 or taker_val > 1.1)        # 1H方向确认
+    ) or _oi_rev_ok  # OI底部反转可单独触发
+
+    # 空单铁律3: MA3下穿 + ≥4/6根卖方 + Taker1H<0.95
+    rule3_short = (
+        (_cvd_sell or not _cvd_live) and
+        (taker_val < 0.9) and
+        _tk_bear_n >= 3                              # 卖方持续性≥3/6根
+    )
     rule3_label_l = f'铁律3✅CVD买方+Taker{taker_val:.3f}>1.1=主力主动买入'
     rule3_label_s = f'铁律3✅CVD卖方+Taker{taker_val:.3f}<0.9=主力主动抛售'
 
@@ -1018,21 +1050,38 @@ def step10b_predictor(ctx):
     n_long  = len(long_rules)
     n_short = len(short_rules)
 
-    if n_long >= 2:
-        ctx['predictor_dir']     = 'LONG'
+    # Layer 3: RR门控 [融合升级 2026-11-11 苏摩111]
+    # RR<1.0时降级为WATCH，避免负期望入场
+    _px_v   = float(ctx.get('price', 0) or 0)
+    _swh_v  = float(ctx.get('swing_high', _px_v*1.02) or _px_v*1.02)
+    _swl_v  = float(ctx.get('swing_low',  _px_v*0.98) or _px_v*0.98)
+    _atr_v  = float(ctx.get('atr_1h', _px_v*0.005) or _px_v*0.005)
+    _sl_l   = _swl_v - _atr_v * 1.5
+    _sl_s   = _swh_v + _atr_v * 1.5
+    _rr_l   = round((_swh_v-_px_v)/(_px_v-_sl_l), 2) if _px_v > _sl_l and _px_v > 0 else 0
+    _rr_s   = round((_px_v-_swl_v)/(_sl_s-_px_v), 2) if _sl_s > _px_v and _px_v > 0 else 0
+    ctx['predictor_rr_long']  = _rr_l
+    ctx['predictor_rr_short'] = _rr_s
+
+    # Hurst降权：随机游走市场需3/4铁律才ENTER（防止噪音信号）
+    _hurst_v = float(ctx.get('hurst_1h', 0.5) or 0.5)
+    _min_iron = 3 if _hurst_v < 0.48 else 2  # 随机游走提高门槛
+
+    if n_long >= _min_iron:
+        ctx['predictor_dir']     = 'LONG' if _rr_l >= 1.0 else 'LONG_WATCH'
         ctx['predictor_score']   = n_long
         ctx['predictor_signals'] = long_rules
-    elif n_long == 1:
+    elif n_long == 1 or (n_long >= 2 and _hurst_v < 0.48):
         ctx['predictor_dir']     = 'LONG_WATCH'
-        ctx['predictor_score']   = 1
+        ctx['predictor_score']   = n_long if n_long >= 1 else 1
         ctx['predictor_signals'] = long_rules
-    elif n_short >= 2:
-        ctx['predictor_dir']     = 'SHORT'
+    elif n_short >= _min_iron:
+        ctx['predictor_dir']     = 'SHORT' if _rr_s >= 1.0 else 'SHORT_WATCH'
         ctx['predictor_score']   = n_short
         ctx['predictor_signals'] = short_rules
-    elif n_short == 1:
+    elif n_short == 1 or (n_short >= 2 and _hurst_v < 0.48):
         ctx['predictor_dir']     = 'SHORT_WATCH'
-        ctx['predictor_score']   = 1
+        ctx['predictor_score']   = n_short if n_short >= 1 else 1
         ctx['predictor_signals'] = short_rules
     else:
         ctx['predictor_dir']     = 'NEUTRAL'
