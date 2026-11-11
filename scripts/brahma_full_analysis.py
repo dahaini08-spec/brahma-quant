@@ -941,8 +941,17 @@ def step10b_predictor(ctx):
     _pool = float(ctx.get('liq_pool', 0) or 0)
     _px   = float(ctx.get('price', 1))
     _pool_dist = (_px - _pool) / _px if _pool > 0 else -1
-    rule2_long  = pool_breached or (_pool_dist >= 0 and _pool_dist < 0.001)  # 池穿了或<0.1%触发 [P0-A 2026-11-10 苏摩111]
-    rule2_label = f'铁律2✅清算池砸穿=止损清洗完毕→反弹磁铁${liq_wall:,.0f}(+{wall_dist:.1f}%)'
+    # [P0-E 2026-11-11 苏摩111] 铁律2精确化：严格砸穿≥0.1%，拒绝"刚好触碰"
+    # 昨日BNB/BCH/SOL/ETH: 24H低=SwL（相等），旧逻辑✅触发但不是真砸穿
+    _sw_low_ctx  = float(ctx.get('swing_low', 0) or 0)
+    _24h_low_ctx = float(ctx.get('price_low_24h', ctx.get('price', 0)) or 0)
+    # 方案A: 价格真正跌破Swing Low超过0.1%
+    _swl_pierce  = (_sw_low_ctx > 0 and _24h_low_ctx < _sw_low_ctx * 0.999)
+    # 方案B: heatmap清算池被穿（原逻辑保留，但严格化）
+    _pool_strict = pool_breached and _pool_dist >= 0.001  # 至少穿过0.1%
+    rule2_long   = _swl_pierce or _pool_strict
+    _pierce_pct  = round((_sw_low_ctx - _24h_low_ctx) / _sw_low_ctx * 100, 4) if _sw_low_ctx > 0 else 0
+    rule2_label  = f'铁律2✅清算池砸穿({_pierce_pct:.3f}%)=止损清洗完毕→反弹磁铁${liq_wall:,.0f}(+{wall_dist:.1f}%)'
 
     # ════════════════════════════════════════════════
     # 铁律3：CVD买方 + Taker>1.1（主力主动买入）
@@ -988,19 +997,37 @@ def step10b_predictor(ctx):
     _tk1h_avg  = float(ctx.get('taker_1h_avg_calc', 0) or 0)  # 1H均值
 
     # 多单铁律3: MA3上穿 + ≥4/6根买方 + 1H均值>1.0（三项全满足）
-    rule3_long  = (
-        (_cvd_buy or not _cvd_live) and
-        ctx.get('taker_5m_cross_bull', False) and  # MA3上穿MA6
-        _tk_bull_n >= 4 and                          # 持续性≥4/6根
-        (_tk1h_avg > 1.0 or taker_val > 1.1)        # 1H方向确认
-    ) or _oi_rev_ok  # OI底部反转可单独触发
+    # [P0-G升级 2026-11-11 苏摩111] 铁律3三级持续性（6/12/24根）
+    # 验证发现：单次MA3上穿WR=0%，需多时框持续确认
+    _tk5m_full = ctx.get('taker_5m_seq', [])          # 完整5M序列
+    _bull_n6   = sum(1 for x in _tk5m_full[-6:]  if x > 1.0) if _tk5m_full else 0
+    _bull_n12  = sum(1 for x in _tk5m_full[-12:] if x > 1.0) if len(_tk5m_full)>=12 else 0
+    _bull_n24  = sum(1 for x in _tk5m_full[-24:] if x > 1.0) if len(_tk5m_full)>=24 else 0
+    _bear_n6   = sum(1 for x in _tk5m_full[-6:]  if x < 1.0) if _tk5m_full else 0
+    _ma3_v = float(ctx.get('taker_ma3', 1.0) or 1.0)
+    _ma6_v = float(ctx.get('taker_ma6', 1.0) or 1.0)
+    _ma12_v= round(sum(_tk5m_full[-12:])/12,4) if len(_tk5m_full)>=12 else _ma6_v
+    _ma24_v= round(sum(_tk5m_full[-24:])/24,4) if len(_tk5m_full)>=24 else _ma12_v
 
-    # 空单铁律3: MA3下穿 + ≥4/6根卖方 + Taker1H<0.95
+    # 三级判断
+    _lvl1 = (_ma3_v > _ma6_v*1.05) and (_bull_n6  >= 4)   # 短期(30min): MA3上穿+4/6根
+    _lvl2 = (_ma6_v > _ma12_v*1.0) and (_bull_n12 >= 8)   # 中期(1H):  MA6>MA12+8/12根
+    _lvl3 = (_ma12_v> _ma24_v*1.0) and (_bull_n24 >= 14) and (_tk1h_avg > 1.0)  # 长期(2H)
+
+    # 多单铁律3: ≥2级满足 OR OI底部反转（独立触发）
+    _lvl_sum = sum([_lvl1, _lvl2, _lvl3])
+    rule3_long  = (
+        (_cvd_buy or not _cvd_live) and _lvl_sum >= 2
+    ) or _oi_rev_ok
+
+    # 空单铁律3: MA3下穿 + ≥4/6根卖方 + Taker1H<0.95（保持原标准）
     rule3_short = (
         (_cvd_sell or not _cvd_live) and
-        (taker_val < 0.9) and
-        _tk_bear_n >= 3                              # 卖方持续性≥3/6根
+        (_ma3_v < _ma6_v*0.95) and
+        _bear_n6 >= 4 and
+        _tk1h_avg < 0.95
     )
+    _r3_note = f'级别{_lvl_sum}/3({("短" if _lvl1 else "")+("中" if _lvl2 else "")+("长" if _lvl3 else "")})'
     rule3_label_l = f'铁律3✅CVD买方+Taker{taker_val:.3f}>1.1=主力主动买入'
     rule3_label_s = f'铁律3✅CVD卖方+Taker{taker_val:.3f}<0.9=主力主动抛售'
 
@@ -1050,18 +1077,35 @@ def step10b_predictor(ctx):
     n_long  = len(long_rules)
     n_short = len(short_rules)
 
-    # Layer 3: RR门控 [融合升级 2026-11-11 苏摩111]
-    # RR<1.0时降级为WATCH，避免负期望入场
+    # Layer 3: 动态RR门控 [P0-F升级 2026-11-11 苏摩111]
+    # 旧: 目标=SwH（固定），止损=SwL-1.5ATR → RR系统性偏低0.5~0.8
+    # 新: 目标=下一清算密集区（动态） 止损=SwL-0.5ATR（结构失效确认位）
     _px_v   = float(ctx.get('price', 0) or 0)
     _swh_v  = float(ctx.get('swing_high', _px_v*1.02) or _px_v*1.02)
     _swl_v  = float(ctx.get('swing_low',  _px_v*0.98) or _px_v*0.98)
     _atr_v  = float(ctx.get('atr_1h', _px_v*0.005) or _px_v*0.005)
-    _sl_l   = _swl_v - _atr_v * 1.5
-    _sl_s   = _swh_v + _atr_v * 1.5
-    _rr_l   = round((_swh_v-_px_v)/(_px_v-_sl_l), 2) if _px_v > _sl_l and _px_v > 0 else 0
-    _rr_s   = round((_px_v-_swl_v)/(_sl_s-_px_v), 2) if _sl_s > _px_v and _px_v > 0 else 0
-    ctx['predictor_rr_long']  = _rr_l
-    ctx['predictor_rr_short'] = _rr_s
+    _liq_wall_v = float(ctx.get('liq_wall', 0) or 0)
+    # 动态目标：清算墙 > SwH > 当前价×1.02（优先级）
+    _dyn_tp_l = (_liq_wall_v if (_liq_wall_v > _px_v and _liq_wall_v < _px_v*1.08)
+                 else (_swh_v if _swh_v > _px_v else _px_v*1.03))
+    _dyn_tp_s = (_swl_v if _swl_v < _px_v else _px_v*0.97)
+    # 动态止损：结构失效位（SwL破位后ATR×0.5确认）
+    _dyn_sl_l = round(_swl_v - _atr_v * 0.5, 2)   # 比1.5ATR更近，但结构更清晰
+    _dyn_sl_s = round(_swh_v + _atr_v * 0.5, 2)
+    # SL距离ATR验证（≥1.0×ATR才有意义）
+    _sl_l_atr = round((_px_v - _dyn_sl_l) / _atr_v, 2) if _atr_v > 0 else 0
+    _sl_s_atr = round((_dyn_sl_s - _px_v) / _atr_v, 2) if _atr_v > 0 else 0
+    # 若动态SL<1.0×ATR，回退到1.5×ATR（P0-A保底）
+    if _sl_l_atr < 1.0: _dyn_sl_l = round(_px_v - _atr_v*1.5, 2)
+    if _sl_s_atr < 1.0: _dyn_sl_s = round(_px_v + _atr_v*1.5, 2)
+    _rr_l = round((_dyn_tp_l-_px_v)/(_px_v-_dyn_sl_l), 2) if _px_v > _dyn_sl_l and _px_v > 0 else 0
+    _rr_s = round((_px_v-_dyn_tp_s)/(_dyn_sl_s-_px_v), 2) if _dyn_sl_s > _px_v and _px_v > 0 else 0
+    ctx['predictor_rr_long']   = _rr_l
+    ctx['predictor_rr_short']  = _rr_s
+    ctx['predictor_tp_long']   = _dyn_tp_l
+    ctx['predictor_tp_short']  = _dyn_tp_s
+    ctx['predictor_sl_long']   = _dyn_sl_l
+    ctx['predictor_sl_short']  = _dyn_sl_s
 
     # Hurst降权：随机游走市场需3/4铁律才ENTER（防止噪音信号）
     _hurst_v = float(ctx.get('hurst_1h', 0.5) or 0.5)
