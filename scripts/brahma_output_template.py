@@ -1075,6 +1075,99 @@ def format_full_report(sym: str, d: dict) -> str:
             '```',
         ]
 
+    # ══ [v5.0 2026-11-11 苏摩111] 三角共振验证 + 铁律P0-E/P0-G + 拒绝原因 ══
+    # 接入位置：format_full_report末尾，return之前
+    try:
+        _p   = d.get('price', 0)
+        _atr = float(d.get('atr_1h', 0) or 0)
+        _ret = float(d.get('lsr_retail', 50) or 50)
+        _bp  = float(d.get('lsr_big_pos', d.get('lsr_big_acct', _ret)) or _ret)
+        _dp  = round(_bp - _ret, 1)
+        _lw  = float(d.get('liq_short', 0) or d.get('liq_wall', 0) or 0)
+        _lp  = float(d.get('liq_long', 0) or d.get('liq_pool', 0) or 0)
+        _o1h = float(d.get('oi_1h_chg', 0) or 0)
+        _o4h = float(d.get('oi_4h_chg', 0) or 0)
+        _swl = float(d.get('swing_low', _p * 0.98) or _p * 0.98)
+        _swh = float(d.get('swing_high', _p * 1.02) or _p * 1.02)
+        _l24 = float(d.get('low_24h', _swl) or _swl)
+        _h24 = float(d.get('high_24h', _swh) or _swh)
+        _fr  = float(d.get('fr', 0) or 0)
+        _rsi1h = float(d.get('rsi_1h', 50) or 50)
+        _hurst = float(d.get('hurst', 0.5) or 0.5)
+        _score = float(d.get('confluence_score', d.get('score_final', 0)) or 0)
+        _verdict = d.get('step11_verdict', 'WAIT')
+        _regime  = d.get('regime', 'CHOP_MID')
+        _fmt0    = 0 if sym == 'BTC' else 2
+        _min_iron = 3 if _hurst < 0.48 else 2
+
+        lines.append(f"\n{'━'*55}")
+        lines.append(f"[v5.0 三角共振验证 | 铁律P0-E/P0-G | 拒绝原因]")
+        lines.append(f"{'━'*55}")
+
+        # ── 三角共振A/B/C ──
+        _A_ok = _ret > 75 and _dp < -8
+        _B_ok = (_lw > _p and (_lw-_p)/_p < 0.03) or (_lp > 0 and abs(_lp-_p)/_p < 0.02)
+        _C_ok = (_o1h > 0.05 and _o4h > 0.05) or (_o1h < -0.05 and _o4h < -0.05)
+        _tri  = sum([_A_ok, _B_ok, _C_ok])
+        _tri_lbl = "三维全亮⚡极强WR>65%" if _tri==3 else ("双维✅标准信号" if _tri==2 else ("单维⚠️等待" if _tri==1 else "零维❌不入场"))
+        _A_lbl = f"散户{_ret:.0f}%{'极拥挤✅' if _ret>75 else ''}×大户{_dp:+.1f}pt={'猎杀前夜🔴' if _A_ok else '中性'}"
+        _B_lbl = f"墙${_lw:,.{_fmt0}f}(+{round((_lw-_p)/_p*100,2):.2f}%){'触发区✅' if _lw>_p and (_lw-_p)/_p<0.03 else ''}" if _lw>_p else "清算数据待刷新"
+        if _lp > 0 and _lp < _p: _B_lbl += f" 池${_lp:,.{_fmt0}f}({round((_lp-_p)/_p*100,2):.2f}%)✅"
+        _oi_sig = "BEAR_BUILD🔴" if _o1h>0.05 and _o4h>0.05 else ("LONG_UNWIND🟢" if _o1h<-0.05 and _o4h<-0.05 else "MIXED⚪")
+        _C_lbl = f"OI:{_oi_sig} 1H={_o1h:+.4f}% 4H={_o4h:+.4f}%"
+        lines.append(f"三角共振({_tri}/3) → {_tri_lbl}")
+        lines.append(f"  A[聪明钱S1]: {_A_lbl}")
+        lines.append(f"  B[清算地图S2]: {_B_lbl}")
+        lines.append(f"  C[OI行为S6]:  {_C_lbl}")
+
+        # ── 铁律P0-E 砸穿≥0.1%验证 ──
+        _breach = round((_swl - _l24) / _swl * 100, 4) if _swl > 0 else 0
+        _r2_ok  = _l24 < _swl * 0.999
+        lines.append(f"\n[铁律P0-E 砸穿≥0.1%] SwL${_swl:,.{_fmt0}f} 24H低${_l24:,.{_fmt0}f}")
+        lines.append(f"  砸穿={_breach:.4f}% {'✅已触发' if _r2_ok else f'❌需≥0.1% 差{round(_swl*0.001-(_swl-_l24),2):.2f}点'}")
+
+        # ── 铁律P0-G Taker三级验证 ──
+        _tk1h = float(d.get('taker_1h', 1.0) or 1.0)
+        _tk4h = float(d.get('taker_4h', 1.0) or 1.0)
+        _tk15m = float(d.get('taker_15m', 1.0) or 1.0)
+        _tk_bull = sum(1 for x in [_tk1h, _tk4h, _tk15m] if x > 1.05)
+        _tk_bear = sum(1 for x in [_tk1h, _tk4h, _tk15m] if x < 0.95)
+        lines.append(f"[铁律P0-G Taker三级] 15M={_tk15m:.3f} 1H={_tk1h:.3f} 4H={_tk4h:.3f}")
+        lines.append(f"  多信号={_tk_bull}/3 空信号={_tk_bear}/3 {'✅铁律3触发' if _tk_bull>=2 or _tk_bear>=2 else '❌等待方向性确认'}")
+
+        # ── SL/TP价位来源（P0-A铁律） ──
+        _sl_l = round(_swl - _atr*1.5, _fmt0)
+        _sl_s = round(_swh + _atr*1.5, _fmt0)
+        _tp_l = _lw if _lw > _p else _swh
+        _tp_s = _lp if _lp > 0 and _lp < _p else _swl
+        _rr_l = round((_tp_l-_p)/(_p-_sl_l),2) if _p>_sl_l and _p<_tp_l else 0
+        _rr_s = round((_p-_tp_s)/(_sl_s-_p),2) if _sl_s>_p and _p>_tp_s else 0
+        lines.append(f"\n[P0-A SL铁律 1.5×ATR={round(_atr*1.5,2):.2f}点]")
+        lines.append(f"  多: 入场区${_swl:,.{_fmt0}f} SL${_sl_l:,.{_fmt0}f}(SwL-1.5×ATR) TP${_tp_l:,.{_fmt0}f} RR={_rr_l}{'✅' if _rr_l>=1.0 else '❌'}")
+        lines.append(f"  空: 入场区${_swh:,.{_fmt0}f} SL${_sl_s:,.{_fmt0}f}(SwH+1.5×ATR) TP${_tp_s:,.{_fmt0}f} RR={_rr_s}{'✅' if _rr_s>=1.0 else '❌'}")
+
+        # ── ⚠️ 系统拒绝入场原因（v5.0核心） ──
+        _reject = []
+        _miss_oi = []
+        _o15m = float(d.get('oi_15m_chg', 0) or 0)
+        if _o15m >= -0.03: _miss_oi.append(f"15M={_o15m:+.4f}%")
+        if _o1h >= -0.05:  _miss_oi.append(f"1H={_o1h:+.4f}%")
+        if _o4h >= -0.05:  _miss_oi.append(f"4H={_o4h:+.4f}%")
+        if _miss_oi: _reject.append(f"铁律1(OI三周期)未触发: {' / '.join(_miss_oi)} 需<-0.05%")
+        if not _r2_ok: _reject.append(f"铁律2(砸穿≥0.1%)未触发: {_breach:.4f}%需≥0.1%")
+        if _dp >= -8:  _reject.append(f"铁律4(大户分歧)未触发: 仓位分歧={_dp:+.1f}pt需<-8pt")
+        if _rr_l < 1.0 and _rr_s < 1.0: _reject.append(f"RR不足: 多={_rr_l}❌ 空={_rr_s}❌ 中间区域0EV")
+        if 'CHOP' in _regime and _score < 140: _reject.append(f"体制门控: {_regime}+score={_score:.0f}<140 自动信号禁止")
+        lines.append(f"\n⚠️ 系统拒绝入场原因({len(_reject)}条):")
+        if _reject:
+            for _r in _reject: lines.append(f"  × {_r}")
+        else:
+            lines.append(f"  ✅ 无拒绝原因 → 等触发价到位即可入场")
+        lines.append(f"★ 最终裁决: {_verdict} | 铁律门槛={_min_iron}/4 | 三角共振={_tri}/3")
+    except Exception as _v5e:
+        lines.append(f"[WARN] v5.0三角共振注入失败: {_v5e}")
+
+
     return '\n'.join(lines)
 
 
