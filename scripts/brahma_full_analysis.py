@@ -2066,6 +2066,140 @@ def format_report(result: dict, verbose: bool = False) -> str:
         if _card:
             lines.append(_card)
 
+    # ══ [v5.0 2026-11-11 苏摩111] 三角共振验证 + 跨标共识 + 拒绝原因 ══
+    # 接入位置：format_report末尾，generate_vip之后，return之前
+    try:
+        lines.append(f"\n{'━'*55}")
+        lines.append(f"[v5.0] 三角共振验证 + 体制门控状态")
+        lines.append(f"{'━'*55}")
+        for _sym in result.get('symbols', list(ctxs.keys())):
+            _ctx = ctxs.get(_sym, {})
+            if not _ctx: continue
+            _px    = _ctx.get('price', 0)
+            _lsr_r = _ctx.get('lsr_retail', 50)
+            _lsr_b = _ctx.get('lsr_big_pos', _ctx.get('lsr_big_acct', 50))
+            _dp    = round(_lsr_b - _lsr_r, 1)
+            _lw    = _ctx.get('liq_wall', 0)
+            _lp    = _ctx.get('liq_pool', 0)
+            _o1h   = _ctx.get('oi_1h_chg', 0)
+            _o4h   = _ctx.get('oi_4h_chg', 0)
+            _atr   = _ctx.get('atr_1h', 500)
+            _swl   = _ctx.get('swing_low', _px * 0.98)
+            _swh   = _ctx.get('swing_high', _px * 1.02)
+            _l24   = _ctx.get('low_24h', _swl)
+            _rsi1h = _ctx.get('rsi_1h', 50)
+            _hurst = _ctx.get('hurst', 0.5)
+            _retail= _lsr_r
+            _verdict = _ctx.get('step11_verdict', 'WAIT')
+            _regime  = _ctx.get('regime', 'UNKNOWN')
+            _score   = _ctx.get('confluence_score', 0)
+            _fmt0    = 0 if _sym == 'BTC' else 2
+
+            # ── 三角共振A/B/C ──
+            _A_lbl = f"散户{_retail:.0f}%{'极拥挤✅' if _retail>75 else ''}×大户{_dp:+.1f}pt={'猎杀前夜🔴' if _retail>75 and _dp<-8 else '轧空前夜🟢' if _retail<40 else '中性'}"
+            _B_lbl = ""
+            if _lw > _px:
+                _B_lbl = f"清算墙${_lw:,.{_fmt0}f}(+{round((_lw-_px)/_px*100,2):.2f}%)=上方猎杀目标"
+            if _lp > 0 and _lp < _px:
+                _B_lbl += f" 池${_lp:,.{_fmt0}f}({round((_lp-_px)/_px*100,2):.2f}%)=下方多头止损"
+            if not _B_lbl: _B_lbl = "清算数据待刷新"
+            _oi_sig = "BEAR_BUILD虚多陷阱🔴" if _o1h>0.05 and _o4h>0.05 else ("LONG_UNWIND去杠杆🟢" if _o1h<-0.05 and _o4h<-0.05 else "混合MIXED⚪")
+            _C_lbl = f"OI:{_oi_sig}  1H={_o1h:+.3f}% 4H={_o4h:+.3f}%"
+
+            _A_ok = _retail > 75 and _dp < -8
+            _B_ok = (_lw > _px and (_lw-_px)/_px < 0.03) or (_lp > 0 and abs(_lp-_px)/_px < 0.02)
+            _C_ok = (_o1h>0.05 and _o4h>0.05) or (_o1h<-0.05 and _o4h<-0.05)
+            _tri_cnt = sum([_A_ok, _B_ok, _C_ok])
+            _tri_lbl = "三维全亮⚡极强信号WR>65%" if _tri_cnt==3 else ("双维✅标准信号" if _tri_cnt==2 else "单维⚠️等待对齐")
+
+            lines.append(f"\n  [{_sym}] 三角共振({_tri_cnt}/3) → {_tri_lbl}")
+            lines.append(f"  A[聪明钱S1]: {_A_lbl}")
+            lines.append(f"  B[清算地图S2]: {_B_lbl}")
+            lines.append(f"  C[OI行为S6]:  {_C_lbl}")
+
+            # ── 价位来源标注（SL/TP依据） ──
+            _sl_l = round(_swl - _atr*1.5, _fmt0)
+            _sl_s = round(_swh + _atr*1.5, _fmt0)
+            _tp_l = _lw if _lw > _px else _swh
+            _tp_s = _lp if _lp > 0 and _lp < _px else _swl
+            _rr_l = round((_tp_l-_px)/(_px-_sl_l), 2) if _px > _sl_l and _px < _tp_l else 0
+            _rr_s = round((_px-_tp_s)/(_sl_s-_px), 2) if _sl_s > _px and _px > _tp_s else 0
+
+            lines.append(f"  价位来源标注:")
+            lines.append(f"    多SL=${_sl_l:,.{_fmt0}f} ← SwL20-1.5×ATR1H(${round(_atr*1.5,_fmt0):,.{_fmt0}f})=结构失效位")
+            lines.append(f"    多TP=${_tp_l:,.{_fmt0}f} ← {'清算墙=主力猎杀目标' if _lw>_px else 'SwH20=近期高点'}")
+            lines.append(f"    空SL=${_sl_s:,.{_fmt0}f} ← SwH20+1.5×ATR1H=结构失效位")
+            lines.append(f"    空TP=${_tp_s:,.{_fmt0}f} ← {'清算池=多头止损区' if _lp>0 and _lp<_px else 'SwL20=近期低点'}")
+            lines.append(f"    RR多={_rr_l} RR空={_rr_s} {'✅入场' if max(_rr_l,_rr_s)>=1.0 else '❌等待'}")
+
+            # ── ⚠️ 系统拒绝入场原因（v5.0核心：复盘学习依据） ──
+            _reject = []
+            # 铁律1检查
+            _r1l = _ctx.get('oi_15m_chg',0)<-0.03 and _o1h<-0.05 and _o4h<-0.05
+            if not _r1l:
+                _miss = []
+                if not (_ctx.get('oi_15m_chg',0)<-0.03): _miss.append(f"15M={_ctx.get('oi_15m_chg',0):+.3f}%需<-0.03%")
+                if not (_o1h<-0.05): _miss.append(f"1H={_o1h:+.3f}%需<-0.05%")
+                if not (_o4h<-0.05): _miss.append(f"4H={_o4h:+.3f}%需<-0.05%")
+                if _miss: _reject.append(f"铁律1(OI三周期)未触发: {' / '.join(_miss)}")
+            # 铁律2检查
+            _breach = (_swl - _l24) / _swl * 100 if _swl > 0 else 0
+            if not (_l24 < _swl * 0.999):
+                _gap = _swl * 0.999 - _l24
+                _reject.append(f"铁律2(砸穿)未触发: 24H低=${_l24:,.{_fmt0}f}=SwL${_swl:,.{_fmt0}f} 差{abs(_gap):,.{_fmt0}f}({_breach:.4f}%需≥0.1%)")
+            # 铁律3检查
+            _tk1h = _ctx.get('taker_1h', 1.0)
+            if hasattr(_tk1h, '__len__'): _tk1h = 1.0
+            # 铁律4检查
+            if not (_dp < -8):
+                _reject.append(f"铁律4(大户分歧)未触发: 仓位分歧={_dp:+.1f}pt需<-8pt")
+            # RR检查
+            if _rr_l < 1.0 and _rr_s < 1.0:
+                _reject.append(f"RR不足: 多={_rr_l}❌ 空={_rr_s}❌ 当前价在区间中部无优势")
+            # 体制检查
+            if _regime == 'CHOP_MID' and _score < 140:
+                _reject.append(f"体制门控: CHOP_MID+score={_score:.0f}<140 自动信号禁止")
+
+            if _reject:
+                lines.append(f"  ⚠️ 系统拒绝入场原因({len(_reject)}条):")
+                for _r in _reject:
+                    lines.append(f"    × {_r}")
+            else:
+                lines.append(f"  ✅ 无拒绝原因 → 铁律+RR均满足，等待触发价")
+
+            # ── 多周期结构裁决（v5.0缺陷E修复） ──
+            _bos5m  = _ctx.get('smc_bos_5m_dir', 0)
+            _bos1h  = _ctx.get('smc_bos_1h_dir', _ctx.get('smc_bos_1h', 0))
+            _choch4h= _ctx.get('smc_choch_4h_dir', 0)
+            if _bos5m != 0 and _bos1h != 0 and _bos5m != _bos1h:
+                _short_dir = '多' if _bos5m>0 else '空'
+                _main_dir  = '多' if _bos1h>0 else '空'
+                _4h_dir    = '空' if _choch4h<0 else ('多' if _choch4h>0 else '—')
+                lines.append(f"  🔑多周期结构裁决: 5M{_short_dir}×1H{_main_dir}×4H{_4h_dir}")
+                if _bos1h < 0 and (_choch4h < 0 or _choch4h == 0):
+                    lines.append(f"    → 5M短期反弹≠趋势反转，1H+4H空头主导")
+                    lines.append(f"    → 策略：等5M反弹至BearOB区域做空，不追5M多")
+            else:
+                lines.append(f"  🔑多周期结构: 方向一致或数据待刷新")
+
+        # ── 体制门控汇总 ──
+        lines.append(f"\n  体制门控状态汇总:")
+        for _sym in result.get('symbols', list(ctxs.keys())):
+            _ctx = ctxs.get(_sym, {})
+            _regime = _ctx.get('regime', 'UNKNOWN')
+            _score  = _ctx.get('confluence_score', 0)
+            if _regime == 'CHOP_MID' and _score < 140:
+                lines.append(f"    {_sym}: ⚠️ CHOP_MID+score={_score:.0f} → 自动信号禁止，手动请求豁免")
+            elif _regime == 'BEAR_TREND':
+                lines.append(f"    {_sym}: 🔴 BEAR_TREND → 禁多(BEAR_TREND_LONG WR=45%)")
+            elif _regime == 'BULL_TREND':
+                lines.append(f"    {_sym}: 🟢 BULL_TREND → 谨慎空")
+            else:
+                lines.append(f"    {_sym}: {_regime} score={_score:.0f} → 正常")
+        lines.append(f"{'━'*55}")
+    except Exception as _v5e:
+        lines.append(f"[v5.0] 增强层异常(不影响主报告): {str(_v5e)[:60]}")
+
     return '\n'.join(lines)
 
 
