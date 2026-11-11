@@ -3104,7 +3104,7 @@ def _trader_narrative(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk, 
             if 'OI' in ' '.join(missing):
                 _triggers.append(f'如果OI从{oi_signal}翻转为LONG_BUILD → 资金流确认，这单可以进（通常1-2根4H K线内确认）')
             if 'score' in ' '.join(missing):
-                _triggers.append(f'如果体制确认（Hurst翻转/价格突破轨制）→ 可以进')
+                _triggers.append(f'如果结构确认（1H BOS转多+OI止跌反转+清算墙远离）→ 可以进')
             if _hcme_case:
                 _triggers.append(f'HCME最相似{_hcme_case}→历史参考时间线')
             if _triggers:
@@ -3280,7 +3280,7 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
         _dim_down = _inference_feedback.get('dim_down_weight', {})
         _regime_bonus = _inference_feedback.get('regime_confirm_bonus', 0)
         if _dim_down or _regime_bonus:
-            print(f'[{sym}] 推理层反馈: 降权={_dim_down} 体制确认+{_regime_bonus}', flush=True)
+            print(f'[{sym}] 推理层反馈: 降权={_dim_down} 结构加权+{_regime_bonus}', flush=True)
     except Exception as _inf_pre_e:
         print(f'[WARN] 推理层预加载失败: {_inf_pre_e}', file=sys.stderr)
     

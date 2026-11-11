@@ -1157,7 +1157,7 @@ def format_full_report(sym: str, d: dict) -> str:
         if not _r2_ok: _reject.append(f"铁律2(砸穿≥0.1%)未触发: {_breach:.4f}%需≥0.1%")
         if _dp >= -8:  _reject.append(f"铁律4(大户分歧)未触发: 仓位分歧={_dp:+.1f}pt需<-8pt")
         if _rr_l < 1.0 and _rr_s < 1.0: _reject.append(f"RR不足: 多={_rr_l}❌ 空={_rr_s}❌ 中间区域0EV")
-        if 'CHOP' in _regime and _score < 140: _reject.append(f"体制门控: {_regime}+score={_score:.0f}<140 自动信号禁止")
+            # [体制废除 2026-11-11 苏摩111] 体制门控已移除，铁律4条是唯一裁判
         lines.append(f"\n⚠️ 系统拒绝入场原因({len(_reject)}条):")
         if _reject:
             for _r in _reject: lines.append(f"  × {_r}")

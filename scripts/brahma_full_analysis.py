@@ -2156,9 +2156,8 @@ def format_report(result: dict, verbose: bool = False) -> str:
             # RR检查
             if _rr_l < 1.0 and _rr_s < 1.0:
                 _reject.append(f"RR不足: 多={_rr_l}❌ 空={_rr_s}❌ 当前价在区间中部无优势")
-            # 体制检查
-            if _regime == 'CHOP_MID' and _score < 140:
-                _reject.append(f"体制门控: CHOP_MID+score={_score:.0f}<140 自动信号禁止")
+            # [体制废除 2026-11-11 苏摩111] 体制门控已移除，铁律4条是唯一裁判
+            # if _regime == 'CHOP_MID' and _score < 140: pass
 
             if _reject:
                 lines.append(f"  ⚠️ 系统拒绝入场原因({len(_reject)}条):")
@@ -2182,20 +2181,15 @@ def format_report(result: dict, verbose: bool = False) -> str:
             else:
                 lines.append(f"  🔑多周期结构: 方向一致或数据待刷新")
 
-        # ── 体制门控汇总 ──
-        lines.append(f"\n  体制门控状态汇总:")
+        # ── [体制彻底废除 2026-11-11 苏摩111] 铁律4条+三角共振状态汇总（无体制标签）──
+        lines.append(f"\n  系统状态汇总（铁律4条）:")
         for _sym in result.get('symbols', list(ctxs.keys())):
             _ctx = ctxs.get(_sym, {})
-            _regime = _ctx.get('regime', 'UNKNOWN')
             _score  = _ctx.get('confluence_score', 0)
-            if _regime == 'CHOP_MID' and _score < 140:
-                lines.append(f"    {_sym}: ⚠️ CHOP_MID+score={_score:.0f} → 自动信号禁止，手动请求豁免")
-            elif _regime == 'BEAR_TREND':
-                lines.append(f"    {_sym}: 🔴 BEAR_TREND → 禁多(BEAR_TREND_LONG WR=45%)")
-            elif _regime == 'BULL_TREND':
-                lines.append(f"    {_sym}: 🟢 BULL_TREND → 谨慎空")
-            else:
-                lines.append(f"    {_sym}: {_regime} score={_score:.0f} → 正常")
+            _verdict= _ctx.get('step11_verdict', 'WAIT')
+            _lc     = _ctx.get('iron_long_count', 0)
+            _sc     = _ctx.get('iron_short_count', 0)
+            lines.append(f"    {_sym}: 铁律多={_lc}/4 空={_sc}/4 score={_score:.0f} → {_verdict}")
         lines.append(f"{'━'*55}")
     except Exception as _v5e:
         lines.append(f"[v5.0] 增强层异常(不影响主报告): {str(_v5e)[:60]}")
