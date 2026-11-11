@@ -4536,6 +4536,20 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
             # [封印 2026-10-17 苏摩111] RSI先行豁免 → 仓位×1/3（CHOP降档信号）
             'rsi_override_pos_scale': float(getattr(_s11_result.get('_judge') if isinstance(_s11_result,dict) else None, '_rsi_override_pos_scale', 1.0) if '_s11_result' in dir() and _s11_result else 1.0),
 
+            # ── [v5.0补全 2026-11-11 苏摩111] format_full_report三角共振所需字段 ──
+            # 接入位置: _sync_state字典，元数据段之前
+            'swing_low':    float(d.get('swing_low', 0) or (min(float(k[2]) for k in d.get('k1h',[])[-20:]) if d.get('k1h') and len(d.get('k1h',[]))>=20 else _p_price*0.98)),
+            'swing_high':   float(d.get('swing_high', 0) or (max(float(k[1]) for k in d.get('k1h',[])[-20:]) if d.get('k1h') and len(d.get('k1h',[]))>=20 else _p_price*1.02)),
+            'low_24h':      float(d.get('low_24h', 0) or (min(float(k[2]) for k in d.get('k1h',[])[-24:]) if d.get('k1h') else _p_price*0.97)),
+            'high_24h':     float(d.get('high_24h', 0) or (max(float(k[1]) for k in d.get('k1h',[])[-24:]) if d.get('k1h') else _p_price*1.03)),
+            'lsr_big_pos':  float(_lsr_big_rt or d.get('lsr_big', 0)),
+            'oi_1h_chg':    float((lambda v: (float(v[-1]['sumOpenInterest'])-float(v[-2]['sumOpenInterest']))/float(v[-2]['sumOpenInterest'])*100 if v and len(v)>=2 else 0)(d.get('oi_1h_vals',[]))),
+            'oi_4h_chg':    float((lambda v: (float(v[-1]['sumOpenInterest'])-float(v[-2]['sumOpenInterest']))/float(v[-2]['sumOpenInterest'])*100 if v and len(v)>=2 else 0)(d.get('oi_4h_vals',[]))),
+            'oi_15m_chg':   float((lambda v: (float(v[-1]['sumOpenInterest'])-float(v[-2]['sumOpenInterest']))/float(v[-2]['sumOpenInterest'])*100 if v and len(v)>=2 else 0)(d.get('oi_1h_vals',[]))),
+            'taker_1h':     float((lambda v: sum(float(x.get('buySellRatio',1)) for x in v)/len(v) if v else 1.0)(d.get('oi_1h_vals',[])[:0] or d.get('taker_1h_raw',[]))),  # fallback=1.0
+            'taker_4h':     float(1.0),  # 兜底，step6_smart_money若有则覆盖
+            'taker_15m':    float(1.0),  # 兜底
+            'confluence_score': float(d.get('bs',{}).get('score_final', d.get('bs',{}).get('score', 0)) if isinstance(d.get('bs'),dict) else 0),
             # ── 元数据 ──
             '_snapshot_written_epoch': _ts_sync.time(),
             '_snapshot_age_sec':       0,
