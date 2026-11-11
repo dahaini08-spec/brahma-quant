@@ -262,6 +262,11 @@ def step0_fetch_all(sym: str) -> dict:
         'oi_4h':     lambda: fetch(f'https://fapi.binance.com/futures/data/openInterestHist?symbol={usdt}&period=4h&limit=6'),
         'lsr_raw':   lambda: fetch(f'https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol={usdt}&period=1h&limit=4'),
         'top_raw':   lambda: fetch(f'https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol={usdt}&period=1h&limit=4'),
+        # [v5.0补全 2026-11-11 苏摩111] Taker三周期+24H行情
+        'tk_5m':     lambda: fetch(f'https://fapi.binance.com/futures/data/takerlongshortRatio?symbol={usdt}&period=5m&limit=24'),
+        'tk_1h':     lambda: fetch(f'https://fapi.binance.com/futures/data/takerlongshortRatio?symbol={usdt}&period=1h&limit=12'),
+        'tk_4h':     lambda: fetch(f'https://fapi.binance.com/futures/data/takerlongshortRatio?symbol={usdt}&period=4h&limit=6'),
+        'ticker24h': lambda: fetch(f'https://fapi.binance.com/fapi/v1/ticker/24hr?symbol={usdt}'),
         'k1h':       lambda: klines(usdt, '1h', 8),
         'k4h':       lambda: klines(usdt, '4h', 15),  # [修复 2026-10-17 苏摩111] 6→15: FVG计算需要更长历史
         'k15m':      lambda: klines(usdt, '15m', 8),
@@ -304,6 +309,17 @@ def step0_fetch_all(sym: str) -> dict:
     # 大户仓位：拉3条历史，计算变化速率
     lsr_raw  = _results.get('lsr_raw') or []
     lsr_list = [(float(x.get('longAccount', 0)), float(x.get('shortAccount', 0))) for x in lsr_raw] if isinstance(lsr_raw, list) else []
+    # [v5.0补全 2026-11-11 苏摩111] Taker三周期真实数据
+    _tk_5m_raw = _results.get('tk_5m') or []
+    _tk_1h_raw = _results.get('tk_1h') or []
+    _tk_4h_raw = _results.get('tk_4h') or []
+    def _avg_taker(lst): return round(sum(float(x.get('buySellRatio',1)) for x in lst)/len(lst),4) if lst and isinstance(lst,list) and len(lst)>0 else 1.0
+    _taker_5m = _avg_taker(_tk_5m_raw)
+    _taker_1h = _avg_taker(_tk_1h_raw)
+    _taker_4h = _avg_taker(_tk_4h_raw)
+    _t24h = _results.get('ticker24h') or {}
+    _low_24h  = float(_t24h.get('lowPrice',  0)) if isinstance(_t24h,dict) else 0.0
+    _high_24h = float(_t24h.get('highPrice', 0)) if isinstance(_t24h,dict) else 0.0
 
     top_raw  = _results.get('top_raw') or []
     top_list = [float(x.get('longAccount', 0)) for x in top_raw] if isinstance(top_raw, list) else []
@@ -557,6 +573,12 @@ def step0_fetch_all(sym: str) -> dict:
         'oi_1h_vals': oi_1h_vals, 'oi_4h_vals': oi_4h_vals,
         'lsr_list': lsr_list, 'top_list': top_list, 'top_delta': top_delta,
         'bids_sum': bids_sum, 'asks_sum': asks_sum,
+        # [v5.0补全 2026-11-11 苏摩111] Taker三周期+24H真实数据
+        '_taker_5m': _taker_5m if '_taker_5m' in dir() else 1.0,
+        '_taker_1h': _taker_1h if '_taker_1h' in dir() else 1.0,
+        '_taker_4h': _taker_4h if '_taker_4h' in dir() else 1.0,
+        'low_24h':   _low_24h  if '_low_24h'  in dir() else 0.0,
+        'high_24h':  _high_24h if '_high_24h' in dir() else 0.0,
         'liq': liq_b, 'bs': bs, 'gex': gex_s.get(sym, {}),
         'vb': vb_s.get(sym, {}), 'mac': mac_s, 'mac_cal': mac_cal,
         'cb': cb, 'dd': dd, 'af': af, 'regime_s': regime_s,
@@ -4546,9 +4568,9 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
             'oi_1h_chg':    float((lambda v: (float(v[-1]['sumOpenInterest'])-float(v[-2]['sumOpenInterest']))/float(v[-2]['sumOpenInterest'])*100 if v and len(v)>=2 else 0)(d.get('oi_1h_vals',[]))),
             'oi_4h_chg':    float((lambda v: (float(v[-1]['sumOpenInterest'])-float(v[-2]['sumOpenInterest']))/float(v[-2]['sumOpenInterest'])*100 if v and len(v)>=2 else 0)(d.get('oi_4h_vals',[]))),
             'oi_15m_chg':   float((lambda v: (float(v[-1]['sumOpenInterest'])-float(v[-2]['sumOpenInterest']))/float(v[-2]['sumOpenInterest'])*100 if v and len(v)>=2 else 0)(d.get('oi_1h_vals',[]))),
-            'taker_1h':     float((lambda v: sum(float(x.get('buySellRatio',1)) for x in v)/len(v) if v else 1.0)(d.get('oi_1h_vals',[])[:0] or d.get('taker_1h_raw',[]))),  # fallback=1.0
-            'taker_4h':     float(1.0),  # 兜底，step6_smart_money若有则覆盖
-            'taker_15m':    float(1.0),  # 兜底
+            'taker_1h':     float(d.get('_taker_1h', 1.0)),   # [v5.0 2026-11-11] 真实fapi takerlongshortRatio
+            'taker_4h':     float(d.get('_taker_4h', 1.0)),
+            'taker_15m':    float(d.get('_taker_5m', 1.0)),
             'confluence_score': float(d.get('bs',{}).get('score_final', d.get('bs',{}).get('score', 0)) if isinstance(d.get('bs'),dict) else 0),
             # ── 元数据 ──
             '_snapshot_written_epoch': _ts_sync.time(),
