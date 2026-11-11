@@ -464,7 +464,25 @@ def step0_fetch_all(sym: str) -> dict:
     # 核心数据源过期=拒绝分析，而不是用过期数据跑出虚假信号
     # 关键认知：过期缓存不是"数据不新鲜"，是"数据是假的"
     # [2026-09-21 P4.3根修 苏摩111] liq_heatmap改为step3实时拉取，不再列为关键数据源
+    # [自动修复 2026-11-11 苏摩111] 过期前先自动刷新GEX+CVD，消除gateway重启后恶性循环
     _CRITICAL_SOURCES = ['cvd', 'gex']  # CVD 1h / GEX 4h（liq_heatmap已改为实时拉取）
+    _pre_stale = [c for c in _stale_caches if any(c.startswith(s) for s in _CRITICAL_SOURCES)]
+    if _pre_stale:
+        try:
+            import importlib.util as _imu
+            _rfr_path = _os_c.path.join(_os_c.path.dirname(__file__), 'gex_cvd_refresh.py')
+            _spec = _imu.spec_from_file_location('gex_cvd_refresh', _rfr_path)
+            _rfr = _imu.module_from_spec(_spec); _spec.loader.exec_module(_rfr)
+            _rfr.refresh_all([sym])
+            # 刷新后重新评估新鲜度
+            for _name2, _path2, _ttl2 in _cache_specs:
+                if _path2.exists():
+                    _age2 = _now - _os_c.path.getmtime(str(_path2))
+                    _cache_freshness[_name2] = {'age_h': round(_age2/3600,1), 'stale': _age2>_ttl2, 'ttl_h': round(_ttl2/3600,1)}
+            _stale_caches = [f'{n}({v["age_h"]}h> {v["ttl_h"]:.0f}h)' for n,v in _cache_freshness.items() if v['stale']]
+            print(f'[Gate1-AutoRefresh] {sym} 自动刷新完成，重新评估门控', flush=True)
+        except Exception as _rfr_e:
+            print(f'[Gate1-AutoRefresh] 自动刷新失败: {_rfr_e}', file=sys.stderr)
     _critical_stale = [c for c in _stale_caches if any(c.startswith(s) for s in _CRITICAL_SOURCES)]
     if _critical_stale:
         # [P0-B 工程稳定性 2026-10-14 苏摩111] Gate1 降级运行模式
@@ -3196,6 +3214,7 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
     except Exception as _bw_e:
         # [2026-10-05 P0-A fix] _sys_warn已清除
         print(f"[WARN] CHOP旁路失败: {_bw_e}", file=sys.stderr)
+        bw = {'alerts': [], 'results': {}}  # [修复 2026-11-11 苏摩111] except分支bw未赋值→UnboundLocalError根治
     # ─────────────────────────────────────────────────────────
 
     print(f'[{sym}] Step 1~3: FVG/OB/清算...', flush=True)
