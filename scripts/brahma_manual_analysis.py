@@ -4565,9 +4565,10 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
             'low_24h':      float(d.get('low_24h', 0) or (min(float(k[2]) for k in d.get('k1h',[])[-24:]) if d.get('k1h') else _p_price*0.97)),
             'high_24h':     float(d.get('high_24h', 0) or (max(float(k[1]) for k in d.get('k1h',[])[-24:]) if d.get('k1h') else _p_price*1.03)),
             'lsr_big_pos':  float(_lsr_big_rt or d.get('lsr_big', 0)),
-            'oi_1h_chg':    float((lambda v: (float(v[-1]['sumOpenInterest'])-float(v[-2]['sumOpenInterest']))/float(v[-2]['sumOpenInterest'])*100 if v and len(v)>=2 else 0)(d.get('oi_1h_vals',[]))),
-            'oi_4h_chg':    float((lambda v: (float(v[-1]['sumOpenInterest'])-float(v[-2]['sumOpenInterest']))/float(v[-2]['sumOpenInterest'])*100 if v and len(v)>=2 else 0)(d.get('oi_4h_vals',[]))),
-            'oi_15m_chg':   float((lambda v: (float(v[-1]['sumOpenInterest'])-float(v[-2]['sumOpenInterest']))/float(v[-2]['sumOpenInterest'])*100 if v and len(v)>=2 else 0)(d.get('oi_1h_vals',[]))),
+            # [修复 2026-11-11 苏摩111] oi_xh_vals是float列表，直接差值计算（非字典subscript）
+            'oi_1h_chg':    float((lambda v: (v[-1]-v[-2])/v[-2]*100 if v and len(v)>=2 and v[-2]!=0 else 0)(d.get('oi_1h_vals',[]))),
+            'oi_4h_chg':    float((lambda v: (v[-1]-v[-2])/v[-2]*100 if v and len(v)>=2 and v[-2]!=0 else 0)(d.get('oi_4h_vals',[]))),
+            'oi_15m_chg':   float((lambda v: (v[-1]-v[-2])/v[-2]*100 if v and len(v)>=2 and v[-2]!=0 else 0)(d.get('oi_1h_vals',[]))),
             'taker_1h':     float(d.get('_taker_1h', 1.0)),   # [v5.0 2026-11-11] 真实fapi takerlongshortRatio
             'taker_4h':     float(d.get('_taker_4h', 1.0)),
             'taker_15m':    float(d.get('_taker_5m', 1.0)),
