@@ -90,5 +90,5 @@ export PYTHONDONTWRITEBYTECODE=1
 # 根因：openclaw isolated cron每5分钟寻承杀死supercronic，已删除凶手cron
 # 正确姿势：double-fork daemon，ppid=1，永不被清理
 if ! pgrep -f 'brahma_watchdog_daemon' > /dev/null 2>&1; then
-    python3 "$(dirname "$0")/scripts/brahma_watchdog_daemon.py" --start 2>&1 | grep -v '^\.\*OK'
+    python3 "$(dirname "$0")/scripts/brahma_watchdog_daemon.py" --start
 fi
