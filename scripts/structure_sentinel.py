@@ -518,7 +518,7 @@ def _read_latest_vip(sym: str) -> str:
                 f'  SL ${sl_s:,.1f} | TP ${tp_short:,.1f}\n'
                 f'🟢 多单区 ${liq_long:,.1f}~${entry_l_hi:,.1f}'
                 f'  SL ${sl_l:,.1f} | TP ${tp_long:,.1f}\n'
-                f'体制={regime} | 现价=${price_now:,.1f}'
+                f'现价=${price_now:,.1f} | H={hurst:.3f}'
             )
     except Exception:
         pass  # [WARN] structure_sentinel: silent
@@ -584,7 +584,7 @@ def _quick_three_party(sym: str, dim: str, price: float) -> str:
             trader= f'挂多单${liq_l:,.1f}~${liq_l*1.005:,.1f}，止损${liq_l*0.98:,.1f}。'
             bias  = '🟢 偏多'
         else:
-            quant = f'体制={regime} H={hurst:.3f} 果蝇{bw_score}/3。'
+            quant = f'H={hurst:.3f} 果蝇{bw_score}/3 方向待确认。'
             damo  = f'等主方向确认后入场。'
             trader= f'当前观察，不追价。'
             bias  = '⚪ 中性'
@@ -594,7 +594,7 @@ def _quick_three_party(sym: str, dim: str, price: float) -> str:
             f'🔬 量化：{quant}\n'
             f'📐 达摩院：{damo}\n'
             f'⚔️ 交易员：{trader}\n'
-            f'**方向：{bias}** | 体制={regime} H={hurst:.3f}\n'
+            f'**方向：{bias}** | H={hurst:.3f}\n'
             f'━━━ 发 `分析{sym}` 获取完整D1~D10 ━━━'
         )
     except Exception as e:
