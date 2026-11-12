@@ -5106,8 +5106,8 @@ def main():
                 _fr_text = _fr_dict.get(_fs, '')
                 if _fr_text and len(_fr_text) > 100:
                     _ph.push_jarvis(_fr_text, priority='P2', source='full_analysis', sym=_fs,
-                        dedup_key=f'full_report_{_fs}_{_summary.get("ts_utc","")[:13]}',
-                        dedup_ttl=3300)
+                        dedup_key=f'full_report_{_fs}_{_summary.get("ts_utc","")[:16]}',
+                        dedup_ttl=60)  # [修复 2026-11-12] 1min内去重
                     print(f'[auto_analysis] {_fs} full_report推送({len(_fr_text)}字) ✅', file=sys.stderr)
 
                 # 2. output 12步骤完整分析（从output提取本标的段落）
@@ -5121,11 +5121,14 @@ def main():
                         # 分两段推送：前半(Step1~Step6) + 后半(Step7~VIP+裁决)
                         _half = len(_sym_part) // 2
                         # 找后半段从Step7或Step11开始
-                        _split_kws = ['【Step7', '【Step8', '【Step11', '──── VIP']
-                        _split_pos = _half
+                        # [修复 2026-11-12 苏摩111 v2] 正确分割：Step1~Step9 | Step11+VIP+裁决
+                        # Step1~9集中在前20%，Step11在80%+，三方评分表在中间
+                        # 分割点：Step11或三方评分表之前
+                        _split_kws = ['【Step11', '## 【Step11', '## 📊 三方一致性', '三方联合分析']
+                        _split_pos = len(_sym_part) * 3 // 4  # 默认3/4处
                         for _kw in _split_kws:
-                            _p = _sym_part.find(_kw, _half - 2000)
-                            if 0 < _p < _half + 3000:
+                            _p = _sym_part.find(_kw)
+                            if _p > len(_sym_part)//4:  # 至少1/4处之后
                                 _split_pos = _p
                                 break
                         _part_a = f'\U0001f3db\ufe0f \u68b5\u5929 {_fs} \u5b8c\u6574\u5206\u6790 Step1~6\n' + _sym_part[:_split_pos]
@@ -5133,8 +5136,8 @@ def main():
                         for _part_label, _part_txt in [('Step1-6', _part_a), ('Step7-VIP', _part_b)]:
                             if len(_part_txt) > 100:
                                 _ph.push_jarvis(_part_txt, priority='P2', source='step_analysis', sym=_fs,
-                                    dedup_key=f'step_{_part_label}_{_fs}_{_summary.get("ts_utc","")[:13]}',
-                                    dedup_ttl=3300)
+                                    dedup_key=f'step_{_part_label}_{_fs}_{_summary.get("ts_utc","")[:16]}',
+                                    dedup_ttl=60)  # [修复 2026-11-12] 1min内去重，不再55min静默
                                 print(f'[auto_analysis] {_fs} {_part_label}推送({len(_part_txt)}字) ✅', file=sys.stderr)
 
             print(f'[auto_analysis] 摘要推送苏摩 ✅', file=sys.stderr)
