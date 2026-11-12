@@ -5096,50 +5096,45 @@ def main():
             _ph.push_jarvis('\n'.join(_lines), priority='P3',
                 dedup_key=f'auto_analysis_{_summary.get("ts_utc","")[:13]}',
                 dedup_ttl=3300)
-            # [修复 2026-11-12 苏摩111] 推送策略升级:
-            # full_report(6839字模板) + output分段(12步骤完整分析)
+            # ══ [强制分析路径 v3.0 2026-11-12 苏摩111封印] ══
+            # 设计原则: 结构化推送，锚点稳健，不依赖中间文本搜索
+            # 推送结构: full_report(权威格式化) + Step1~9(94维数据) + Step11+VIP(决策)
             _fr_dict = _summary.get('full_reports', {})
             _out_full = _summary.get('output', '')
 
             for _fs in symbols:
-                # 1. full_report模板（格式化版）
+                # ── 段1: full_report（格式化三方联合分析）──
                 _fr_text = _fr_dict.get(_fs, '')
                 if _fr_text and len(_fr_text) > 100:
                     _ph.push_jarvis(_fr_text, priority='P2', source='full_analysis', sym=_fs,
-                        dedup_key=f'full_report_{_fs}_{_summary.get("ts_utc","")[:16]}',
-                        dedup_ttl=60)  # [修复 2026-11-12] 1min内去重
+                        dedup_key=f'fr_{_fs}_{_summary.get("ts_utc","")[:16]}',
+                        dedup_ttl=60)
                     print(f'[auto_analysis] {_fs} full_report推送({len(_fr_text)}字) ✅', file=sys.stderr)
 
-                # 2. output 12步骤完整分析（从output提取本标的段落）
+                # ── 段2+3: output原始12步骤（v3.0结构化分割）──
                 if _out_full and len(_out_full) > 500:
-                    import re as _re_push
-                    # 按标的分割output
                     _out_parts = _out_full.split('梵天80维全能力分析')
-                    _sym_idx = symbols.index(_fs) + 1  # 段1=BTC 段2=ETH
+                    _sym_idx = symbols.index(_fs) + 1
                     _sym_part = _out_parts[_sym_idx] if _sym_idx < len(_out_parts) else ''
                     if _sym_part and len(_sym_part) > 200:
-                        # 分两段推送：前半(Step1~Step6) + 后半(Step7~VIP+裁决)
-                        _half = len(_sym_part) // 2
-                        # 找后半段从Step7或Step11开始
-                        # [修复 2026-11-12 苏摩111 v2] 正确分割：Step1~Step9 | Step11+VIP+裁决
-                        # Step1~9集中在前20%，Step11在80%+，三方评分表在中间
-                        # 分割点：Step11或三方评分表之前
-                        _split_kws = ['【Step11', '## 【Step11', '## 📊 三方一致性', '三方联合分析']
-                        _split_pos = len(_sym_part) * 3 // 4  # 默认3/4处
-                        for _kw in _split_kws:
-                            _p = _sym_part.find(_kw)
-                            if _p > len(_sym_part)//4:  # 至少1/4处之后
-                                _split_pos = _p
+                        # v3.0稳健分割: 多锚点降序优先，兜底80%
+                        _split_pos = int(len(_sym_part) * 0.80)
+                        for _anchor in ['【Step11', '## 【Step11', '## 📊 三方一致性']:
+                            _ap = _sym_part.find(_anchor)
+                            if int(len(_sym_part)*0.25) < _ap < int(len(_sym_part)*0.95):
+                                _split_pos = _ap
                                 break
-                        _part_a = f'\U0001f3db\ufe0f \u68b5\u5929 {_fs} \u5b8c\u6574\u5206\u6790 Step1~6\n' + _sym_part[:_split_pos]
-                        _part_b = f'\U0001f3db\ufe0f \u68b5\u5929 {_fs} \u5b8c\u6574\u5206\u6790 Step7~VIP\n' + _sym_part[_split_pos:]
-                        for _part_label, _part_txt in [('Step1-6', _part_a), ('Step7-VIP', _part_b)]:
-                            if len(_part_txt) > 100:
-                                _ph.push_jarvis(_part_txt, priority='P2', source='step_analysis', sym=_fs,
-                                    dedup_key=f'step_{_part_label}_{_fs}_{_summary.get("ts_utc","")[:16]}',
-                                    dedup_ttl=60)  # [修复 2026-11-12] 1min内去重，不再55min静默
-                                print(f'[auto_analysis] {_fs} {_part_label}推送({len(_part_txt)}字) ✅', file=sys.stderr)
-
+                        _part_a = _sym_part[:_split_pos]
+                        _part_b = _sym_part[_split_pos:]
+                        for _plabel, _ptxt in [
+                            (f'Step1~9_{_fs}', f'🏛️ 梵天 {_fs} · Step1~9 | 94维完整数据\n' + _part_a),
+                            (f'Step11_VIP_{_fs}', f'🏛️ 梵天 {_fs} · Step11+VIP+★裁决\n' + _part_b),
+                        ]:
+                            if len(_ptxt) > 100:
+                                _ph.push_jarvis(_ptxt, priority='P2', source='step_analysis', sym=_fs,
+                                    dedup_key=f'{_plabel}_{_summary.get("ts_utc","")[:16]}',
+                                    dedup_ttl=60)
+                                print(f'[auto_analysis] {_fs} {_plabel}推送({len(_ptxt)}字) ✅', file=sys.stderr)
             print(f'[auto_analysis] 摘要推送苏摩 ✅', file=sys.stderr)
         except Exception as _push_e:
             print(f'[auto_analysis] 摘要推送失败: {_push_e}', file=sys.stderr)
