@@ -112,7 +112,7 @@ def build_opinion_post(data: dict) -> str:
         )
     else:
         # [2026-10-11 苏摩111] CHOP_MID分支注入当日实时价位，每天数字不同正文就差异化
-        # 不再7天重复「主力在用震荡清洗浮动笹码」同一段话
+        # 不再7天重复「主力在用震荡清洗浮动筹码」同一段话
         _btc_price = btc.get('price', 0)
         _dynamic_signal = ''
         if _btc_price > 0:
@@ -122,7 +122,7 @@ def build_opinion_post(data: dict) -> str:
         opinion = (
             f'\u4eca天两个盘子都在震荡等待。\n'
             f'我的判断是：这种横盘是在酿造方向，不是无聊的来回。'
-            f'主力在用震荡清洗浮动笹码——清洗完才会选方向。\n'
+            f'主力在用震荡清洗浮动筹码——清洗完才会选方向。\n'
             f'我现在的操作是：空仓等待，不在区间里博弈。'
             f'宁可错过，不抜距。'
             f'{_dynamic_signal}'

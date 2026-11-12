@@ -257,6 +257,26 @@ def load_analysis_data(sym: str) -> dict:
                 cf = st.get('confluence', {}) or {}
                 fvg = float(cf.get('fvg_mid', 0) or 0)
             if price > 0:
+                # [2026-11-12 苏摩111] P0修复：brahma_state数据新鲜度验证
+                # 根因：止损墙价格过期→ETH $2,332持续出现4天，严重损害公信力
+                import time as _t
+                _state_ts = float(st.get('ts', 0) or 0)
+                _age_hours = (_t.time() - _state_ts) / 3600 if _state_ts else 999
+                if _age_hours > 2:  # 超过2小时=过期，不使用stale止损墙
+                    print(f'[chart] {sym} brahma_state过期({_age_hours:.1f}h)，止损墙数据清零防错误发帖', file=sys.stderr)
+                    wall = 0.0
+                    pool = 0.0
+                # 止损墙合理性校验：偏离当前价>15%=异常
+                if wall > 0 and price > 0:
+                    wall_diff = abs(wall - price) / price
+                    if wall_diff > 0.15:
+                        print(f'[chart] {sym} 止损墙${wall:,.0f}偏离当前价${price:,.0f}超15%({wall_diff*100:.0f}%)，清零', file=sys.stderr)
+                        wall = 0.0
+                if pool > 0 and price > 0:
+                    pool_diff = abs(pool - price) / price
+                    if pool_diff > 0.15:
+                        print(f'[chart] {sym} 支撑池${pool:,.0f}偏离当前价${price:,.0f}超15%({pool_diff*100:.0f}%)，清零', file=sys.stderr)
+                        pool = 0.0
                 return {'price': price, 'wall': wall, 'pool': pool,
                         'fvg_mid': fvg, 'regime': regime, 'bias': bias}
     except Exception as e:

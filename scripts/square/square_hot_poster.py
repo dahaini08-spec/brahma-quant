@@ -1166,7 +1166,18 @@ def build_market_summary() -> str:
                     f'{int(float(btc_key_level.replace(",",""))*1.02) if btc_key_level else "上方压力位"}U压力是明天的核心观察位。'
                     f'没有突破前我保持轻仓或空仓。')
 
-    lines = [f'今日收盘，说一下我的判断。', '']
+    # [2026-11-12 苏摩111] 修复：「今日收盘」只在19点后出现，其他时段用对应语境
+    from datetime import datetime, timezone, timedelta
+    _cst_h = datetime.now(timezone(timedelta(hours=8))).hour
+    if _cst_h >= 20:
+        _opener = '今日收盘，说一下我的判断。'
+    elif _cst_h >= 15:
+        _opener = '午后盘面，说一下我现在怎么看。'
+    elif _cst_h >= 9:
+        _opener = '早盘数据出来了，说一下今天的思路。'
+    else:
+        _opener = '夜盘实时，说一下当前盘面判断。'
+    lines = [_opener, '']
     lines.append(f'📊 {now_cst()} CST')
     lines.append('')
 

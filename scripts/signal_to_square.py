@@ -317,7 +317,7 @@ def _count_today_battlefield() -> int:
     except Exception:
         return 0
 
-MAX_DAILY_BATTLEFIELD = 2  # [2026-11-02 苏摩111] battlefield每日上限2条，防重复刷屏
+MAX_DAILY_BATTLEFIELD = 1  # [2026-11-12 苏摩111] 每日上限1条（审计发现同日3条方向矛盾，严重损害公信力）
 
 def main():
     parser = argparse.ArgumentParser(description='梵天信号→Square自动发布')
