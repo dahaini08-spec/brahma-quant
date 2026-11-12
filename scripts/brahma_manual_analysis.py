@@ -3498,6 +3498,35 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
         except Exception: _live_score = 0.0
     if isinstance(d.get('bs'), dict) and _live_score > 0:
         d['bs']['score_final'] = _live_score
+
+        # ── [P1-③ 日线方向对齐 2026-11-12 苏摩111] ──
+        # 1D FVG方向与信号方向一致 → score+20（大势顺风）
+        # 1D FVG方向与信号方向相反 → score-15（逆势警告）
+        try:
+            _fvg_1d = str(d.get('fvg_1d_direction', d.get('fvg_consensus','')) or '')
+            _dir_s  = str(d.get('signal_dir','') or '')
+            if _fvg_1d and _dir_s:
+                _1d_bull = 'BULL' in _fvg_1d.upper() or 'LONG' in _fvg_1d.upper()
+                _1d_bear = 'BEAR' in _fvg_1d.upper() or 'SHORT' in _fvg_1d.upper()
+                _sig_long = 'LONG' in _dir_s.upper()
+                _sig_short = 'SHORT' in _dir_s.upper()
+                if (_1d_bull and _sig_long) or (_1d_bear and _sig_short):
+                    d['bs']['score_final'] = float(d['bs'].get('score_final',0)) + 20
+                elif (_1d_bull and _sig_short) or (_1d_bear and _sig_long):
+                    d['bs']['score_final'] = float(d['bs'].get('score_final',0)) - 15
+        except Exception: pass
+
+        # ── [P1-② FR量化入Score 2026-11-12 苏摩111] ──
+        # FR>0.1% = 多头拥挤 → 做空胜率+15% → score_final+15（空方）
+        # FR<-0.05% = 空头拥挤 → 做多胜率+12% → score_final+12（多方）
+        try:
+            _fr_val = float(d.get('funding_rate', d.get('fr', 0)) or 0)
+            _dir_now = str(d.get('signal_dir', '')).upper()
+            if _fr_val > 0.001 and 'SHORT' in _dir_now:   # FR>0.1%，空方+15
+                d['bs']['score_final'] = float(d['bs'].get('score_final',0)) + 15
+            elif _fr_val < -0.0005 and 'LONG' in _dir_now: # FR<-0.05%，多方+12
+                d['bs']['score_final'] = float(d['bs'].get('score_final',0)) + 12
+        except Exception: pass
         d['bs']['score'] = _live_score
 
     print(f'[{sym}] Step 10: 生成VIP卡片...', flush=True)
@@ -4613,12 +4642,14 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
             'iron_long_count':  int(sum([
                 float(d.get('oi_1h_chg',0))<-0.05 and float(d.get('oi_4h_chg',0))<-0.05,
                 float(d.get('low_24h',0))<float(d.get('swing_low',0) or 0)*0.999 if d.get('swing_low') else False,
-                False,  # 铁律3留位
+                # 铁律3: Taker买卖力强度（做多=空方taker弱/买盘持续）
+                float(d.get('taker_1h', 1.0)) < 0.95 and float(d.get('taker_15m', 1.0)) < 0.90,
                 float(d.get('lsr_big_pos',50))-float(d.get('lsr_retail',50))<-8,
             ])),
             'iron_short_count': int(sum([
                 float(d.get('oi_1h_chg',0))>0.05 and float(d.get('oi_4h_chg',0))>0.05,
-                False,
+                # 铁律3: Taker买卖力强度（做空=买方taker强/卖盘持续）
+                float(d.get('taker_1h', 1.0)) > 1.05 and float(d.get('taker_15m', 1.0)) > 1.10,
                 False,
                 float(d.get('lsr_big_pos',50))-float(d.get('lsr_retail',50))>8,
             ])),
