@@ -391,7 +391,20 @@ def step0_fetch_all(sym: str) -> dict:
                 bs = _analyze(f'{sym}USDT')
                 if bs and isinstance(bs, dict):
                     import json as _json_save
-                    _sym_state.write_text(_json_save.dumps(bs, ensure_ascii=False))
+                    # [修复 2026-11-12 苏摩111] merge写入: 保留v5.0字段，不全量覆盖
+                    _existing_v5 = {}
+                    try:
+                        if _sym_state.exists():
+                            _ex = _json_save.loads(_sym_state.read_text())
+                            _v5_keys = ['swing_low','swing_high','low_24h','high_24h',
+                                        'taker_1h','taker_4h','taker_15m',
+                                        'oi_1h_chg','oi_4h_chg','oi_15m_chg',
+                                        'lsr_big_pos','confluence_score',
+                                        'iron_long_count','iron_short_count']
+                            _existing_v5 = {k:_ex[k] for k in _v5_keys if k in _ex}
+                    except Exception: pass
+                    _merged = {**bs, **_existing_v5}  # v5.0字段优先保留
+                    _sym_state.write_text(_json_save.dumps(_merged, ensure_ascii=False))
             except Exception as _e:
                 print(f'[WARN] brahma_manual_analysis: analyze重跑失败: {_e}', file=sys.stderr)
                 bs = _candidate
@@ -405,7 +418,20 @@ def step0_fetch_all(sym: str) -> dict:
             # 根因: analyze()返回结果但从未保存→state永远过期→看门狗告警
             if bs and isinstance(bs, dict):
                 import json as _json_save
-                _sym_state.write_text(_json_save.dumps(bs, ensure_ascii=False))
+                # [修复 2026-11-12 苏摩111] merge写入保留v5.0字段
+                _existing_v5 = {}
+                try:
+                    if _sym_state.exists():
+                        _ex = _json_save.loads(_sym_state.read_text())
+                        _v5_keys = ['swing_low','swing_high','low_24h','high_24h',
+                                    'taker_1h','taker_4h','taker_15m',
+                                    'oi_1h_chg','oi_4h_chg','oi_15m_chg',
+                                    'lsr_big_pos','confluence_score',
+                                    'iron_long_count','iron_short_count']
+                        _existing_v5 = {k:_ex[k] for k in _v5_keys if k in _ex}
+                except Exception: pass
+                _merged = {**bs, **_existing_v5}
+                _sym_state.write_text(_json_save.dumps(_merged, ensure_ascii=False))
         except Exception as _e:
             # [2026-10-05 P0-A fix] _sys_warn已清除
             print(f'[WARN] brahma_manual_analysis: brahma_core.analyze({sym}USDT) 失败: {_e}', file=sys.stderr)
@@ -419,7 +445,17 @@ def step0_fetch_all(sym: str) -> dict:
             # [修复 2026-09-13 苏摩111] 同上，analyze结果写回state
             if bs and isinstance(bs, dict):
                 import json as _json_save
-                _sym_state.write_text(_json_save.dumps(bs, ensure_ascii=False))
+                _existing_v5b = {}
+                try:
+                    if _sym_state.exists():
+                        _exb = _json_save.loads(_sym_state.read_text())
+                        _v5b = ['swing_low','swing_high','low_24h','high_24h','taker_1h','taker_4h',
+                                'taker_15m','oi_1h_chg','oi_4h_chg','oi_15m_chg',
+                                'lsr_big_pos','confluence_score','iron_long_count','iron_short_count']
+                        _existing_v5b = {k:_exb[k] for k in _v5b if k in _exb}
+                except Exception: pass
+                _mergedb = {**bs, **_existing_v5b}
+                _sym_state.write_text(_json_save.dumps(_mergedb, ensure_ascii=False))
         except Exception as _e:
             # [cleaned] import sys as _sys_warn2
             print(f'[WARN] brahma_manual_analysis: brahma_core.analyze({sym}USDT) fallback失败: {_e}', file=_sys_warn2.stderr)
@@ -3918,7 +3954,7 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
         f'{"═"*43}',
         f'【苏摩人工审核区】{sym} @ ${p:,.1f}  {_final_gate}',
         f'{"═"*43}',
-        f'① 信号方向: {signal_dir}  {_regime_ok}',
+        f'① 信号方向: {d.get("signal_dir", final_direction or "NONE")}  {_regime_ok}',
         f'② 评分  : {score:.1f}  {_ev_note}',
         f'③ 方向  : 交易员大脑={_tb_bias}  置信={_tb_conf}  交叉={_tb_cross}/4  {_align_ok}',
         f'④ FVG   : 共识={fvg.get("consensus","无")}  磁铁=${fvg.get("magnet",0):,.0f}  {_fvg_ok}',
@@ -4573,6 +4609,19 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
             'taker_4h':     float(d.get('_taker_4h', 1.0)),
             'taker_15m':    float(d.get('_taker_5m', 1.0)),
             'confluence_score': float(d.get('bs',{}).get('score_final', d.get('bs',{}).get('score', 0)) if isinstance(d.get('bs'),dict) else 0),
+            # ── 铁律4条计数 ── [v5.0补全 2026-11-12 苏摩111]
+            'iron_long_count':  int(sum([
+                float(d.get('oi_1h_chg',0))<-0.05 and float(d.get('oi_4h_chg',0))<-0.05,
+                float(d.get('low_24h',0))<float(d.get('swing_low',0) or 0)*0.999 if d.get('swing_low') else False,
+                False,  # 铁律3留位
+                float(d.get('lsr_big_pos',50))-float(d.get('lsr_retail',50))<-8,
+            ])),
+            'iron_short_count': int(sum([
+                float(d.get('oi_1h_chg',0))>0.05 and float(d.get('oi_4h_chg',0))>0.05,
+                False,
+                False,
+                float(d.get('lsr_big_pos',50))-float(d.get('lsr_retail',50))>8,
+            ])),
             # ── 元数据 ──
             '_snapshot_written_epoch': _ts_sync.time(),
             '_snapshot_age_sec':       0,

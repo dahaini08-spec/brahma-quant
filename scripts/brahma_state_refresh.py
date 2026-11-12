@@ -173,6 +173,17 @@ def main():
                     _price_url = f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={sym}'
                     _price = float(_jj.loads(_ur.urlopen(_price_url, timeout=3, context=_ctx2).read())['price'])
                     r['price'] = _price; r['price_ts'] = __import__('time').time(); r['last_update_ts'] = __import__('time').time()
+                    # [修复 2026-11-12 苏摩111] fallback写入前merge v5.0字段
+                    _V5K = ['swing_low','swing_high','low_24h','high_24h','taker_1h','taker_4h',
+                             'taker_15m','oi_1h_chg','oi_4h_chg','oi_15m_chg',
+                             'lsr_big_pos','confluence_score','iron_long_count','iron_short_count']
+                    try:
+                        if _fb_file.exists():
+                            _existing = _jj.loads(_fb_file.read_text(encoding='utf-8'))
+                            for _vk in _V5K:
+                                if _vk in _existing and _vk not in r:
+                                    r[_vk] = _existing[_vk]
+                    except Exception: pass
                     _fb_file.write_text(_jj.dumps(r, ensure_ascii=False, indent=2), encoding='utf-8')
                     print(f'[state_refresh] {sym} fallback price patch: ${_price:,.0f}', file=__import__('sys').stderr)
                 except Exception as _pe:
@@ -541,10 +552,15 @@ def main():
             'rsi_15m','rsi_1h','rsi_4h','rsi_1d',
             'gex','gex_direction','zero_flip','max_gex_strike','kappa',
             'fvg_consensus','fvg_votes','ob_list',
-            'fvg_15m_magnet','fvg_1h_magnet','fvg_4h_magnet','fvg_1d_magnet','fvg_1w_magnet',  # [修复 2026-10-17 苏摩111]
+            'fvg_15m_magnet','fvg_1h_magnet','fvg_4h_magnet','fvg_1d_magnet','fvg_1w_magnet',
             'cvd_1h','cvd_4h','cvd_dir_1h','cvd_dir_4h',
             'liq_short','liq_long','atr_1h','atr_4h',
             'hurst','harv_lo','harv_hi','oi_direction','oi_sequence',
+            # [修复 2026-11-12 苏摩111] v5.0字段补入保留列表，防state_refresh覆盖
+            'swing_low','swing_high','low_24h','high_24h',
+            'taker_1h','taker_4h','taker_15m',
+            'oi_1h_chg','oi_4h_chg','oi_15m_chg',
+            'lsr_big_pos','confluence_score','iron_long_count','iron_short_count',
         }
         for _sym, _state in all_states.items():
             _sym_lower = _sym.replace('USDT', '').lower()
