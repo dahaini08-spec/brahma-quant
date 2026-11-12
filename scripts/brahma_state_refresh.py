@@ -715,7 +715,7 @@ def _update_vip_snapshot_from_state():
                 sl = round(px - atr1h * 2.0, 1)
                 tp = round(liq_s * 0.998, 1) if liq_s > px * 1.005 else round(px + atr1h * 2.5, 1)
                 rr = round((tp - px) / (px - sl), 2) if px > sl else 0
-                vip = (f"📍 宏观:{macro or 'CHOP'}({regime}) | RSI1H={rsi1h:.0f}超卖\n"
+                vip = (f"📍 宏观:{macro or 'CHOP'} | RSI1H={rsi1h:.0f}超卖\n"
                        f"🌿 姓赵不宣 | {sym} 实时布局\n"
                        f"——— {sym} ———\n"
                        f"🟢 多单｜入场区 ${round(px-atr1h*0.3,1):,}~${round(px,1):,}\n"
@@ -729,7 +729,7 @@ def _update_vip_snapshot_from_state():
                 sl = round(px + atr1h * 2.0, 1)
                 tp = round(liq_l * 1.002, 1) if 0 < liq_l < px * 0.995 else round(px - atr1h * 2.5, 1)
                 rr = round((px - tp) / (sl - px), 2) if sl > px else 0
-                vip = (f"📍 宏观:{macro or 'CHOP'}({regime}) | RSI1H={rsi1h:.0f}超卖\n"
+                vip = (f"📍 宏观:{macro or 'CHOP'} | RSI1H={rsi1h:.0f}超卖\n"
                        f"🌿 姓赵不宣 | {sym} 实时布局\n"
                        f"——— {sym} ———\n"
                        f"🔴 空单｜入场区 ${round(px,1):,}~${round(px+atr1h*0.3,1):,}\n"
@@ -740,7 +740,7 @@ def _update_vip_snapshot_from_state():
                        f"🚫 GEX ZF=${gzf:,.0f}为关键位\n"
                        f"🌿 姓赵不宣 | 不是建议")
             else:
-                vip = (f"📍 宏观:{macro or 'CHOP'}({regime})\n"
+                vip = (f"📍 宏观:{macro or 'CHOP'}\n"
                        f"🌿 姓赵不宣 | {sym} 当前布局\n"
                        f"——— {sym} ———\n"
                        f"🟢 暂无多单｜等待结构\n"
