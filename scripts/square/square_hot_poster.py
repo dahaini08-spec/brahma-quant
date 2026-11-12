@@ -1173,7 +1173,7 @@ def build_market_summary() -> str:
         _opener = '今日收盘，说一下我的判断。'
     elif _cst_h >= 15:
         _opener = '午后盘面，说一下我现在怎么看。'
-    elif _cst_h >= 9:
+    elif _cst_h >= 8:
         _opener = '早盘数据出来了，说一下今天的思路。'
     else:
         _opener = '夜盘实时，说一下当前盘面判断。'
