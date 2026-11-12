@@ -4622,6 +4622,16 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
                 False,
                 float(d.get('lsr_big_pos',50))-float(d.get('lsr_retail',50))>8,
             ])),
+            # ── [wiki字段 2026-11-12 苏摩111] 预判引擎历史记忆 ──
+            # 对应论文: 记忆是对未来的预测，wiki=每次分析后的快照积累
+            'last_analysis_ts':    _ts_sync.time(),
+            'last_analysis_price': float(d.get('price', 0)),
+            'last_signal_dir':     str(d.get('signal_dir', final_direction or 'NONE')),
+            'last_verdict':        str((d.get('_step11') or {}).get('verdict', 'WAIT')),
+            'swing_range_pct':     round(
+                (float(d.get('swing_high', 0) or 0) - float(d.get('swing_low', 0) or 0)) /
+                float(d.get('swing_low', 1) or 1) * 100, 3
+            ) if d.get('swing_low') else 0.0,
             # ── 元数据 ──
             '_snapshot_written_epoch': _ts_sync.time(),
             '_snapshot_age_sec':       0,
@@ -5307,6 +5317,21 @@ def main():
         except Exception as _png_e:
             print(f'[auto_analysis] PNG推送失败(不阻断): {_png_e}', file=sys.stderr)
         # ── PNG推送结束 ─────────────────────────────────────────────────────────
+
+        # ── [做梦整理 2026-11-12 苏摩111] 分析完成后自动触发dream引擎 ──
+        # 论文洞见: raw output → LLM提炼 → 铁律统计 → daily memory
+        try:
+            import subprocess as _sp_dream, sys as _sys_dream
+            _dream_script = Path(__file__).parent / 'brahma_dream.py'
+            if _dream_script.exists():
+                _sp_dream.Popen(
+                    [_sys_dream.executable, str(_dream_script)],
+                    stdout=_sp_dream.DEVNULL, stderr=_sp_dream.DEVNULL,
+                    cwd=str(Path(__file__).parent.parent)
+                )
+                print(f'[auto_analysis] 做梦整理触发 ✅', file=sys.stderr)
+        except Exception as _dream_e:
+            print(f'[auto_analysis] 做梦整理触发失败(不阻断): {_dream_e}', file=sys.stderr)
 
         # [修复 2026-10-28 苏摩111] 分析完成→自动生成草案并推送
         # 死结根因：generate_draft只在robot cron里调用，manual_analysis完成后不触发
