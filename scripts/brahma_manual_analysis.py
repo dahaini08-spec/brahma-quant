@@ -3283,13 +3283,22 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
     ob  = step2_ob(d)
     liq = step3_liq(d)
 
-    print(f'[{sym}] Step 5~9: OI/聪明钱/波动率/宏观/风控...', flush=True)
-    oi  = step5_oi(d)
-    zsc = step5c_zscore(d)  # [Z-Score过滤层 2026-10-03 苏摩111]
-    sm  = step6_smart_money(d)
-    vol = step7_volatility(d)
-    mac = step8_macro(d)
-    risk= step9_risk(d)
+    print(f'[{sym}] Step 5~9: OI/聪明钱/波动率/宏观/风控 [P2并行]...', flush=True)
+    # [P2-② Step5~9并行化 2026-11-15 苏摩111 修复v2]
+    # _parallel_steps期望(fn, args, kwargs)三元组格式
+    _p5 = _parallel_steps(
+        step_fns=[
+            (step5_oi,    (d,), {}),
+            (step5c_zscore,(d,),{}),
+            (step6_smart_money,(d,),{}),
+            (step7_volatility, (d,),{}),
+            (step8_macro,  (d,),{}),
+            (step9_risk,   (d,),{}),
+        ],
+        step_names=['step5_oi','step5c','step6_sm','step7_vol','step8_mac','step9_risk'],
+        fallbacks=[{},{},{},{},{},{}]
+    )
+    oi, zsc, sm, vol, mac, risk = _p5
 
     # 新增: LSR/OI联合 + 15M触发（需要res，放在step4之后）
     lsr_trig = None
@@ -5142,11 +5151,33 @@ def main():
                         dedup_ttl=60)
                     print(f'[auto_analysis] {_fs} full_report推送({len(_fr_text)}字) ✅', file=sys.stderr)
 
-                # ── 段2+3: output原始12步骤（v3.0结构化分割）──
+                # ── 段2+3: output原始12步骤（v3.1按标的名字精确定位，不依赖顺序）──
+                # [根治 2026-11-15 苏摩111] P2并行化后BTC/ETH顺序不确定，改为按名字定位
                 if _out_full and len(_out_full) > 500:
-                    _out_parts = _out_full.split('梵天80维全能力分析')
-                    _sym_idx = symbols.index(_fs) + 1
-                    _sym_part = _out_parts[_sym_idx] if _sym_idx < len(_out_parts) else ''
+                    def _extract_sym_part(_out, _sym):
+                        """按标的名字从output中提取对应的分析段，不依赖顺序"""
+                        _markers = [f'| {_sym}/USDT', f'{_sym}/USDT 基准', f'【{_sym}】', f'# {_sym}']
+                        _idx = -1
+                        for _m in _markers:
+                            _idx = _out.find(_m)
+                            if _idx >= 0:
+                                break
+                        if _idx < 0:
+                            # fallback: 顺序分割（兜底）
+                            _fallback_parts = _out.split('梵天80维全能力分析')
+                            _fallback_idx = symbols.index(_sym) + 1
+                            return _fallback_parts[_fallback_idx] if _fallback_idx < len(_fallback_parts) else ''
+                        # 往前找到本段开头（梵天80维全能力分析 之后）
+                        _start = _out.rfind('梵天80维全能力分析', 0, _idx)
+                        if _start >= 0:
+                            _start += len('梵天80维全能力分析')
+                        else:
+                            _start = _idx
+                        # 往后找到下一段开头
+                        _next_seg = _out.find('梵天80维全能力分析', _idx)
+                        _end = _next_seg if _next_seg > 0 else len(_out)
+                        return _out[_start:_end]
+                    _sym_part = _extract_sym_part(_out_full, _fs)
                     if _sym_part and len(_sym_part) > 200:
                         # v3.0稳健分割: 多锚点降序优先，兜底80%
                         _split_pos = int(len(_sym_part) * 0.80)
