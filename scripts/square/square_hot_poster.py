@@ -1311,6 +1311,43 @@ SL%参考：
 
 def post_to_square(content: str, dry_run: bool = False) -> bool:
     """发布到广场。返回True=成功"""
+    # ══ [P0 价格实时验证 2026-11-15 苏摩111] ══
+    # 根因: brahma_state价格可能过期(数小时旧数据)，LLM失败时用旧价格生成文案
+    # 修复: 发帖前强制拉取fapi实时价格，与正文中价格对比，偏差>8%则拒绝
+    import re as _re_pv, ssl as _ssl_pv, urllib.request as _ur_pv
+    try:
+        _ctx_pv = _ssl_pv.create_default_context()
+        _syms_pv = []
+        if 'BTC' in content.upper(): _syms_pv.append(('BTC', 'BTCUSDT'))
+        if 'ETH' in content.upper(): _syms_pv.append(('ETH', 'ETHUSDT'))
+        for _sym_pv, _usdt_pv in _syms_pv:
+            _url_pv = f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={_usdt_pv}'
+            _live_pv = float(__import__('json').loads(
+                _ur_pv.urlopen(_url_pv, timeout=5, context=_ctx_pv).read()
+            )['price'])
+            # 从正文中提取所有数字（$1,800 / $65,000 格式）
+            _prices_pv = [float(p.replace(',', '')) for p in
+                          _re_pv.findall(r'\$([0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?)', content)
+                          if 100 < float(p.replace(',', '')) < 10_000_000]
+            if not _prices_pv:
+                continue
+            # 找与实时价格最近的那个
+            _closest_pv = min(_prices_pv, key=lambda x: abs(x - _live_pv))
+            _diff_pv = abs(_closest_pv - _live_pv) / _live_pv
+            if _diff_pv > 0.08:  # 偏差>8%拒绝
+                _msg_pv = (f'🚨 [价格验证失败] {_sym_pv}文案价格${_closest_pv:,.0f}'
+                           f' vs 实时${_live_pv:,.0f} 偏差={_diff_pv*100:.1f}% 拒绝发帖')
+                print(f'[post_guard] {_msg_pv}', file=__import__('sys').stderr)
+                try:
+                    import sys as _sys_pv; _sys_pv.path.insert(0, str(Path(__file__).parent.parent))
+                    from push_hub import push_jarvis as _pj
+                    _pj(_msg_pv, priority='P0', source='post_price_guard')
+                except Exception: pass
+                if not dry_run:
+                    return False  # 阻断发帖
+    except Exception as _e_pv:
+        print(f'[post_guard] 价格验证异常(放行): {_e_pv}', file=__import__('sys').stderr)
+    # ══ [END 价格实时验证] ══
     import requests
 
     # ── 品牌包装（2026-10-04 苏摩111更新）──
