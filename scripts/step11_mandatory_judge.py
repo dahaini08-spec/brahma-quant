@@ -484,13 +484,29 @@ class Step11Judge:
         pred_score = int(self.mac.get('predictor_score', 0) or 0)
         pred_sigs  = self.mac.get('predictor_signals', [])
 
-        # 方向映射
+        # [P1 铁律分档 2026-11-15 苏摩111]
+        # 5/5=满仓3% / 3/5=半仓1.5% / <3=WAIT
+        # iron_long_count/iron_short_count来自brahma_state
+        _iron_long  = int(self.d.get('iron_long_count',  0) if hasattr(self,'d') else 0)
+        _iron_short = int(self.d.get('iron_short_count', 0) if hasattr(self,'d') else 0)
+
+        # 方向映射 + 铁律分档
         if pred_dir == 'LONG':
             self.direction = 'LONG'
-            verdict = 'ENTER' if pred_score >= 2 else 'WATCH'
+            if _iron_long >= 3:
+                verdict = 'ENTER'   # 3/4以上铁律 = 入场
+            elif pred_score >= 2:
+                verdict = 'ENTER'
+            else:
+                verdict = 'WATCH'
         elif pred_dir == 'SHORT':
             self.direction = 'SHORT'
-            verdict = 'ENTER' if pred_score >= 2 else 'WATCH'
+            if _iron_short >= 3:
+                verdict = 'ENTER'   # 3/4以上铁律 = 入场
+            elif pred_score >= 2:
+                verdict = 'ENTER'
+            else:
+                verdict = 'WATCH'
         else:
             # NEUTRAL：用4条铁律各自独立判断
             oi_long  = self.mac.get('rule1_long', False)
@@ -498,7 +514,10 @@ class Step11Judge:
             cvd_long = self.mac.get('rule3_long', False)
             div_long = self.mac.get('rule4_long', False)
             n_long = sum([oi_long, pool_ok, cvd_long, div_long])
-            if n_long >= 1:
+            if n_long >= 3:
+                self.direction = 'LONG'
+                verdict = 'ENTER'   # 3/4铁律分档=入场
+            elif n_long >= 1:
                 self.direction = 'LONG'
                 verdict = 'WATCH'
             else:
