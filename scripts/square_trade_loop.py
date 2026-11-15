@@ -158,9 +158,35 @@ def _pre_post_validate(post_content, sig_data, pos_data, current_price):
 
 def _post_to_square(content: str, sig_data=None, pos_data=None) -> dict:
     """发帖到Binance Square（含🛡️决策门控）"""
-    import hashlib
-    
-    # 🛡️ 决策门控：发帖前验证
+    import hashlib, re as _re
+
+    # 🛡️ [P0 2026-11-15 苏摩111] 统一实时价格验证（覆盖所有帖子类型）
+    # 根因: sig_data=None时跳过验证→旧价格帖子直接发出（BTC $74,381 vs 实际$65,419）
+    try:
+        _ctx_v = ssl.create_default_context()
+        for _sym_v, _usdt_v in [('BTC','BTCUSDT'),('ETH','ETHUSDT')]:
+            if _sym_v not in content.upper(): continue
+            _live_v = float(json.loads(urllib.request.urlopen(
+                f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={_usdt_v}',
+                timeout=5, context=_ctx_v).read())['price'])
+            _prices_v = [float(p.replace(',','')) for p in
+                         _re.findall(r'\$([0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?)', content)
+                         if 100 < float(p.replace(',','')) < 10_000_000]
+            if not _prices_v: continue
+            _closest_v = min(_prices_v, key=lambda x: abs(x - _live_v))
+            _diff_v = abs(_closest_v - _live_v) / _live_v
+            if _diff_v > 0.08:
+                _msg_v = f'🚨 [价格门控] {_sym_v}文案${_closest_v:,.0f} vs 实时${_live_v:,.0f} 偏差={_diff_v*100:.1f}% 拒绝'
+                _log(_msg_v)
+                try:
+                    sys.path.insert(0, str(BASE / 'scripts'))
+                    from push_hub import push_jarvis as _pj
+                    _pj(_msg_v, priority='P0', source='trade_loop_guard')
+                except Exception: pass
+                return {'blocked': True, 'issues': [_msg_v]}
+    except Exception as _ve:
+        _log(f'[价格验证异常(放行)]: {_ve}')
+    # 🛡️ 决策门控：发帖前验证（信号帖专用）
     if sig_data and pos_data:
         sym = sig_data.get('symbol', '')
         current_price = _get_price(sym) if sym else 0
