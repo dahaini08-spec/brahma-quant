@@ -5135,8 +5135,8 @@ def main():
                 _lines.append('⚠️ 注意: score<10 Gate1数据门控拒绝 → PNG图为实时数据，文字分析待下次刷新')
                 print(f'[auto_analysis] score<10但仍推送摘要', file=sys.stderr)
             _ph.push_jarvis('\n'.join(_lines), priority='P3',
-                dedup_key=f'auto_analysis_{_summary.get("ts_utc","")[:13]}',
-                dedup_ttl=3300)
+                dedup_key=f'auto_analysis_{_summary.get("ts_utc","")[:16]}',
+                dedup_ttl=60)  # [修复 2026-11-15] dedup精度:小时→分钟,ttl:3300→60s
             # ══ [强制分析路径 v3.0 2026-11-12 苏摩111封印] ══
             # 设计原则: 结构化推送，锚点稳健，不依赖中间文本搜索
             # 推送结构: full_report(权威格式化) + Step1~9(94维数据) + Step11+VIP(决策)
