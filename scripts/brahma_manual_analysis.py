@@ -2893,12 +2893,13 @@ def step10_vip(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk) -> str:
     
     if _gate2_errors:
         _gate2_msg = ' | '.join(_gate2_errors)
+        _signal_dir_safe = str(d.get('signal_dir', bias or 'WAIT'))  # [修复 2026-11-15 苏摩111] signal_dir未定义→安全读取
         return (
             f'──── VIP ────\n'
             f'🌿 姓赵不宣 | {sym} 今日观察\n'
             f'⏳ [闸门2] 策略未通过铁律校验，拒绝输出\n'
             f'   ❌ {_gate2_msg}\n'
-            f'   当前信号={signal_dir}\n'
+            f'   当前信号={_signal_dir_safe}\n'
             f'   闸门2封印 2026-09-18 苏摩111'
         )
 
