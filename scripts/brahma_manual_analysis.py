@@ -4650,16 +4650,20 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
             'confluence_score': float(d.get('bs',{}).get('score_final', d.get('bs',{}).get('score', 0)) if isinstance(d.get('bs'),dict) else 0),
             # ── 铁律4条计数 ── [v5.0补全 2026-11-12 苏摩111]
             'iron_long_count':  int(sum([
-                float(d.get('oi_1h_chg',0))<-0.05 and float(d.get('oi_4h_chg',0))<-0.05,
+                # 铁律1[修复 2026-11-15]: OI任一周期同向即可（AND→OR，放宽触发）
+                (float(d.get('oi_1h_chg',0))<-0.05 or float(d.get('oi_4h_chg',0))<-0.05),
                 float(d.get('low_24h',0))<float(d.get('swing_low',0) or 0)*0.999 if d.get('swing_low') else False,
                 # 铁律3: Taker买卖力强度（做多=空方taker弱/买盘持续）
-                float(d.get('taker_1h', 1.0)) < 0.95 and float(d.get('taker_15m', 1.0)) < 0.90,
+                # 铁律3[修复 2026-11-15]: 阈值放宽 0.95→0.98 更敏感
+                float(d.get('taker_1h', 1.0)) < 0.98 and float(d.get('taker_15m', 1.0)) < 0.95,
                 float(d.get('lsr_big_pos',50))-float(d.get('lsr_retail',50))<-8,
             ])),
             'iron_short_count': int(sum([
-                float(d.get('oi_1h_chg',0))>0.05 and float(d.get('oi_4h_chg',0))>0.05,
+                # 铁律1[修复 2026-11-15]: OI任一周期同向即可（AND→OR）
+                (float(d.get('oi_1h_chg',0))>0.05 or float(d.get('oi_4h_chg',0))>0.05),
                 # 铁律3: Taker买卖力强度（做空=买方taker强/卖盘持续）
-                float(d.get('taker_1h', 1.0)) > 1.05 and float(d.get('taker_15m', 1.0)) > 1.10,
+                # 铁律3[修复 2026-11-15]: 阈值放宽 1.05→1.02 更敏感
+                float(d.get('taker_1h', 1.0)) > 1.02 and float(d.get('taker_15m', 1.0)) > 1.05,
                 False,
                 float(d.get('lsr_big_pos',50))-float(d.get('lsr_retail',50))>8,
             ])),

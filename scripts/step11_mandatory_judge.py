@@ -484,11 +484,22 @@ class Step11Judge:
         pred_score = int(self.mac.get('predictor_score', 0) or 0)
         pred_sigs  = self.mac.get('predictor_signals', [])
 
-        # [P1 铁律分档 2026-11-15 苏摩111]
-        # 5/5=满仓3% / 3/5=半仓1.5% / <3=WAIT
-        # iron_long_count/iron_short_count来自brahma_state
-        _iron_long  = int(self.d.get('iron_long_count',  0) if hasattr(self,'d') else 0)
-        _iron_short = int(self.d.get('iron_short_count', 0) if hasattr(self,'d') else 0)
+        # [P1 铁律分档 2026-11-15 苏摩111 修复v2]
+        # iron_count优先读brahma_state持久化值（已经过_sync_state写入）
+        # 兜底: 从d字典当场读取
+        _iron_long  = 0
+        _iron_short = 0
+        try:
+            import json as _j, os as _os
+            _sym_l = str(getattr(self,'sym','BTC')).replace('USDT','').lower()
+            _sp = f'data/brahma_state_{_sym_l}.json'
+            if _os.path.exists(_sp):
+                _st = _j.load(open(_sp))
+                _iron_long  = int(_st.get('iron_long_count',  0))
+                _iron_short = int(_st.get('iron_short_count', 0))
+        except Exception:
+            _iron_long  = int(self.d.get('iron_long_count',  0) if hasattr(self,'d') else 0)
+            _iron_short = int(self.d.get('iron_short_count', 0) if hasattr(self,'d') else 0)
 
         # 方向映射 + 铁律分档
         if pred_dir == 'LONG':
