@@ -1,0 +1,6 @@
+Post ID: 387463700994294
+Time: 2026-11-12 12:32 UTC
+Link: https://app.binance.com/uni-qr/cpos/387463700994294?r=CRDOE41X&l=zh-CN
+Account: 姓赵不宣 (SQUARE_KEY_0)
+BTC: $72,910 (-1.31%) | ETH: $2,022 (-1.46%)
+Theme: 多头拥挤74.8%/76.8%，结构走弱，taker卖盘主导，空仓等破位

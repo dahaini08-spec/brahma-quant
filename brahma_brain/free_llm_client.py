@@ -76,12 +76,22 @@ def _load_cerebras_key() -> str:
 
 CEREBRAS_KEY = _load_cerebras_key()
 
-# b.ai: grok-4.6 高质量深度分析备用（延迟高，仅用于离线任务）
-# [接入 2026-11-10 苏摩111] 可用模型: glm-5.2 / grok-4.6 / grok-4.5
+# b.ai: grok-4.6 实时分析主力（[切换 2026-11-16 苏摩111] 从备用→主力）
+# 原因：Groq/OR持续超时，Bai稳定可用
 BAI_API_URL   = 'https://api.b.ai/v1/chat/completions'
-BAI_MODEL     = 'grok-4.6'    # 旗舰，深度分析首选
-BAI_MODEL_GLM = 'glm-5.2'     # 轻量备用
+BAI_MODEL     = 'glm-5.2'     # [修改 2026-11-16 苏摩111] 实时通道改用glm-5.2（2.2s）
+BAI_MODEL_DEEP = 'grok-4.6'   # 离线深度分析用
+BAI_MODEL_GLM = 'glm-5.2'     # 轻量降级
+BAI_REALTIME_TIMEOUT = 15     # 实时分析超时15s（原90s仅离线）
 BAI_KEY       = _load_bai_key()
+
+# FCC (Free Claude Code) 本地代理通道
+# [接入 2026-11-16 苏摩111] fcc-server 运行在 127.0.0.1:8082
+# 支持 61个免费Provider，1.3B+ tokens/月，OpenAI兼容接口
+# 配置NVIDIA NIM key后自动路由到免费LLM
+FCC_API_URL = 'http://127.0.0.1:8082/v1/chat/completions'
+FCC_MODEL   = 'default'   # fcc-server自动路由到已配置的provider
+FCC_ENABLED = True        # fcc-server未启动时自动降级，不会崩溃
 
 # Groq退避（429时）
 _groq_backoff_until = 0.0
@@ -149,7 +159,7 @@ def _or_chat(messages: list, max_tokens: int = 200, timeout: int = 25) -> str:
     if time.time() < _or_backoff_until:
         return ''
     import re as _re
-    _model_chain = [OR_MODEL, OR_MODEL_2, OR_MODEL_3, OR_MODEL_4]
+    _model_chain = [OR_MODEL, OR_MODEL_2, OR_MODEL_3]
     for _try_model in _model_chain:
         try:
             payload = json.dumps({
@@ -237,8 +247,8 @@ def _cerebras_chat(messages: list, max_tokens: int = 200, timeout: int = 15) -> 
 # ── b.ai 深度分析通道（高质量，高延迟，仅离线任务）─────────────────────────
 # [接入 2026-11-10 苏摩111] grok-4.6旗舰模型，timeout=90s
 
-def _bai_chat(messages: list, max_tokens: int = 800, timeout: int = 90, model: str = None) -> str:
-    """b.ai通道: grok-4.6高质量深度分析，延迟高仅用于离线任务"""
+def _bai_chat(messages: list, max_tokens: int = 200, timeout: int = 10, model: str = None) -> str:
+    """b.ai通道: glm-5.2实时通道（2.2s）/ grok-4.6离线深度分析。[修改 2026-11-16 苏摩111]"""
     if not BAI_KEY:
         return ''
     _model = model or BAI_MODEL
@@ -269,14 +279,62 @@ def bai_deep_analysis(prompt: str, system: str = '', max_tokens: int = 1500) -> 
     if system:
         messages.append({'role': 'system', 'content': system})
     messages.append({'role': 'user', 'content': prompt})
-    result = _bai_chat(messages, max_tokens=max_tokens, timeout=90)
+    result = _bai_chat(messages, max_tokens=max_tokens, timeout=min(max_tokens//10 + 10, 60))
     if result:
         return result
     # 降级到glm-5.2
-    return _bai_chat(messages, max_tokens=max_tokens, timeout=90, model=BAI_MODEL_GLM)
+    return _bai_chat(messages, max_tokens=max_tokens, timeout=30, model=BAI_MODEL_GLM)
 
-# ── 主AI兜底 ─────────────────────────────────────────────────────────────
+# ── FCC 本地代理通道（Free Claude Code）───────────────────────────────────
+# [接入 2026-11-16 苏摩111] fcc-server OpenAI兼容接口
+# 必须先启动: fcc-server > /tmp/fcc-server.log 2>&1 &
+# 然后在 http://127.0.0.1:8082/admin 配置 NVIDIA NIM key
 
+_fcc_backoff_until = 0.0
+
+def _fcc_chat(messages: list, max_tokens: int = 200, timeout: int = 20) -> str:
+    """
+    FCC本地代理：OpenAI兼容 http://127.0.0.1:8082/v1/chat/completions
+    fcc-server未启动/连接拒绝时返回空字符串，不崩溃
+    """
+    global _fcc_backoff_until
+    if not FCC_ENABLED:
+        return ''
+    if time.time() < _fcc_backoff_until:
+        return ''
+    try:
+        payload = json.dumps({
+            'model': FCC_MODEL,
+            'messages': messages,
+            'max_tokens': max_tokens,
+            'temperature': 0.2,
+        }).encode()
+        req = urllib.request.Request(FCC_API_URL, data=payload, headers={
+            'Content-Type': 'application/json',
+        })
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            resp = json.loads(r.read())
+        choices = resp.get('choices') or []
+        if not choices:
+            return ''
+        raw = (choices[0].get('message') or {}).get('content') or ''
+        return raw.strip()
+    except ConnectionRefusedError:
+        # fcc-server未启动，静默降级，30s内不再重试
+        _fcc_backoff_until = time.time() + 30
+        return ''
+    except Exception as e:
+        err = str(e)
+        if 'Connection refused' in err or 'ConnectionRefused' in err:
+            _fcc_backoff_until = time.time() + 30
+        elif '429' in err:
+            _fcc_backoff_until = time.time() + 60
+            print('[fcc] 429 backoff 60s', file=sys.stderr)
+        else:
+            print(f'[fcc] error: {err[:80]}', file=sys.stderr)
+        return ''
+
+# -- 主AI兜底 ------------------------------------------------------------------
 def _master_chat(messages: list, max_tokens: int, timeout: int) -> str:
     """主AI兜底（OpenClaw内置模型），永远可用"""
     try:
@@ -297,9 +355,19 @@ def chat(prompt: str, system: str = '', max_tokens: int = 200,
          timeout: int = 20, task: str = 'default') -> str:
     """
     梵天LLM统一入口。
-    四层路由: Groq(0.24s) → OR:free → Cerebras(900t/s) → 主AI兜底
-    task参数保留兼容性，当前全部走同一模型。
+    [2026-11-16 苏摩111 三方评估封印]
+    当前存活通道: Bai/glm-5.2 (唯一可用)
+    死亡通道(已注释): Groq(403封禁) / OR(key混淆401) / Cerebras(无key)
+    FCC: 进程死亡，待重启+配置NVIDIA NIM key后自动接管第一位
+    路由顺序: FCC(待激活) → Bai/glm-5.2 → 规则fallback
     """
+    # 快速短路：BAI_KEY不存在时走规则
+    if not BAI_KEY and not FCC_ENABLED:
+        content_lower = prompt.lower()
+        if 'short' in content_lower or 'bear' in content_lower or '空' in content_lower: return 'SHORT'
+        if 'long' in content_lower or 'bull' in content_lower or '多' in content_lower: return 'LONG'
+        return 'WAIT'
+
     # 轻量任务省略宪法，节省tokens
     _light = {'oi', 'safety', 'chop'}
     sys_content = '' if (task in _light and not system) else BRAHMA_CONSTITUTION
@@ -311,27 +379,34 @@ def chat(prompt: str, system: str = '', max_tokens: int = 200,
         messages.append({'role': 'system', 'content': sys_content})
     messages.append({'role': 'user', 'content': prompt})
 
-    # 1. Groq主力
-    result = _groq_chat(messages, max_tokens, timeout)
-    if result:
-        return result
-
-    # 2. OR备用
-    print(f'[llm] Groq失败，切OR备用 task={task}', file=sys.stderr)
-    result = _or_chat(messages, max_tokens, timeout)
-    if result:
-        return result
-
-    # 3. Cerebras备用（900 tokens/s，llama-3.3-70b）
-    # [接入 2026-10-27 苏摩111] OR全灭时的高质量快速备用
-    if CEREBRAS_KEY:
-        result = _cerebras_chat(messages, max_tokens, timeout)
+    # 1. FCC本地代理（待激活：重启fcc-server+配置NVIDIA NIM key）
+    # 启动: export PATH="$PATH:/root/.local/bin" && fcc-server >> /tmp/fcc-server.log 2>&1 &
+    # 管理: http://127.0.0.1:8082/admin
+    if FCC_ENABLED:
+        result = _fcc_chat(messages, max_tokens=max_tokens, timeout=15)
         if result:
-            print(f'[llm] Cerebras接管 task={task}', file=sys.stderr)
             return result
+        # FCC未配置key时返回503，静默降级到Bai
 
-    # 4. 主AI兜底（强制执行，OR backoff不阻断）
-    print(f'[llm] 免费池全灭，主AI接管 task={task}', file=sys.stderr)
+    # 2. Bai/glm-5.2 — 当前唯一稳定可用通道（2.2s，[验证 2026-11-16 苏摩111]）
+    if BAI_KEY:
+        result = _bai_chat(messages, max_tokens=max_tokens, timeout=BAI_REALTIME_TIMEOUT)
+        if result:
+            return result
+        print(f'[llm] Bai/glm-5.2失败 task={task}', file=sys.stderr)
+
+    # ── 备用通道（按优先级尝试）──────────────────────────────
+    # Groq qwen3.8-27b 236ms（subagent可用；主session沙箱403）
+    if GROQ_KEY:
+        result = _groq_chat(messages, max_tokens, timeout)
+        if result:
+            return result
+    # OR: key已清空（需注册sk-or-格式新key）
+    # Cerebras: key为空（需注册 cloud.cerebras.ai）
+    # ─────────────────────────────────────────────────────────
+
+    # 3. 规则兜底（所有LLM失败时）
+    print(f'[llm] 所有LLM失败，规则兜底 task={task}', file=sys.stderr)
     result = _master_chat(messages, max_tokens, timeout)
     if result:
         _mark_master_success(task)
@@ -443,11 +518,12 @@ def council_three_way(
         ),
     }
 
-    # [封印 2026-10-22 苏摩111] council真实AI推理+RULE_FALLBACK明确标注
-    # 修复：Groq/OR全在backoff时走规则，但需明确标注RULE_FALLBACK，不能假装AI推理
-    groq_live = time.time() >= _groq_backoff_until
-    or_live   = time.time() >= _or_backoff_until
-    free_available = groq_live or or_live
+    # [2026-11-16 苏摩111 三方评估封印]
+    # Bai/glm-5.2是当前唯一可用LLM通道，直接走真实AI路径
+    # FCC未配置key时503，chat()自动降级到Bai——无需council单独判断
+    _bai_live = bool(BAI_KEY)
+    _fcc_live = FCC_ENABLED and (time.time() >= _fcc_backoff_until)
+    free_available = _bai_live or _fcc_live
     _is_rule_fallback = False
 
     votes = {}
@@ -462,12 +538,12 @@ def council_three_way(
         # 真实AI推理：若任意一路返回非WAIT，说明AI真实响应
         ai_responded = False
         with _cf.ThreadPoolExecutor(max_workers=3) as ex:
-            futures = {ex.submit(chat, p, task='council', max_tokens=10): role
+            futures = {ex.submit(chat, p, task='council', max_tokens=10, timeout=12): role
                        for role, p in prompts.items()}
-            for fut in _cf.as_completed(futures):
+            for fut in _cf.as_completed(futures, timeout=20):
                 role = futures[fut]
                 try:
-                    v = (fut.result() or 'WAIT').strip().upper()
+                    v = (fut.result(timeout=12) or 'WAIT').strip().upper()
                     v = v if v in ('LONG', 'SHORT', 'WAIT') else 'WAIT'
                     votes[role] = v
                     if v != 'WAIT': ai_responded = True

@@ -1,0 +1,7 @@
+Post ID: 387286730954440
+Time: 2026-11-12 00:32 UTC
+Link: https://app.binance.com/uni-qr/cpos/387286730954440?r=CRDOE41X&l=zh-CN
+Account: 姓赵不宣 (SQUARE_KEY_0)
+Data source: auto_analysis_latest.json (2026-11-11 23:05 UTC)
+BTC: $73,950 | ETH: $2,052
+Theme: 散户73%/76%拥挤，主力猎杀逻辑，BTC空单挂$75,200-$75,430
