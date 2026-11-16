@@ -5193,19 +5193,34 @@ def main():
                                 break
                         _part_a = _sym_part[:_split_pos]
                         _part_b = _sym_part[_split_pos:]
+                        _ts_key2 = (_summary.get('ts_utc','') or _summary.get('timestamp',''))[:16]
+                        if not _ts_key2:
+                            import time as _t16b; _ts_key2 = str(int(_t16b.time()))
                         for _plabel, _ptxt in [
                             (f'Step1~9_{_fs}', f'🏛️ 梵天 {_fs} · Step1~9 | 94维完整数据\n' + _part_a),
                             (f'Step11_VIP_{_fs}', f'🏛️ 梵天 {_fs} · Step11+VIP+★裁决\n' + _part_b),
                         ]:
                             if len(_ptxt) > 100:
-                                _ts_key = (_summary.get('ts_utc','') or _summary.get('timestamp',''))[:16]
-                                if not _ts_key:  # [修复 2026-11-16 苏摩111] ts_utc空时用epoch防key碰撞
-                                    import time as _t16
-                                    _ts_key = str(int(_t16.time()))
-                                _ph.push_jarvis(_ptxt, priority='P2', source='step_analysis', sym=_fs,
-                                    dedup_key=f'{_plabel}_{_ts_key}',
-                                    dedup_ttl=60)
-                                print(f'[auto_analysis] {_fs} {_plabel}推送({len(_ptxt)}字) ✅', file=sys.stderr)
+                                # [P2 2026-11-16 苏摩111] 超长消息分段推送（每段≤4000字，防Jarvis截断）
+                                _MAX_CHUNK = 3800
+                                if len(_ptxt) <= _MAX_CHUNK:
+                                    _chunks = [_ptxt]
+                                else:
+                                    # 按段落分割，每段≤3800字
+                                    _lines = _ptxt.split('\n')
+                                    _chunks, _cur = [], ''
+                                    for _line in _lines:
+                                        if len(_cur) + len(_line) + 1 > _MAX_CHUNK and _cur:
+                                            _chunks.append(_cur); _cur = _line
+                                        else:
+                                            _cur += ('\n' if _cur else '') + _line
+                                    if _cur: _chunks.append(_cur)
+                                for _ci, _chunk in enumerate(_chunks):
+                                    _suffix = f'_{_ci+1}of{len(_chunks)}' if len(_chunks)>1 else ''
+                                    _ph.push_jarvis(_chunk, priority='P2', source='step_analysis', sym=_fs,
+                                        dedup_key=f'{_plabel}{_suffix}_{_ts_key2}',
+                                        dedup_ttl=60)
+                                print(f'[auto_analysis] {_fs} {_plabel}推送({len(_ptxt)}字/{len(_chunks)}段) ✅', file=sys.stderr)
             print(f'[auto_analysis] 摘要推送苏摩 ✅', file=sys.stderr)
         except Exception as _push_e:
             print(f'[auto_analysis] 摘要推送失败: {_push_e}', file=sys.stderr)
