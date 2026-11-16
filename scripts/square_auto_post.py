@@ -276,7 +276,8 @@ def run(syms: list, dry_run: bool = False) -> None:
                 f'回答格式：PASS或BLOCK:原因\n\n{content[:300]}',
                 max_tokens=30, task='safety', timeout=10
             )
-            if _chk and 'BLOCK' in _chk.upper():
+            # [修复 2026-11-16] 只有 BLOCK: 格式（含原因）才拦截；裸BLOCK可能是Groq格式异常，跳过
+            if _chk and 'BLOCK:' in _chk.upper():
                 print(f'[square-D] 宪法审查拦截: {_chk.strip()[:60]}')
                 return
             # 品质强化

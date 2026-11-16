@@ -544,9 +544,11 @@ class Step11Judge:
         return self._build_result(verdict)
 
     def _build_result(self, verdict: str) -> dict:
-        gate_count = sum(1 for r in self.reason if r.startswith('✅'))
+        # [2026-11-16 苏摩111] 新predictor路径用⬡标记，同时统计✅和⬡
+        gate_count = sum(1 for r in self.reason if r.startswith('✅') or r.startswith('⬡'))
+        _pred_score = int(self.mac.get('predictor_score', 0) or 0)
         _pos_scale = float(getattr(self, '_rsi_override_pos_scale', 1.0))
-        _ps = int(self.mac.get('predictor_score', 0) or 0)  # [P0-D 2026-11-10 苏摩111]
+        _ps = _pred_score
         return {
             'verdict':    verdict,
             'direction':  self.direction,
@@ -554,6 +556,7 @@ class Step11Judge:
             'blocked_by': self.blocked_by,
             'confidence': self.tb.get('confidence', 'LOW'),
             'gates_passed': gate_count,
+            'gates_label': f'[AI预判{_pred_score}/4铁律]' if gate_count > 0 and _pred_score > 0 else f'{gate_count}/11',
             'entry_lo':   self.entry_lo,
             'entry_hi':   self.entry_hi,
             'sl':         self.sl,

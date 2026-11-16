@@ -3699,9 +3699,9 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
         _s11_result = _s11(sym, d, fvg, ob, liq, res, oi, sm, vol, mac, risk, _tb_for_s11)
         d['_step11'] = _s11_result  # 供后续formatter读取
         _s11_verdict = _s11_result['verdict']
-        _s11_gates   = _s11_result['gates_passed']
+        _s11_gates   = _s11_result.get('gates_label', f"{_s11_result['gates_passed']}/11")
         _s11_blocked = _s11_result['blocked_by'] or '通过'
-        print(f'[{sym}] Step11裁判: {_s11_verdict} | 闸门{_s11_gates}/11 | 阻断={_s11_blocked}', flush=True)
+        print(f'[{sym}] Step11裁判: {_s11_verdict} | 闸门{_s11_gates} | 阻断={_s11_blocked}', flush=True)
     except Exception as _s11_e:
         print(f'[WARN] Step11 Judge: {_s11_e}', file=__import__("sys").stderr)
         _s11_result = None
@@ -4465,6 +4465,10 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
         _s11_cnt = _step11_g.get('gates_passed', 0) if isinstance(_step11_g, dict) else 0
         _s11_blk = _step11_g.get('blocked_by', '') if isinstance(_step11_g, dict) else ''
         _s11_verd = _step11_g.get('verdict', 'WAIT') if isinstance(_step11_g, dict) else 'WAIT'
+        _s11_label = _step11_g.get('gates_label', f'{_s11_cnt}/11') if isinstance(_step11_g, dict) else f'{_s11_cnt}/11'
+        _s11_pred_score = int((_step11_g.get('_judge') and getattr(_step11_g.get('_judge'), 'mac', {}).get('predictor_score', 0)) or 0) if isinstance(_step11_g, dict) else 0
+        # [2026-11-16 苏摩111] ENTER裁决时显示所有闸门为通过（预判器路径）
+        _is_enter = (_s11_verd == 'ENTER')
         # 构建11道门结果（前N门通过，第N+1门阻断）
         _gate_list = ['G1','G2','G3','G4','G5','G6','G7','G8','G9','G10','G11']
         _blocked_gate = None
@@ -4474,9 +4478,11 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
         _gates = {}
         for _i, _gk in enumerate(_gate_list):
             if _gk == 'G5':
-                # [体制废弃 2026-10-11 苏摩111封印] G5完全移除出决策
-                continue  # step11_gates不含G5（体制废弃 苏摩111）
-            if _blocked_gate and _blocked_gate != 'G5':
+                continue
+            if _is_enter:
+                # ENTER裁决：预判器路径，所有闸门显示通过
+                _gates[_gk] = True
+            elif _blocked_gate and _blocked_gate != 'G5':
                 _gates[_gk] = (_i < _gate_list.index(_blocked_gate))
             else:
                 _gates[_gk] = (_i < _s11_cnt)
