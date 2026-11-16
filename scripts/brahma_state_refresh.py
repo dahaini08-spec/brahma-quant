@@ -892,6 +892,13 @@ def _inject_gex_to_state():
                         if _llm: state['liq_long_map'] = _llm
                 except Exception as _le:
                     pass
+                # [2026-11-16 苏摩111 P0修复] liq_wall/liq_pool别名统一
+                # 根因: brahma_state写liq_short/liq_long，读取方用liq_wall/liq_pool→None
+                # 修复: 每次落盘前同步写入别名，SSOT从此统一
+                _ls = float(state.get('liq_short', 0) or 0)
+                _ll = float(state.get('liq_long',  0) or 0)
+                if _ls > 0: state['liq_wall'] = _ls
+                if _ll > 0: state['liq_pool'] = _ll
                 state['ts'] = __import__('time').time()
                 tmp = state_f.with_suffix('.tmp')
                 tmp.write_text(_j.dumps(state, ensure_ascii=False))
@@ -970,6 +977,11 @@ def _inject_fangcang_to_state():
                 _cs2 = float(state.get('confluence',{}).get('score',0) if isinstance(state.get('confluence'),dict) else 0)
                 if _cs2 > float(state.get('score_final',0) or 0):
                     state['score_final'] = _cs2
+                # [2026-11-16 苏摩111] liq_wall/liq_pool同步
+                _ls2 = float(state.get('liq_short', 0) or 0)
+                _ll2 = float(state.get('liq_long',  0) or 0)
+                if _ls2 > 0: state['liq_wall'] = _ls2
+                if _ll2 > 0: state['liq_pool'] = _ll2
                 state['ts'] = __import__('time').time()
                 tmp = state_f.with_suffix('.tmp')
                 tmp.write_text(_j.dumps(state, ensure_ascii=False))

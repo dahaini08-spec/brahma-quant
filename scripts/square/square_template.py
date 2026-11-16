@@ -258,8 +258,10 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         hook = _rnd_hook.choice(_div_hooks)
         if bias_map.get('BTC') == 'SHORT':
             hook += f'  今天BTC系统判空，ETH系统偏多。我的选择：只看空BTC。'
+            hook += f'  （BTC市值权重更高，分歧时BTC方向为主导参考）'
         else:
             hook += f'  今天ETH系统判空，BTC系统偏多。我的选择：只看空ETH。'
+            hook += f'  （BTC系统为多信号，优先跟随BTC方向为主）'
     elif n_bear == 2:
         _bear_hooks = [
             f'今天两个盘子都没给多信号。不是机会没来——是这种盘面做多的人，大概率是在给空头送钱。',

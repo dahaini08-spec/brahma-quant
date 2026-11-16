@@ -26,7 +26,7 @@ import os, sys, time, signal, subprocess, argparse
 from pathlib import Path
 
 WORKDIR   = Path('/root/.openclaw/workspace/trading-system')
-PIDFILE   = Path('/tmp/brahma_watchdog_v2.pid')
+PIDFILE   = WORKDIR / 'logs' / 'brahma_watchdog.pid'  # [2026-11-16 苏摩111] 改持久路径，/tmp被gateway重启清理导致watchdog误判自身不存在
 LOGFILE   = WORKDIR / 'logs' / 'guardian.log'
 START_SH  = WORKDIR / 'start_supercronic.sh'
 INTERVAL  = 300  # 每5分钟检查一次
@@ -56,10 +56,10 @@ def _supercronic_running() -> bool:
 
 
 def _restart_supercronic():
-    _log('supercronic NOT running → restarting via start_supercronic.sh')
+    _log('supercronic NOT running → restarting via supercronic_watchdog.sh')
     try:
         result = subprocess.run(
-            ['bash', str(START_SH)],
+            ['bash', str(WORKDIR / 'scripts' / 'supercronic_watchdog.sh')],
             capture_output=True, text=True,
             cwd=str(WORKDIR), timeout=30
         )
