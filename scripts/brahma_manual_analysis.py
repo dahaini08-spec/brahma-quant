@@ -476,7 +476,7 @@ def step0_fetch_all(sym: str) -> dict:
     if _cvd_file.exists():
         import os as _os_cvd, time as _t_cvd
         _cvd_age_min = (_t_cvd.time() - _os_cvd.path.getmtime(_cvd_file)) / 60
-        _cvd_raw = float(load_json(_cvd_file).get('cvd_1h', 0) or 0)
+        _cvd_raw = float(load_json(_cvd_file).get('cvd_1h', load_json(_cvd_file).get('cvd', 0)) or 0)
         if _cvd_age_min < 35 and abs(_cvd_raw) < 10:
             _cvd_warmup = True
             print(f'[{sym}] [CVD_WARMING_UP] 采集器重启{_cvd_age_min:.0f}min，CVD={_cvd_raw:.3f}，数据预热中，该维度降权', file=sys.stderr)
@@ -1493,7 +1493,8 @@ def step5_oi(d: dict) -> dict:
         _cvd_path = Path(__file__).parent.parent / 'data' / f'cvd_realtime_{_sym_lower}.json'
         if _cvd_path.exists():
             cvd_data = _json.loads(_cvd_path.read_text())
-            cvd_1h = cvd_data.get('cvd_1h', 0)
+            # [修复 2026-11-16 苏摩111] cvd_realtime字段兼容: cvd_1h优先，fallback到cvd
+            cvd_1h = cvd_data.get('cvd_1h', cvd_data.get('cvd', 0)) or 0
             cvd_4h = cvd_data.get('cvd_4h', 0)
             buy_vol = cvd_data.get('buy_vol_1h', 0)
             sell_vol = cvd_data.get('sell_vol_1h', 0)
@@ -1528,10 +1529,10 @@ def step5_oi(d: dict) -> dict:
         'trend':        [round(v,0) for v in oi_vals],
         'trend_1h':     [round(v,0) for v in oi_1h_vals] if oi_1h_vals else [],
         'trend_4h':     [round(v,0) for v in oi_4h_vals] if oi_4h_vals else [],
-        'cvd_1h':       cvd_data.get('cvd_1h', 0),
+        'cvd_1h':       cvd_data.get('cvd_1h', cvd_data.get('cvd', 0)),
         'cvd_4h':       cvd_data.get('cvd_4h', 0),
         'cvd_note':     cvd_note,
-        'cvd_dir_1h':   cvd_data.get('dir_1h', ('BUY_DOMINANT' if cvd_data.get('cvd_1h',0)>0 else ('SELL_DOMINANT' if cvd_data.get('cvd_1h',0)<0 else 'NEUTRAL'))),
+        'cvd_dir_1h':   cvd_data.get('dir_1h', ('BUY_DOMINANT' if (cvd_data.get('cvd_1h', cvd_data.get('cvd',0)) or 0)>0 else ('SELL_DOMINANT' if (cvd_data.get('cvd_1h', cvd_data.get('cvd',0)) or 0)<0 else 'NEUTRAL'))),
     }
 
 def step5b_lsr_trigger(d: dict, res: dict) -> dict:
@@ -3575,6 +3576,54 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
     # ════════════════════════════════════════════════════════
     # Layer3: 推理/格式化层 (Step11+trader_brain+格式化+推送)
     # ════════════════════════════════════════════════════════
+    # [修复 2026-11-16 苏摩111] 注入predictor_dir到mac（跨将5级路径断裂根治）
+    # 根因: brahma_full_analysis.py(归档)里写入字段，manual_analysis从未接入
+    # 修复方案: Step11前直接用当前已有数据计算并写入mac
+    try:
+        _pred_oi_sig = str((oi or {}).get('signal','') or '')
+        _pred_fvg = str((fvg or {}).get('consensus','') or '')
+        _pred_cvd = float((oi or {}).get('cvd_1h', (oi or {}).get('cvd', 0)) or 0)
+        _pred_lsr_big = float(d.get('bs',{}).get('lsr_big', 50) or 50)
+        _pred_hurst = float((vol or {}).get('hurst', 0.5) or 0.5)
+        _pred_taker = float(d.get('bs',{}).get('taker_15m', 1.0) or 1.0)
+
+        # 四条铁律计分
+        _iron_short = sum([
+            1 if _pred_oi_sig in ('LONG_UNWIND','SHORT_BUILD') else 0,  # OI减仓=空头信号
+            1 if _pred_fvg == 'BEAR' else 0,                             # FVG空头公共
+            1 if _pred_cvd < 0 else 0,                                   # CVD卖方主导
+            1 if _pred_lsr_big > 60 else 0,                              # 大户多头拥挤=猎杀燃料
+        ])
+        _iron_long = sum([
+            1 if _pred_oi_sig in ('LONG_BUILD','SHORT_SQUEEZE') else 0,
+            1 if _pred_fvg == 'BULL' else 0,
+            1 if _pred_cvd > 0 else 0,
+            1 if _pred_lsr_big < 40 else 0,
+        ])
+        if _iron_short >= _iron_long and _iron_short >= 2:
+            _pred_dir = 'SHORT'
+            _pred_score = _iron_short
+        elif _iron_long > _iron_short and _iron_long >= 2:
+            _pred_dir = 'LONG'
+            _pred_score = _iron_long
+        else:
+            _pred_dir = 'NEUTRAL'
+            _pred_score = 0
+        # 写入mac供 Step11.judge()使用
+        if isinstance(mac, dict):
+            mac['predictor_dir']     = _pred_dir
+            mac['predictor_score']   = _pred_score
+            mac['predictor_signals'] = [
+                f'OI:{_pred_oi_sig}', f'FVG:{_pred_fvg}',
+                f'CVD:{_pred_cvd:+.0f}', f'LSR_big:{_pred_lsr_big:.0f}%'
+            ]
+            mac['iron_short_count']  = _iron_short
+            mac['iron_long_count']   = _iron_long
+        print(f'[{sym}] predictor注入: dir={_pred_dir} score={_pred_score}/4 '
+              f'short铁律={_iron_short} long铁律={_iron_long}', flush=True)
+    except Exception as _pe:
+        print(f'[WARN] predictor注入失败: {_pe}', file=sys.stderr)
+
     # ══ Step11 强制决策裁判 [2026-10-01 苏摩111] ══
     # 11道硬闸门SSOT：替代分散在step10_vip内的门控逻辑
     # 结果注入到输出流，作为人工审核区后的最终裁决

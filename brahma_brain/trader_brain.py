@@ -299,7 +299,7 @@ def decide(
                 elif _ob_bear > _ob_bull: _fvg_dir = 'SHORT'
         _oi_sig = oi.get('signal', '')
         _oi_dir = 'LONG' if _oi_sig in ('LONG_BUILD', 'SHORT_SQUEEZE') else 'SHORT' if _oi_sig in ('SHORT_BUILD',) else 'NONE'  # [改革3] LONG_UNWIND不再=SHORT
-        _cvd_val = oi.get('cvd_1h', 0)  # [改革1修正] 从oi获取CVD，不是ms
+        _cvd_val = oi.get('cvd_1h', oi.get('cvd', 0))  # [改革1修正] 从oi获取CVD，不是ms
         _cvd_dir = 'LONG' if _cvd_val > 0 else 'SHORT' if _cvd_val < 0 else 'NONE'
         _votes_long = sum(1 for d in [_fvg_dir, _oi_dir, _cvd_dir] if d == 'LONG')
         _votes_short = sum(1 for d in [_fvg_dir, _oi_dir, _cvd_dir] if d == 'SHORT')
@@ -375,7 +375,7 @@ def decide(
         # 修复2：FVG全线BEAR + OI做空 + CVD做空 三选二 → 强制SHORT（不管体制）
         _fvg_bear = fvg.get('consensus', fvg.get('dir', 'NONE')) == 'BEAR'
         _oi_short = _oi_dir == 'SHORT'
-        _cvd_short = oi.get('cvd_1h', 0) < 0
+        _cvd_short = oi.get('cvd_1h', oi.get('cvd', 0)) < 0
         _short_votes = sum([_fvg_bear, _oi_short, _cvd_short])
         if direction == 'LONG' and _short_votes >= 2:
             _force_short = True
@@ -639,7 +639,7 @@ def decide(
     # Layer 3: 资金流层 — OI+CVD+聪明钱
     # ════════════════════════════════════════════════════════════
     oi_signal = oi.get('signal', 'NO_DATA')
-    cvd_1h = oi.get('cvd_1h', 0)
+    cvd_1h = oi.get('cvd_1h', oi.get('cvd', 0))
     oi_bull = oi_signal in ('LONG_BUILD', 'SHORT_SQUEEZE')
     money_flow_dir = 'LONG' if oi_bull else 'SHORT' if oi_signal in ('SHORT_BUILD',) else 'NONE'  # [改革3] LONG_UNWIND不再=SHORT
     cvd_consistent = (oi_bull and cvd_1h >= 0) or (not oi_bull and cvd_1h <= 0) if oi_signal != 'NO_DATA' else True
