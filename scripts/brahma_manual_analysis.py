@@ -5198,8 +5198,12 @@ def main():
                             (f'Step11_VIP_{_fs}', f'🏛️ 梵天 {_fs} · Step11+VIP+★裁决\n' + _part_b),
                         ]:
                             if len(_ptxt) > 100:
+                                _ts_key = (_summary.get('ts_utc','') or _summary.get('timestamp',''))[:16]
+                                if not _ts_key:  # [修复 2026-11-16 苏摩111] ts_utc空时用epoch防key碰撞
+                                    import time as _t16
+                                    _ts_key = str(int(_t16.time()))
                                 _ph.push_jarvis(_ptxt, priority='P2', source='step_analysis', sym=_fs,
-                                    dedup_key=f'{_plabel}_{_summary.get("ts_utc","")[:16]}',
+                                    dedup_key=f'{_plabel}_{_ts_key}',
                                     dedup_ttl=60)
                                 print(f'[auto_analysis] {_fs} {_plabel}推送({len(_ptxt)}字) ✅', file=sys.stderr)
             print(f'[auto_analysis] 摘要推送苏摩 ✅', file=sys.stderr)
