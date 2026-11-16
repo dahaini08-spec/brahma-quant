@@ -5202,7 +5202,7 @@ def main():
                         ]:
                             if len(_ptxt) > 100:
                                 # [P2 2026-11-16 苏摩111] 超长消息分段推送（每段≤4000字，防Jarvis截断）
-                                _MAX_CHUNK = 3800
+                                _MAX_CHUNK = 1800
                                 if len(_ptxt) <= _MAX_CHUNK:
                                     _chunks = [_ptxt]
                                 else:

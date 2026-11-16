@@ -142,15 +142,32 @@ def push_jarvis(msg: str, timeout: int = 8, retries: int = 3, priority: str = 'P
     _target = f"{JARVIS_USER_ID}:thread:{_thread_id}"
 
     # 方式1: subprocess Popen非阻塞CLI推送
+    # [P0 2026-11-16 苏摩111] 根因: msg[:2000]把3800字段截断为2000字
+    # 修复: 超长消息拆分发送，每条<=1800字，防止CLI arg超限截断
     try:
-        subprocess.Popen(
-            ['openclaw', 'message', 'send',
-             '-t', _target,
-             '--channel', 'jarvis',
-             '--message', msg[:2000]],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        _MAX_CLI = 1800
+        _chunks_cli = []
+        if len(msg) <= _MAX_CLI:
+            _chunks_cli = [msg]
+        else:
+            _lines_cli = msg.split('\n')
+            _cur_cli = ''
+            for _line_cli in _lines_cli:
+                if len(_cur_cli) + len(_line_cli) + 1 > _MAX_CLI and _cur_cli:
+                    _chunks_cli.append(_cur_cli)
+                    _cur_cli = _line_cli
+                else:
+                    _cur_cli += ('\n' if _cur_cli else '') + _line_cli
+            if _cur_cli: _chunks_cli.append(_cur_cli)
+        for _chunk_cli in _chunks_cli:
+            subprocess.Popen(
+                ['openclaw', 'message', 'send',
+                 '-t', _target,
+                 '--channel', 'jarvis',
+                 '--message', _chunk_cli],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
         return True
     except Exception as e:
         print(f"[push_hub] CLI推送异常: {e}", file=sys.stderr)
