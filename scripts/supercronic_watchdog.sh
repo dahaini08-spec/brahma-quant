@@ -13,12 +13,15 @@ for pid in $(pgrep -f "supercronic.*brahma_crontab" 2>/dev/null); do
     fi
 done
 
+PIDFILE="/root/.openclaw/workspace/trading-system/logs/brahma_supercronic.pid"
+
 if ! $SC_ALIVE; then
     echo "[watchdog $(date -u '+%H:%M UTC')] supercronic死亡 → 拉起"
     setsid "$SCRON" "$CRONTAB" >> "$LOG" 2>&1 < /dev/null &
     sleep 2
     for pid in $(pgrep -f "supercronic.*brahma_crontab" 2>/dev/null); do
         if readlink "/proc/$pid/exe" 2>/dev/null | grep -q "supercronic"; then
+            echo $pid > "$PIDFILE"
             echo "[watchdog] 拉起成功 PID=$pid"
             exit 0
         fi
@@ -26,5 +29,12 @@ if ! $SC_ALIVE; then
     echo "[watchdog] 拉起失败！"
     exit 1
 else
+    # 更新PIDFILE（确保与真实PID同步）
+    for pid in $(pgrep -f "supercronic.*brahma_crontab" 2>/dev/null); do
+        if readlink "/proc/$pid/exe" 2>/dev/null | grep -q "supercronic"; then
+            echo $pid > "$PIDFILE"
+            break
+        fi
+    done
     echo "HEARTBEAT_OK"
 fi

@@ -2,12 +2,12 @@
 SCRON=/root/.openclaw/workspace/trading-system/supercronic
 CRONTAB=/root/.openclaw/workspace/trading-system/brahma_crontab.txt
 LOG=/root/.openclaw/workspace/trading-system/logs/supercronic.log
-PIDFILE=/tmp/brahma_supercronic.pid
+PIDFILE=/root/.openclaw/workspace/trading-system/logs/brahma_supercronic.pid  # [2026-11-17 苏摩111] 改持久路径，/tmp在gateway重启后PID失效导致双实例
 
 # ===== [P0-1 2026-09-30 苏摩111] flock单实例锁：彻底封杀双实例竞态 =====
 # 9.29审查实锤：start_supercronic.sh(PIDFILE) 与 brahma_autostart.sh(pgrep直启) 两路径同秒触发=双实例
 # flock是内核级锁，两条路径都走这里=天然互斥；autostart改为调用本脚本
-exec 9>/tmp/brahma_scron.lock
+exec 9>/root/.openclaw/workspace/trading-system/logs/brahma_scron.lock  # [2026-11-17] 改持久路径
 flock -n 9 || { echo "[startup] supercronic already held (flock), exit"; exit 0; }
 
 mkdir -p "$(dirname $LOG)"
