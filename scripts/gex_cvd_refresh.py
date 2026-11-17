@@ -53,7 +53,30 @@ def refresh_all(symbols=None):
             tk = requests.get(f'{FAPI}/futures/data/takerlongshortRatio?symbol={s}&period=5m&limit=24', timeout=5).json()
             ratios = [float(x['buySellRatio']) for x in tk]
             cvd_val = round((sum(ratios) / len(ratios) - 1.0) * 10000, 2) if ratios else 0
-            payload = {'symbol': s, 'cvd': cvd_val, 'ts': time.time(), 'source': 'taker_inject'}
+            # [2026-11-17 苏摩111] 兼容新格式：保留cvd_1h/4h/dir_1h字段（防覆盖cvd_ws_collector新格式）
+            import os as _os
+            _existing = {}
+            if _os.path.exists(str(cvd_path)):
+                try:
+                    with open(str(cvd_path)) as _ef:
+                        _existing = json.load(_ef)
+                except Exception: pass
+            # 新格式（cvd_ws_collector写入）不覆盖，只在旧格式或过期时注入
+            _existing_age = time.time() - float(_existing.get('ts',0))
+            if _existing.get('cvd_1h') is not None and _existing_age < 600:
+                # 新格式且<10min — 只更新cvd字段，不覆盖dir_1h等
+                _existing['cvd'] = cvd_val
+                _existing['ts_taker'] = time.time()
+                payload = _existing
+            else:
+                # 旧格式或过期 — 写入兼容新格式
+                payload = {
+                    'symbol': s, 'cvd': cvd_val,
+                    'cvd_1h': cvd_val, 'cvd_4h': cvd_val, 'cvd_15m': cvd_val,
+                    'dir_1h': 'BUY_DOMINANT' if cvd_val > 0 else 'SELL_DOMINANT' if cvd_val < 0 else 'NEUTRAL',
+                    'dir_4h': 'BUY_DOMINANT' if cvd_val > 0 else 'SELL_DOMINANT' if cvd_val < 0 else 'NEUTRAL',
+                    'ts': time.time(), 'source': 'taker_inject',
+                }
             with open(str(cvd_path), 'w') as f:
                 json.dump(payload, f)
             results[f'cvd_{sym}'] = f'✅ cvd={cvd_val}'

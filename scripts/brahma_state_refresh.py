@@ -1301,6 +1301,13 @@ def _inject_realtime_fields_to_state():
             except Exception as _ve:
                 print(f'[v4.0 fields] {sym_key} err: {_ve}', flush=True)
 
+            # 原子写入前强制字段同步 [2026-11-17 苏摩111 最终版]
+            if state.get('score') is None and state.get('score_final') is not None:
+                state['score'] = state['score_final']
+            if not state.get('lsr') and state.get('lsr_retail'):
+                state['lsr'] = float(state['lsr_retail'])
+            if not state.get('fvg_magnet') and state.get('fvg_1h_magnet'):
+                state['fvg_magnet'] = float(state['fvg_1h_magnet'])
             # 原子写入
             state['ts'] = _t.time()
             tmp = state_f.with_suffix('.tmp')
