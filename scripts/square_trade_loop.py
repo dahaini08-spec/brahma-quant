@@ -29,6 +29,14 @@ import json, sys, os, time, ssl, urllib.request
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 
+# [P0 2026-11-17 苏摩111] 当日叙事一致性检查
+_check_narrative_consistency = None
+try:
+    sys.path.insert(0, str(Path(__file__).parent))
+    from square_today_narrative import check_narrative_consistency as _check_narrative_consistency
+except ImportError:
+    pass
+
 BASE = Path(__file__).parent.parent
 sys.path.insert(0, str(BASE))
 sys.path.insert(0, str(BASE / 'scripts'))
@@ -38,7 +46,7 @@ CST = timezone(timedelta(hours=8))
 UTC = timezone.utc
 
 # Square API
-SQUARE_KEY = os.environ.get('SQUARE_KEY_0', 'd9f19e3f6ba3480584db27b09bec0f27')  # [BRAHMA-001 2026-11-07] 优先读环境变量
+SQUARE_KEY = os.environ.get('SQUARE_KEY_0', 'd9f19e3f6ba3480584db27b09bec0f27')  # fallback [BRAHMA-001 2026-11-07]
 SQUARE_URL = 'https://www.binance.com/bapi/composite/v1/public/pgc/openApi/content/add'
 
 PAPER_POS_FILE = BASE / 'data' / 'paper_positions.json'
@@ -159,6 +167,25 @@ def _pre_post_validate(post_content, sig_data, pos_data, current_price):
 def _post_to_square(content: str, sig_data=None, pos_data=None) -> dict:
     """发帖到Binance Square（含🛡️决策门控）"""
     import hashlib, re as _re
+
+    # 🛡️ [P0 2026-11-17 苏摩111] 叙事一致性检查（防BTC/ETH方向同日矛盾）
+    if _check_narrative_consistency:
+        try:
+            _sym_nc = ''
+            if 'BTC' in content.upper(): _sym_nc = 'BTC'
+            elif 'ETH' in content.upper(): _sym_nc = 'ETH'
+            if _sym_nc:
+                _nc_ok, _nc_reason = _check_narrative_consistency(content, _sym_nc)
+                if not _nc_ok:
+                    _log(f'🛡️ [叙事一致性] 拒绝发帖: {_nc_reason}')
+                    try:
+                        from push_hub import push_jarvis as _pj_nc
+                        _pj_nc(f'⚠️ [叙事门控] {_nc_reason}\n帖子已暂停，当日叙事锁存在方向冲突，请人工确认后手发', priority='P1')
+                    except Exception:
+                        pass
+                    return {'blocked': True, 'issues': [_nc_reason]}
+        except Exception as _nc_e:
+            _log(f'[叙事检查异常(放行)]: {_nc_e}')
 
     # 🛡️ [P0 2026-11-15 苏摩111] 统一实时价格验证（覆盖所有帖子类型）
     # 根因: sig_data=None时跳过验证→旧价格帖子直接发出（BTC $74,381 vs 实际$65,419）

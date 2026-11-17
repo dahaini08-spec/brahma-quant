@@ -46,6 +46,13 @@ BASE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE / 'scripts'))
 sys.path.insert(0, str(BASE / 'brahma_brain'))
 
+# [P0 2026-11-17 苏摩111] 统一叙事锁 + 叙事性价格核验模块
+try:
+    from square_today_narrative import write_narrative, validate_price_before_post
+except ImportError:
+    write_narrative = None
+    validate_price_before_post = None
+
 DEEP_PROMPT_FILE = BASE / 'data' / 'deep_post_prompt.txt'
 DEEP_STATE_FILE = BASE / 'data' / 'deep_post_last.json'
 
@@ -390,6 +397,27 @@ def run(dry_run: bool = False, skip_llm: bool = False):
         push_jarvis(f'📝 深度帖LLM生成失败，数据包如下（人工审后手发）：\n\n{brief[:3500]}')
         print('[deep-post] 数据包已推送jarvis（人工审路径）')
         return
+
+    # 3.5 [P0 2026-11-17 苏摩111] 叙事性价格核验（3%门控，deep_post此前无此校验）
+    if validate_price_before_post:
+        for _sym in ok_syms:
+            _price_ok, _price_reason = validate_price_before_post(content, _sym, threshold=0.03)
+            if not _price_ok:
+                print(f'[deep-post] 🚨 价格核验失败: {_price_reason}')
+                try:
+                    from push_hub import push_jarvis
+                    push_jarvis(f'🚨 [deep-post 价格门控] {_price_reason}\n帖子已暂停，请人工核价后再发', priority='P0')
+                except Exception:
+                    pass
+                return
+        print(f'[deep-post] ✅ 价格核验通过')
+
+    # 3.6 [P0 2026-11-17 苏摩111] 写入当日叙事锁（供 trade_loop 等pipeline读取，防方向矛盾）
+    if write_narrative:
+        try:
+            write_narrative(pack, content, source='deep_post')
+        except Exception as _ne:
+            print(f'[deep-post] [WARN] 叙事写入失败(非阻断): {_ne}')
 
     # 4. 去重+入批准队列（不自动发布）
     from square_auto_post import _is_duplicate

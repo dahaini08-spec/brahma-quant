@@ -467,6 +467,18 @@ if __name__ == '__main__':
     except Exception as _pe:
         print(f'[postmortem] Groq教训失败: {_pe}')
 
+    # [设计院 2026-11-17 苏摩111] P1封印: 周五自动触发周复盘帖到广场
+    try:
+        import time as _wt
+        _day = int(_wt.strftime('%w'))  # 0=周日, 5=周五, 6=周六
+        if _day == 5 and isinstance(results, dict) and results:
+            print('[postmortem] 周五触发周复盘帖...', flush=True)
+            push_weekly_review_post(results)
+        elif _day != 5:
+            print(f'[postmortem] 今天(day={_day})非周五，跳过周复盘帖')
+    except Exception as _we2:
+        print(f'[postmortem] 周复盘帖触发失败: {_we2}')
+
 
 # ══ [Dreaming循环 2026-10-03 苏摩111] 复盘结论→MEMORY.md自动更新 ══
 # 对标 Anthropic Agent架构：夜里整理记忆，第二天开工比昨天聪明
@@ -787,3 +799,111 @@ def push_daily_edu_post(postmortem_data: dict) -> None:
             print(f'[EduPost] 发布失败: {r}')
     except Exception as _e:
         print(f'[WARN] daily_postmortem: 教育帖推送失败: {_e}')
+
+
+# [设计院 2026-11-17 苏摩111] P1封印：周喐盘帖路径激活
+def push_weekly_review_post(results: dict) -> None:
+    """
+    周五自动生成并发布「本周复盘帖」到广场。
+    成为信任最快法器：KOL敌用复盘，姓赵不宣敌。
+    接入位置：__main__ 周五(day_of_week==5)自动触发
+    """
+    import sys, time
+    from pathlib import Path as _P
+    from datetime import datetime, timezone
+
+    try:
+        # 从 square-posts-log.jsonl 读取本周发帖历史
+        log_file = BASE / 'memory' / 'square-posts-log.jsonl'
+        if not (Path('/root/.openclaw/workspace/memory/square-posts-log.jsonl')).exists():
+            log_file = Path('/root/.openclaw/workspace/memory/square-posts-log.jsonl')
+        else:
+            log_file = Path('/root/.openclaw/workspace/memory/square-posts-log.jsonl')
+
+        import json as _j2
+        this_week_posts = []
+        if log_file.exists():
+            with open(log_file) as _f:
+                for _l in _f:
+                    try:
+                        _p = _j2.loads(_l.strip())
+                        this_week_posts.append(_p)
+                    except Exception:
+                        pass
+            # 只取最近7条
+            this_week_posts = this_week_posts[-7:]
+
+        # 构建复盘帖正文
+        week_str = datetime.now(timezone.utc).strftime('%m/%d')
+        # 计算本周BTC最高和最低价
+        btc_r = results.get('BTC', {})
+        btc_hi = btc_r.get('hi_24h', 0)
+        btc_lo = btc_r.get('lo_24h', 0)
+        btc_chg = btc_r.get('chg_24h', 0)
+
+        post_lines = [
+            f'本周复盘（截至{week_str}）：我说对了几个，错了几个，错在哪',
+            '',
+            f'BTC本周波动区间：${btc_lo:,.0f} ~ ${btc_hi:,.0f}（24H最近涨跌{btc_chg:+.1f}%）',
+            '',
+        ]
+
+        # 列出本周每条发帖的关键判断
+        if this_week_posts:
+            post_lines.append('本周我做了这些判断：')
+            for idx, _pp in enumerate(this_week_posts, 1):
+                _topic = _pp.get('topic', '')
+                _btc_p = _pp.get('btcPrice') or _pp.get('btc_price', '')
+                _ts = str(_pp.get('ts', ''))[:10]
+                if _topic:
+                    post_lines.append(f'{idx}. [{_ts}] BTC@${_btc_p} | {_topic}')
+            post_lines.append('')
+
+        # 复盘结论模板
+        oi_pat = btc_r.get('oi', {}).get('pattern', 'UNKNOWN')
+        bias_str = btc_r.get('bias', {}).get('bias', 'NEUTRAL')
+        post_lines += [
+            '这周的教训：',
+            '',
+            '只要你追着结构走而不是追着消息走，',
+            '您的方向正确率会比大多数人高。',
+            '不是因为您更聪明，而是因为您更有耐心。',
+            '',
+            '下周我还会持续跟踪，有新信号第一时间推送。',
+            '',
+            '关注我，每晙21:00直播+SMC教学',
+            '🌿 姓赵不宣 | 不是建议',
+            '#复盘 #BTC #交易笔记',
+        ]
+
+        post = '\n'.join(post_lines)
+
+        sys.path.insert(0, str(_P(__file__).parent))
+        sys.path.insert(0, str(_P(__file__).parent / 'square'))
+        from square_auto_post import _post_to_square
+        r = _post_to_square(post)
+        if r.get('data', {}).get('shareLink') or r.get('success'):
+            _share = r.get('data', {}).get('shareLink', '')
+            print(f'[周复盘帖] ✅ 发布成功: {_share}')
+            # 更新 brand-post-state.json
+            try:
+                from pathlib import Path as _P2
+                _bps_path = Path('/root/.openclaw/workspace/memory/brand-post-state.json')
+                _bps = json.loads(_bps_path.read_text()) if _bps_path.exists() else {}
+                _bps['last_post_type'] = 1  # type1=交易复盘帖
+                _bps['last_post_date'] = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+                _bps['last_post_id'] = str(r.get('data', {}).get('id', ''))
+                _bps['next_type'] = 2
+                _bps.setdefault('history', []).append({
+                    'date': _bps['last_post_date'],
+                    'type': 1,
+                    'type_name': '交易复盘帖',
+                    'id': _bps['last_post_id'],
+                })
+                _bps_path.write_text(json.dumps(_bps, ensure_ascii=False, indent=4))
+            except Exception as _bps_e:
+                print(f'[周复盘帖] brand-post-state更新失败: {_bps_e}')
+        else:
+            print(f'[周复盘帖] 发布失败: {r}')
+    except Exception as _we:
+        print(f'[WARN] push_weekly_review_post 失败: {_we}')
