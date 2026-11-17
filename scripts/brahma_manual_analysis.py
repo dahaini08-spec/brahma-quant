@@ -4711,6 +4711,19 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
             'vol_beta_down': float(d.get('_vb', {}).get('beta_minus', 0) if isinstance(d.get('_vb'),dict) else 0),  # 下行Beta
             'vol_beta_up':   float(d.get('_vb', {}).get('beta_plus', 0)  if isinstance(d.get('_vb'),dict) else 0),  # 上行Beta
             'fvg_magnet':   float(d.get('fvg_magnet', d.get('fvg_mid', 0))),              # FVG磁铁价格
+            # [2026-11-17 苏摩111] OB别名从ob_list提取（state_refresh时ob_list可能空）
+            'ob_1h_bull':   next((f"{o.get('lo',0):.1f}~{o.get('hi',0):.1f}" for o in d.get('ob_list',[])
+                                  if isinstance(o,dict) and o.get('valid') and str(o.get('tf','')).upper()=='1H'
+                                  and str(o.get('side','')).upper()=='BULL'), None),
+            'ob_1h_bear':   next((f"{o.get('lo',0):.1f}~{o.get('hi',0):.1f}" for o in d.get('ob_list',[])
+                                  if isinstance(o,dict) and o.get('valid') and str(o.get('tf','')).upper()=='1H'
+                                  and str(o.get('side','')).upper()=='BEAR'), None),
+            'ob_4h_bull':   next((f"{o.get('lo',0):.1f}~{o.get('hi',0):.1f}" for o in d.get('ob_list',[])
+                                  if isinstance(o,dict) and o.get('valid') and str(o.get('tf','')).upper()=='4H'
+                                  and str(o.get('side','')).upper()=='BULL'), None),
+            'ob_4h_bear':   next((f"{o.get('lo',0):.1f}~{o.get('hi',0):.1f}" for o in d.get('ob_list',[])
+                                  if isinstance(o,dict) and o.get('valid') and str(o.get('tf','')).upper()=='4H'
+                                  and str(o.get('side','')).upper()=='BEAR'), None),
             # ── 铁律4条计数 ── [v5.0补全 2026-11-12 苏摩111]
             'iron_long_count':  int(sum([
                 # 铁律1[修复 2026-11-15]: OI任一周期同向即可（AND→OR，放宽触发）

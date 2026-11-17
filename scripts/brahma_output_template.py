@@ -964,19 +964,10 @@ def format_full_report(sym: str, d: dict) -> str:
         f'## 【三层裁决架构】{sym}',  # [P1-A 2026-11-17 苏摩111]
         '',
         '```',
-        # Layer1: 安全层（硬拒绝）
-        f'★ Layer1 安全层（必须全过）: {"4/4 ✅" if not blocked else str(4-len(_failed_gates))+"/4 ❌ 阻断=" + str(_failed_gates)}',
-        # Layer2: 质量层（铁律分档）
-        (lambda iron_c: (
-            f'★ Layer2 质量层（铁律分档）: {iron_c}/4 → ' + (
-                '不开单' if iron_c == 0 else
-                '观察等待' if iron_c == 1 else
-                '轻仓1% ⚠️' if iron_c == 2 else
-                '标准仓位2-3% ✅' if iron_c == 3 else
-                '满仓5% 🔥'
-            )
-        ))(int(d.get('iron_long_count', 0) if signal_dir == 'LONG' else d.get('iron_short_count', 0))),
-        # Layer3: 达摩院终裁
+        f'★ Layer1 安全层（必须全过）: {"4/4 ✅" if not blocked else str(4-len(_failed_gates))+"/4 ❌ 阻断="+str(_failed_gates)}',
+        f'★ Layer2 质量层（铁律分档）: {int(d.get("iron_long_count",0) if signal_dir=="LONG" else d.get("iron_short_count",0))}/4 → ' + (
+            lambda c: '不开单' if c==0 else '观察等待' if c==1 else '轻仓1% ⚠️' if c==2 else '标准仓位2-3% ✅' if c==3 else '满仓5% 🔥'
+        )(int(d.get('iron_long_count',0) if signal_dir=='LONG' else d.get('iron_short_count',0))),
         f'★ Layer3 达摩院终裁: EV={ev_str[:60] if ev_str != "—" else "—"} → {"✅执行" if ev_val > 0 else "❌拒绝(EV≤0)"}',
         '```',
         '',
