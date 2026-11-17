@@ -1107,6 +1107,7 @@ def format_full_report(sym: str, d: dict) -> str:
             f'——— {sym} ${p:,.1f} ———',
             f'{icon} {dir_cn}｜挂单区 ${_e_lo:,.1f}~${_e_hi:,.1f}',
             f'触发条件: {"价格进入区间 + 1H收阴确认" if signal_dir=="SHORT" else "价格进入区间 + 1H收阳确认"}',
+            f'[{"逆势短多(大方向SHORT,顺势=空)" if signal_dir=="SHORT" else "顺势做多" if signal_dir=="LONG" else "WAIT方向未确认"}｜时框:1H-4H反弹]',
             f'止损 ${_sl:,.1f}｜目标 ${_tp1:,.1f}→${_tp2:,.1f}→${_tp3:,.1f}',
             f'杠杆 {lever}x｜仓位 {pos_size}%',
             f'⚠️ RR={_rr:.1f}（入场${_e_hi:,.0f}→目标${_tp1:,.0f}/止损${_sl:,.0f}）｜EV={ev:+.3f}%',
