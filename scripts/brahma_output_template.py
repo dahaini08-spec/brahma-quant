@@ -508,9 +508,11 @@ def format_full_report(sym: str, d: dict) -> str:
     _oi_4h  = d.get('oi_4h')  or _oi_dir_from_seq(oi_seq, 8)
 
     # ── LSR ──
-    lsr_big    = d.get('lsr_big', 0.0)
+    lsr_big    = d.get('lsr_big', 0.0)       # 大户账户LSR（账户数）
+    lsr_big_pos = d.get('lsr_big_pos', 0.0)  # [P1-1 2026-11-17 苏摩111] 大户仓位LSR（真实笹码方向）
     lsr_retail = d.get('lsr_retail', 0.0)
-    lsr_gap    = lsr_big - lsr_retail
+    lsr_gap    = lsr_big - lsr_retail         # 账户分歧（参考）
+    lsr_pos_gap = lsr_big_pos - lsr_retail    # 仓位分歧（真实聪明鬱方向）
 
     # ── 波动率 ──
     kappa      = d.get('kappa', 0.0)
@@ -861,8 +863,8 @@ def format_full_report(sym: str, d: dict) -> str:
         f'资金费率 = {fr:.4f}%（{"多头付费" if fr > 0 else "空头付费"}）',
         '```',
         '',
-        f'> 🔬 量化：{"OI+CVD同向做空，空头资金有支撑。" if cvd_1h < 0 and "SHORT" in oi_dir else "OI+CVD同向做多。" if cvd_1h > 0 else "OI/CVD方向分歧，等待收敛。"}',
-        f'> ⚔️ 交易员：{"多头在撤，空头在进——换手结构，等OI触底反弹+CVD转正=新多入场信号。" if cvd_1h < 0 else "资金净流入，买方主导。"}',
+        f'> 🔬 量化：OI1H={float(d.get("oi_1h_chg",0) or 0):+.3f}% CVD1H={cvd_1h:+.3f} Taker1H={d.get("taker_1h",1.0):.3f} FR={fr:.4f}%',
+        '> ⚔️ 交易员：**🔴空头主动建仓**（OI增+CVD负+Taker偏空=空头市价砸盘，下行动力强）' if (float(d.get("oi_1h_chg",0) or 0)>0.03 and cvd_1h<-0.05 and d.get('taker_1h',1.0)<0.97) else '> ⚔️ 交易员：**🟢多头主动建仓**（OI增+CVD正+Taker偏多=买方主导）' if (float(d.get("oi_1h_chg",0) or 0)>0.03 and cvd_1h>0.05 and d.get('taker_1h',1.0)>1.03) else '> ⚔️ 交易员：**🔴多头离场减仓**（OI减+CVD负=多头出逃，价格承压）' if (float(d.get("oi_1h_chg",0) or 0)<-0.03 and cvd_1h<-0.05) else '> ⚔️ 交易员：**🟢空头回补反弹**（OI减+CVD正=空头平仓，短期反弹）' if (float(d.get("oi_1h_chg",0) or 0)<-0.03 and cvd_1h>0.05) else f'> ⚔️ 交易员：OI/CVD/Taker混合信号——等方向确认（OI={oi_dir} CVD={"负" if cvd_1h<0 else "正"}）',
         '',
         '---',
         '',
@@ -870,9 +872,11 @@ def format_full_report(sym: str, d: dict) -> str:
         '',
         '| 群体 | 多头比例 | 信号 |',
         '|------|---------|------|',
-        f'| 大户（聪明钱） | **{lsr_big:.1f}%** | {"⬇️减多中" if d.get("lsr_big_trend")=="REDUCING_LONG" else "➡️稳定"} |',
+        f'| 大户账户LSR | **{lsr_big:.1f}%** | {"➡️稳定" if abs(lsr_gap)<5 else "⬆️偏多" if lsr_gap>5 else "⬇️偏空"} |',
+        f'| 大户**仓位**LSR（真实筹码）| **{lsr_big_pos:.1f}%** | {"🔴真实聪明钱偏空" if lsr_big_pos<50 else "🟢真实聪明钱偏多"} |',
         f'| 散户（全市场） | **{lsr_retail:.1f}%** | {"🔴极度拥挤！" if lsr_retail > 70 else "⚠️偏多" if lsr_retail > 60 else "正常"} |',
-        f'| 分歧 | {lsr_gap:+.1f}% | {"大户领先看多" if lsr_gap > 5 else "散户比大户更多" if lsr_gap < -5 else "基本一致"} |',
+        f'| 账户分歧 | {lsr_gap:+.1f}pt | 参考 |',
+        f'| **仓位分歧**（优先） | {lsr_pos_gap:+.1f}pt | {"🔴聪明钱比散户少" + f"{abs(lsr_pos_gap):.1f}" + "pt仓位=真实做空" if lsr_pos_gap<-5 else "🟢聪明钱比散户多" + f"{lsr_pos_gap:.1f}" + "pt" if lsr_pos_gap>5 else "分歧不显著"} |',
         '',
         '```',
         f'{"⚠️ 散户" + f"{lsr_retail:.1f}" + "%极度拥挤=猎杀条件激活" if lsr_retail > 70 else "LSR结构正常"}',
@@ -881,7 +885,7 @@ def format_full_report(sym: str, d: dict) -> str:
         '',
         f'> ⚔️ 交易员：{"散户" + f"{lsr_retail:.0f}%" + "多头=定时炸弹，止损集中在支撑池下方。主力下一步=向下猎杀。" if lsr_retail > 70 else "LSR无极端信号，等待。"}',
         # [P1-⑦ 2026-11-06 苏摩111] 达摩院D6：lsr_big_trend字段经常为空，改用大户vs散户分歧判断
-        f'> 📐 达摩院：{"散户" + f"{lsr_retail:.0f}" + "%极拥挤+大户分歧" + f"{round(lsr_big-lsr_retail,1):+.1f}" + "pt=猎杀燃料充足，统计支持做空方向。" if lsr_retail > 70 else "散户" + f"{lsr_retail:.0f}" + "%极空=轧空燃料充足，统计支持做多方向。" if lsr_retail < 35 else "LSR无极端信号，等待方向确认。"}',
+        f'> 📐 达摩院：[仓位分歧{lsr_pos_gap:+.1f}pt，账户分歧{lsr_gap:+.1f}pt] 'f'{"散户74%+大户仓位偏空" + f"{abs(lsr_pos_gap):.1f}" + "pt=双重猎杀燃料，统计支持做空。" if lsr_retail>70 and lsr_pos_gap<-5 else "散户" + f"{lsr_retail:.0f}" + "%极拥挤=猎杀燃料充足。" if lsr_retail>70 else "散户" + f"{lsr_retail:.0f}" + "%极空=轧空燃料充足。" if lsr_retail<35 else "LSR无极端信号，等待方向确认。"}',
         '',
         '---',
         '',
@@ -1102,9 +1106,10 @@ def format_full_report(sym: str, d: dict) -> str:
             f'🌿 姓赵不宣 | {sym} 今日布局',
             f'——— {sym} ${p:,.1f} ———',
             f'{icon} {dir_cn}｜挂单区 ${_e_lo:,.1f}~${_e_hi:,.1f}',
+            f'触发条件: {"价格进入区间 + 1H收阴确认" if signal_dir=="SHORT" else "价格进入区间 + 1H收阳确认"}',
             f'止损 ${_sl:,.1f}｜目标 ${_tp1:,.1f}→${_tp2:,.1f}→${_tp3:,.1f}',
             f'杠杆 {lever}x｜仓位 {pos_size}%',
-            f'⚠️ RR={_rr:.1f}｜EV={ev:+.3f}%',
+            f'⚠️ RR={_rr:.1f}（入场${_e_hi:,.0f}→目标${_tp1:,.0f}/止损${_sl:,.0f}）｜EV={ev:+.3f}%',
             f'🚫 破${_sl:,.1f}作废',
             '🌿 姓赵不宣 | 不是建议',
             *_groq_vip_comment(sym, p, d),

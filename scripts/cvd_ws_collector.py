@@ -83,10 +83,16 @@ def _fetch(url, timeout=8):
 
 def _poll_symbol(sym: str):
     st = _state[sym]
-    url = f'{FAPI}/fapi/v1/aggTrades?symbol={sym}&limit=1000'
+    # [2026-11-17 苏摩111 P0-1修复] fromId增量拉取——防止last_id追上后无新数据
+    if st['last_id'] > 0:
+        url = f'{FAPI}/fapi/v1/aggTrades?symbol={sym}&fromId={st["last_id"]+1}&limit=1000'
+    else:
+        url = f'{FAPI}/fapi/v1/aggTrades?symbol={sym}&limit=1000'
     trades = _fetch(url)
     if not trades:
-        return
+        # 兜底：若fromId超前（无新成交），用recent拉取保证buf有数据
+        url_fallback = f'{FAPI}/fapi/v1/aggTrades?symbol={sym}&limit=500'
+        trades = _fetch(url_fallback) or []
 
     now = time.time()
     new_cnt = 0
@@ -101,7 +107,7 @@ def _poll_symbol(sym: str):
         st['trades'].append((ts_sec, qty, is_buy))
         new_cnt += 1
 
-    # 时间窗口裁剪
+    # 时间窗口裁剪（保留4H数据）
     cutoff = now - WINDOW_SECONDS
     st['trades'] = [(ts, q, b) for ts, q, b in st['trades'] if ts >= cutoff]
     st['poll_cnt'] += 1
