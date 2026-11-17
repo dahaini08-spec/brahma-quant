@@ -1052,6 +1052,28 @@ def _inject_realtime_fields_to_state():
                 _data2 = _j.loads(_ur.urlopen(_url2, timeout=5, context=_ctx).read())
                 if _data2:
                     state['lsr_retail'] = round(float(_data2[-1].get('longAccount', 0)) * 100, 2)
+                    state['lsr'] = state['lsr_retail']  # [2026-11-17 苏摩111] lsr别名，读取方统一用lsr
+            except Exception: pass
+
+            # [2026-11-17 苏摩111] vol_beta_down/up 注入
+            try:
+                import json as _jvb, pathlib as _plvb
+                _sym_base = sym_key  # 'BTC' / 'ETH'
+                _vbf = _plvb.Path(__file__).parent.parent / 'data' / 'vol_beta_state.json'
+                if _vbf.exists():
+                    _vbd = _jvb.loads(_vbf.read_text())
+                    _vb = _vbd.get(_sym_base, _vbd.get(sym_usdt, {}))
+                    if _vb:
+                        state['vol_beta_down'] = abs(float(_vb.get('beta_minus', 0)))
+                        state['vol_beta_up']   = abs(float(_vb.get('beta_plus', 0)))
+                        state['kappa']         = float(_vb.get('kappa', state.get('kappa', 0)))
+                        state['iv_pct']        = float(_vb.get('iv_pct_rank', 0))
+            except Exception: pass
+            # [2026-11-17 苏摩111] fvg_magnet = 1H主磁铁（fvg_1h_magnet别名）
+            try:
+                _fm = float(state.get('fvg_1h_magnet', 0))
+                if _fm > 0:
+                    state['fvg_magnet'] = _fm
             except Exception: pass
 
             # ③ FR (premiumIndex)

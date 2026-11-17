@@ -1856,6 +1856,8 @@ def step7_volatility(d: dict) -> dict:
         'kappa_note':  kappa_note,
         'beta_p':      beta_p,
         'beta_m':      beta_m,
+        'vol_beta_down': abs(beta_m),  # [2026-11-17 苏摩111] 下行Beta统一别名
+        'vol_beta_up':   abs(beta_p),  # 上行Beta统一别名
         'iv_rank':     iv_rank,
         'trend_signal': 'TRENDING' if hurst_val >= 0.55 else 'RANGING',
         'gex_note':    gex_note,
@@ -4703,6 +4705,12 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
             'taker_4h':     float(d.get('_taker_4h', 1.0)),
             'taker_15m':    float(d.get('_taker_5m', 1.0)),
             'confluence_score': float(d.get('bs',{}).get('score_final', d.get('bs',{}).get('score', 0)) if isinstance(d.get('bs'),dict) else 0),
+            # [2026-11-17 苏摩111] 查缺补漏: 四个缺失字段正式进入_sync_state
+            'lsr':          float(d.get('_lsr_retail', d.get('lsr_retail', 0))),          # 散户多头比例
+            'gex_zeroflip': float(d.get('gex_zeroflip', d.get('gex_zero_flip', d.get('zero_flip', 0)))),  # GEX ZeroFlip
+            'vol_beta_down': float(d.get('_vb', {}).get('beta_minus', 0) if isinstance(d.get('_vb'),dict) else 0),  # 下行Beta
+            'vol_beta_up':   float(d.get('_vb', {}).get('beta_plus', 0)  if isinstance(d.get('_vb'),dict) else 0),  # 上行Beta
+            'fvg_magnet':   float(d.get('fvg_magnet', d.get('fvg_mid', 0))),              # FVG磁铁价格
             # ── 铁律4条计数 ── [v5.0补全 2026-11-12 苏摩111]
             'iron_long_count':  int(sum([
                 # 铁律1[修复 2026-11-15]: OI任一周期同向即可（AND→OR，放宽触发）

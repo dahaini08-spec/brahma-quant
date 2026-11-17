@@ -945,6 +945,7 @@ def format_full_report(sym: str, d: dict) -> str:
         '',
         f'**📐 达摩院：**',
         f'> EV计算：入场${entry_hi:,.1f}、SL${sl:,.1f}、TP${tp1:,.1f}：{ev_str}',
+        f'> [达摩院用实WR矩阵路径，Step11用方仓回测路径，两者入场区不同EV可能相反——**以达摩院EV为最终依据**]',
         '',
         f'**⚔️ 40年交易员拍板：**',
         f'> {"空单挂$" + f"{entry_lo:,.1f}~${entry_hi:,.1f}，等价格来，不追。止损$" + f"{sl:,.1f}，目标$" + f"{tp1:,.1f}（RR={rr:.1f}）。" if signal_dir=="SHORT" else "多单挂$" + f"{entry_lo:,.1f}~${entry_hi:,.1f}，触发后执行。"}',
