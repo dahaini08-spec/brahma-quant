@@ -20,6 +20,9 @@ _BASE_DIR = str(Path(__file__).parent.parent)
 if _BASE_DIR not in sys.path: sys.path.insert(0, _BASE_DIR)
 if str(Path(__file__).parent.parent / 'brahma_brain') not in sys.path:
     sys.path.insert(0, str(Path(__file__).parent.parent / 'brahma_brain'))
+# [2026-11-17 苏摩111] 修复: paper_lock在scripts/下，需加入sys.path
+if str(Path(__file__).parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).parent))
 from datetime import datetime, timezone
 import sys
 
