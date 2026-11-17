@@ -564,7 +564,7 @@ def format_full_report(sym: str, d: dict) -> str:
     tp3        = d.get('tp3', 0.0)
     rr         = d.get('rr', 0.0)
     ev         = d.get('ev_pct', 0.0)
-    lever      = d.get('leverage', 5)
+    lever      = int(d.get('leverage', 5) or 5)  # [2026-11-17] leverage=0兜底→5
     pos_size   = d.get('position_size_pct', 1)
 
     # ── Hurst 信号文字 ──
@@ -1074,6 +1074,32 @@ def format_full_report(sym: str, d: dict) -> str:
         _atr4h = d.get('atr_4h', 0) or (p * 0.008)
         _e_lo, _e_hi = entry_lo, entry_hi
         _sl, _tp1, _tp2, _tp3, _rr = sl, tp1, tp2, tp3, rr
+        # [2026-11-17 苏摩111] P1-C入场区优先后强制重算SL/TP/RR
+        # 根因: swing_high入场区 vs step10旧SL不匹配，导致SL<入场价
+        _swh_e = float(d.get('swing_high', 0) or 0)
+        _swl_e = float(d.get('swing_low', 0) or 0)
+        _atr1h_v = float(d.get('atr_1h', p * 0.006) or p * 0.006)
+        _atr4h_v = float(d.get('atr_4h', p * 0.012) or p * 0.012)
+        if signal_dir == 'SHORT' and _swh_e > p * 1.001:
+            # swing_high有效 → 重算SHORT SL/TP/RR
+            _e_lo = round(_swh_e * 1.000, 1)
+            _e_hi = round(_swh_e * 1.005, 1)
+            _sl   = round(_e_hi + max(_e_hi * 0.025, _atr4h_v * 1.5), 1)
+            _tp1  = round(_swl_e, 1) if _swl_e > 0 else round(p - _atr4h_v * 2, 1)
+            _tp2  = round(_tp1 - _atr1h_v * 2, 1)
+            _tp3  = round(_tp2 - _atr1h_v * 2, 1)
+            _e_mid = (_e_lo + _e_hi) / 2
+            _rr   = round((_e_mid - _tp1) / (_sl - _e_mid), 1) if _sl > _e_mid > _tp1 else 0
+        elif signal_dir == 'LONG' and _swl_e < p * 0.999 and _swl_e > 0:
+            # swing_low有效 → 重算LONG SL/TP/RR
+            _e_lo = round(_swl_e * 0.995, 1)
+            _e_hi = round(_swl_e * 1.000, 1)
+            _sl   = round(_e_lo - max(_e_lo * 0.02, _atr4h_v * 1.5), 1)
+            _tp1  = round(_swh_e, 1) if _swh_e > p else round(p + _atr4h_v * 2, 1)
+            _tp2  = round(_tp1 + _atr1h_v * 2, 1)
+            _tp3  = round(_tp2 + _atr1h_v * 2, 1)
+            _e_mid = (_e_lo + _e_hi) / 2
+            _rr   = round((_tp1 - _e_mid) / (_e_mid - _sl), 1) if _tp1 > _e_mid > _sl else 0
         if (_e_lo == 0 or _e_hi == 0 or _sl == 0) and liq_s > 0 and liq_l > 0:
             if signal_dir == 'SHORT' and liq_s > p:
                 _e_lo = round(liq_s * 0.997, 1)
