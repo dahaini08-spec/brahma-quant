@@ -1069,6 +1069,18 @@ def _inject_realtime_fields_to_state():
                         state['kappa']         = float(_vb.get('kappa', state.get('kappa', 0)))
                         state['iv_pct']        = float(_vb.get('iv_pct_rank', 0))
             except Exception: pass
+            # [2026-11-17 苏摩111] score同步——score_final→score别名防None
+            try:
+                if state.get('score') is None and state.get('score_final') is not None:
+                    state['score'] = state['score_final']
+                elif state.get('score_final') is None and state.get('score') is not None:
+                    state['score_final'] = state['score']
+            except Exception: pass
+            # [2026-11-17 苏摩111] lsr同步——state刷新后lsr可能被清零
+            try:
+                if not state.get('lsr') and state.get('lsr_retail'):
+                    state['lsr'] = state['lsr_retail']
+            except Exception: pass
             # [2026-11-17 苏摩111] fvg_magnet = 1H主磁铁（fvg_1h_magnet别名）
             try:
                 _fm = float(state.get('fvg_1h_magnet', 0))

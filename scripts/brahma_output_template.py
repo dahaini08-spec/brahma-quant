@@ -864,7 +864,17 @@ def format_full_report(sym: str, d: dict) -> str:
         '```',
         '',
         f'> 🔬 量化：OI1H={float(d.get("oi_1h_chg",0) or 0):+.3f}% CVD1H={cvd_1h:+.3f} Taker1H={d.get("taker_1h",1.0):.3f} FR={fr:.4f}%',
-        '> ⚔️ 交易员：**🔴空头主动建仓**（OI增+CVD负+Taker偏空=空头市价砸盘，下行动力强）' if (float(d.get("oi_1h_chg",0) or 0)>0.03 and cvd_1h<-0.05 and d.get('taker_1h',1.0)<0.97) else '> ⚔️ 交易员：**🟢多头主动建仓**（OI增+CVD正+Taker偏多=买方主导）' if (float(d.get("oi_1h_chg",0) or 0)>0.03 and cvd_1h>0.05 and d.get('taker_1h',1.0)>1.03) else '> ⚔️ 交易员：**🔴多头离场减仓**（OI减+CVD负=多头出逃，价格承压）' if (float(d.get("oi_1h_chg",0) or 0)<-0.03 and cvd_1h<-0.05) else '> ⚔️ 交易员：**🟢空头回补反弹**（OI减+CVD正=空头平仓，短期反弹）' if (float(d.get("oi_1h_chg",0) or 0)<-0.03 and cvd_1h>0.05) else f'> ⚔️ 交易员：OI/CVD/Taker混合信号——等方向确认（OI={oi_dir} CVD={"负" if cvd_1h<0 else "正"}）',
+        (lambda _oi=float(d.get('oi_1h_chg',0) or 0), _cd=str(d.get('dir_1h',d.get('cvd_dir_1h','NEUTRAL'))), _tk=float(d.get('taker_1h',1.0) or 1.0): 
+            '> ⛔️ 交易员：**🔴空头主动建仓**（OI增+CVD卖方主导+Taker偏空=空头市价砸盘，下行动力强）'
+            if _oi > 0.03 and 'SELL' in _cd and _tk < 0.97 else
+            '> ⛔️ 交易员：**🟢多头主动建仓**（OI增+CVD买方主导+Taker偏多=买方主导）'
+            if _oi > 0.03 and 'BUY' in _cd and _tk > 1.03 else
+            '> ⛔️ 交易员：**🔴多头离场减仓**（OI减+CVD卖方主导=多头出逃，价格承压）'
+            if _oi < -0.03 and 'SELL' in _cd else
+            '> ⛔️ 交易员：**🟢空头回补反弹**（OI减+CVD买方主导=空头平仓，短期反弹）'
+            if _oi < -0.03 and 'BUY' in _cd else
+            f'> ⛔️ 交易员：OI{_oi:+.3f}%+CVD({_cd})+Taker{_tk:.3f}——混合信号等方向确认'
+        )(),
         '',
         '---',
         '',
