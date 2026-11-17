@@ -201,6 +201,9 @@ def format_full_report(sym: str, d: dict) -> str:
     输出顺序: 主力预判(第一) → D1~D10 → Step11 → VIP
     """
     ts  = datetime.now(timezone.utc).strftime('%m/%d %H:%M UTC')
+    # [2026-11-17 苏摩111] P0-B: 分析陈旧度（用d中的ts字段，非当前时间）
+    import time as _t_age
+    _analysis_age_h = (_t_age.time() - float(d.get('ts', _t_age.time()))) / 3600
     p   = d.get('price', 0)
     reg = d.get('regime', 'CHOP_MID')
 
@@ -426,8 +429,15 @@ def format_full_report(sym: str, d: dict) -> str:
     # ── 共振 ──
     align      = d.get('align_count', 0)
     # [封印 2026-10-08 苏摩111] P0-② 入场区改为近端OB结构
-    # 根因：entry_lo/hi由清算池±5%机械计算，距现价-5%等不到
-    # 修复：优先用最近有效OB区间，OB缺失时用liq_short±0.5%（近端）
+    # [P1-C 2026-11-17 苏摩111] 入场区统一优先级: swing结构位 > OB > liq
+    # 优先级: ①swing_low/high（达摩院实盘结构位，EV以此为准）
+    #         ②有效OB区间（近端，age<50bars）
+    #         ③清算墙/支撑池±0.5%（机械兜底）
+    _swh = float(d.get('swing_high', 0) or 0)
+    _swl = float(d.get('swing_low', 0) or 0)
+    # swing结构位有效：距当前价2%-5%范围内
+    _swing_valid_short = _swh > p * 1.005 and _swh < p * 1.08
+    _swing_valid_long  = _swl > p * 0.92  and _swl < p * 0.995
     _entry_lo_raw = d.get('entry_lo', 0.0)
     _entry_hi_raw = d.get('entry_hi', 0.0)
     _signal_dir   = d.get('signal_dir', d.get('direction', ''))
@@ -438,24 +448,36 @@ def format_full_report(sym: str, d: dict) -> str:
     #   OB 
     _bear_obs = [o for o in _valid_obs_sorted if str(o.get('type','')).upper() == 'BEAR' or o.get('lo',0) > p]
     _bull_obs = [o for o in _valid_obs_sorted if str(o.get('type','')).upper() == 'BULL' or o.get('hi',0) < p]
-    if _signal_dir == 'SHORT' and _bear_obs:
-        _ob_ref = _bear_obs[0]
-        _ob_lo  = float(_ob_ref.get('lo', 0))
-        _ob_hi  = float(_ob_ref.get('hi', 0))
-        if _ob_lo > p * 0.995:  # 只使用当前价附近的OB
-            entry_lo = _ob_lo
-            entry_hi = _ob_hi
-        else:
+    if _signal_dir == 'SHORT':
+        if _swing_valid_short:  # ①swing结构位优先（达摩院入场区）
+            entry_lo = round(_swh * 1.000, 1)
+            entry_hi = round(_swh * 1.005, 1)
+        elif _bear_obs:          # ②近端OB次优
+            _ob_ref = _bear_obs[0]
+            _ob_lo  = float(_ob_ref.get('lo', 0))
+            _ob_hi  = float(_ob_ref.get('hi', 0))
+            if _ob_lo > p * 0.995:
+                entry_lo = _ob_lo; entry_hi = _ob_hi
+            else:
+                entry_lo = _entry_lo_raw or (liq_s * 0.995 if liq_s > p else p * 1.005)
+                entry_hi = _entry_hi_raw or (liq_s * 1.000 if liq_s > p else p * 1.010)
+        else:                    # ③liq兜底
             entry_lo = _entry_lo_raw or (liq_s * 0.995 if liq_s > p else p * 1.005)
             entry_hi = _entry_hi_raw or (liq_s * 1.000 if liq_s > p else p * 1.010)
-    elif _signal_dir == 'LONG' and _bull_obs:
-        _ob_ref = _bull_obs[0]
-        _ob_lo  = float(_ob_ref.get('lo', 0))
-        _ob_hi  = float(_ob_ref.get('hi', 0))
-        if _ob_hi < p * 1.005:  # 只使用当前价附近的OB
-            entry_lo = _ob_lo
-            entry_hi = _ob_hi
-        else:
+    elif _signal_dir == 'LONG':
+        if _swing_valid_long:    # ①swing结构位优先
+            entry_lo = round(_swl * 0.995, 1)
+            entry_hi = round(_swl * 1.000, 1)
+        elif _bull_obs:          # ②近端OB次优
+            _ob_ref = _bull_obs[0]
+            _ob_lo  = float(_ob_ref.get('lo', 0))
+            _ob_hi  = float(_ob_ref.get('hi', 0))
+            if _ob_hi < p * 1.005:
+                entry_lo = _ob_lo; entry_hi = _ob_hi
+            else:
+                entry_lo = _entry_lo_raw or (liq_l * 1.000 if liq_l < p else p * 0.995)
+                entry_hi = _entry_hi_raw or (liq_l * 1.005 if liq_l < p else p * 1.000)
+        else:                    # ③liq兜底
             entry_lo = _entry_lo_raw or (liq_l * 1.000 if liq_l < p else p * 0.995)
             entry_hi = _entry_hi_raw or (liq_l * 1.005 if liq_l < p else p * 1.000)
     else:
@@ -711,6 +733,7 @@ def format_full_report(sym: str, d: dict) -> str:
         '',
         f'# 🏛️ 梵天设计院 · 三方联合强制分析',
         f'## 📅 {ts} · {sym} ${p:,.2f}',
+        f'> ⚠️ 分析生成于{_analysis_age_h:.1f}H前，价格/FVG磁铁已变动，仅作结构参考' if _analysis_age_h > 1.5 else '',
         '',
         '## ═══ 角色分工 ═══',
         '',
@@ -935,6 +958,27 @@ def format_full_report(sym: str, d: dict) -> str:
         '```',
         '',
         f'> 📐 达摩院：{"score=" + f"{score:.0f}" + "，94维IC降权诚实结果，不是系统故障。" if score < 20 else "score达标。"}',
+        '',
+        '---',
+        '',
+        f'## 【三层裁决架构】{sym}',  # [P1-A 2026-11-17 苏摩111]
+        '',
+        '```',
+        # Layer1: 安全层（硬拒绝）
+        f'★ Layer1 安全层（必须全过）: {"4/4 ✅" if not blocked else str(4-len(_failed_gates))+"/4 ❌ 阻断=" + str(_failed_gates)}',
+        # Layer2: 质量层（铁律分档）
+        (lambda iron_c: (
+            f'★ Layer2 质量层（铁律分档）: {iron_c}/4 → ' + (
+                '不开单' if iron_c == 0 else
+                '观察等待' if iron_c == 1 else
+                '轻仓1% ⚠️' if iron_c == 2 else
+                '标准仓位2-3% ✅' if iron_c == 3 else
+                '满仓5% 🔥'
+            )
+        ))(int(d.get('iron_long_count', 0) if signal_dir == 'LONG' else d.get('iron_short_count', 0))),
+        # Layer3: 达摩院终裁
+        f'★ Layer3 达摩院终裁: EV={ev_str[:60] if ev_str != "—" else "—"} → {"✅执行" if ev_val > 0 else "❌拒绝(EV≤0)"}',
+        '```',
         '',
         '---',
         '',

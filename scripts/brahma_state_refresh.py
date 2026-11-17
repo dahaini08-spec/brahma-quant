@@ -1075,6 +1075,22 @@ def _inject_realtime_fields_to_state():
                 if _fm > 0:
                     state['fvg_magnet'] = _fm
             except Exception: pass
+            # [2026-11-17 苏摩111] P0-A: ob_1h_bull/ob_4h_bull 从ob_list提取
+            try:
+                _ob_list = state.get('ob_list', [])
+                for _ob in (_ob_list if isinstance(_ob_list, list) else []):
+                    if not _ob.get('valid', False): continue
+                    _tf = _ob.get('tf','').upper()
+                    _side = _ob.get('side','').upper()
+                    if _tf == '1H' and _side == 'BULL' and not state.get('ob_1h_bull'):
+                        state['ob_1h_bull'] = f"{_ob.get('lo',0):.1f}~{_ob.get('hi',0):.1f}"
+                    elif _tf == '1H' and _side == 'BEAR' and not state.get('ob_1h_bear'):
+                        state['ob_1h_bear'] = f"{_ob.get('lo',0):.1f}~{_ob.get('hi',0):.1f}"
+                    elif _tf == '4H' and _side == 'BULL' and not state.get('ob_4h_bull'):
+                        state['ob_4h_bull'] = f"{_ob.get('lo',0):.1f}~{_ob.get('hi',0):.1f}"
+                    elif _tf == '4H' and _side == 'BEAR' and not state.get('ob_4h_bear'):
+                        state['ob_4h_bear'] = f"{_ob.get('lo',0):.1f}~{_ob.get('hi',0):.1f}"
+            except Exception: pass
 
             # ③ FR (premiumIndex)
             try:
