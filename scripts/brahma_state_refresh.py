@@ -768,6 +768,76 @@ def main():
                             _state_copy['oi_build_accelerating'] = (_oi_rate > 0.4 and _oi_dir_match)
             except Exception: pass
 
+            # [P0-A 2026-11-18 苏摩111] 近期预判信号计算 — 梵天预判型升级
+            # 根因: 旧 entry_lo=$81k 距当前$64k远27%=事后信号，不是预判
+            # 修复: 实时计算当前价格附近的做空候选区（BB+ATR+LSR+清算密集）
+            try:
+                import requests as _rq_pj, numpy as _np_pj
+                _px_pj = float(_state_copy.get('price', 0) or 0)
+                _atr1h = float(_state_copy.get('atr_1h', 0) or 0)
+                _liq_s = float(_state_copy.get('liq_short', 0) or 0)
+                _zf    = float(_state_copy.get('zero_flip', 0) or 0)
+                _rsi1h = float(_state_copy.get('rsi_1h', 50) or 50)
+                _rf_sig = str(_state_copy.get('rf_signal', '') or '')
+                _lsr   = float(_state_copy.get('lsr', 0) or 0)
+
+                if _px_pj > 0 and _atr1h > 0:
+                    # 方案1: BB上轨反弹做空（若RSI>60）
+                    _kl = _rq_pj.get(
+                        f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym}USDT&interval=1h&limit=25'
+                        if not _sym.endswith('USDT') else
+                        f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym}&interval=1h&limit=25',
+                        timeout=3
+                    ).json()
+                    if isinstance(_kl, list) and len(_kl) >= 20:
+                        _c20 = _np_pj.array([float(x[4]) for x in _kl[-20:]])
+                        _bb_mid = float(_np_pj.mean(_c20))
+                        _bb_std = float(_np_pj.std(_c20))
+                        _bb_hi = _bb_mid + 2 * _bb_std
+                        _bb_lo = _bb_mid - 2 * _bb_std
+
+                        # 近期做空候选区（近期可触及的阻力）
+                        _short_candidates = []
+                        # 候选1: BB上轨（如价格<BB上轨，说明有反弹空间）
+                        if _px_pj < _bb_hi:
+                            _short_candidates.append(('BB上轨', _bb_hi, _bb_hi + _atr1h*1.5, _bb_mid))
+                        # 候选2: 清算密集区（liq_short，2~5% ATR范围内）
+                        if _liq_s > 0 and abs(_liq_s-_px_pj)/_px_pj < 0.08:
+                            _short_candidates.append(('清算密集', _liq_s, _liq_s + _atr1h*1.5, _px_pj - _atr1h*2))
+                        # 候选3: GEX零翻点上方（若价格接近）
+                        if _zf > 0 and _zf > _px_pj and (_zf-_px_pj)/_px_pj < 0.03:
+                            _short_candidates.append(('GEX翻转', _zf, _zf + _atr1h*1.5, _px_pj - _atr1h*2))
+
+                        if _short_candidates:
+                            # 选最近的候选区
+                            _best = min(_short_candidates, key=lambda x: abs(x[1]-_px_pj))
+                            _near_entry_lo = round(_best[1] * 0.999, 1)
+                            _near_entry_hi = round(_best[1] * 1.002, 1)
+                            _near_sl       = round(_best[2], 1)
+                            _near_tp       = round(_best[3], 1)
+                            _near_rr       = round(abs(_near_entry_lo - _near_tp) / (abs(_near_sl - _near_entry_lo) + 1e-9), 2)
+                            _state_copy['near_short_entry_lo']   = _near_entry_lo
+                            _state_copy['near_short_entry_hi']   = _near_entry_hi
+                            _state_copy['near_short_sl']         = _near_sl
+                            _state_copy['near_short_tp']         = _near_tp
+                            _state_copy['near_short_rr']         = _near_rr
+                            _state_copy['near_short_source']     = _best[0]
+                            # 触发条件评分（0-100）
+                            _cond_score = 0
+                            if _lsr > 2.0: _cond_score += 25
+                            if _rf_sig == 'BEAR': _cond_score += 25
+                            if _rsi1h > 55: _cond_score += 20  # 超买再反弹
+                            if float(_state_copy.get('cvd_1h',0) or 0) < -20: _cond_score += 15
+                            if float(_state_copy.get('oi_build_rate',0) or 0) > 0.4: _cond_score += 15
+                            _state_copy['near_short_condition_score'] = _cond_score
+                            _state_copy['near_short_ready'] = _cond_score >= 60
+
+                        # 写BB字段（供图表/推送）
+                        _state_copy['bb_1h_lo']  = round(_bb_lo, 1)
+                        _state_copy['bb_1h_mid'] = round(_bb_mid, 1)
+                        _state_copy['bb_1h_hi']  = round(_bb_hi, 1)
+            except Exception as _pj_e: pass
+
             # [P2 2026-11-18 苏摩111] RF多步预测 + RSI背离预警（ATMQuant解码23融合）
             try:
                 import requests as _req3
