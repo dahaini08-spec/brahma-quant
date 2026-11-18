@@ -51,38 +51,78 @@ def _fapi_price(sym: str) -> float:
         return 0.0
 
 
-def check_price_drift(content: str, sym: str = 'BTC', threshold: float = 0.03) -> tuple[bool, str]:
+def check_price_drift(content: str, sym: str = 'BTC', threshold: float = 0.05) -> tuple[bool, str]:
     """
-    ① 价格核验
-    对帖子正文中所有$XX,XXX价格，与fapi实时价比对。
-    最大偏差 > threshold → 拒绝。
-    threshold=0.03 (3%) 覆盖叙事性价格；trade_loop已有8%门控，本函数更严格。
+    ① 价格核验 v2.0 [2026-11-18 苏摩111]
+    
+    策略：区分「声明当前价」和「叙事价格」
+    
+    - 声明当前价：「现价$X」「当前$X」「BTC $X」「约$X」→ 严格核验 3%
+    - 叙事价格（止损/目标/支撑/等待区间）→ 宽松核验 5%
+    
+    逻辑：止损$62,000不代表现价，不应该被3%门控误杀。
+    但如果帖子里明确说「现价$81,000」而实际是$64,000，这就是价格错误。
     """
     live = _fapi_price(sym)
     if live <= 0:
         return True, 'fapi_fetch_failed(passthrough)'
 
-    prices_raw = re.findall(r'\$([0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?)', content)
-    prices = []
-    for p in prices_raw:
+    # 提取「声明当前价」（有明确当前价标志词的价格）
+    # 模式：「BTC $X」「现价$X」「当前$X」「约$X」「站在$X」「在$X附近」
+    current_price_patterns = [
+        rf'{sym}\s+\$([0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?)',
+        r'(?:现价|当前|现在|目前|约|大概)\s*\$([0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?)',
+        r'\$([0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?)\s*(?:附近|左右|一带|附近)',
+        r'站在\$([0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?)',
+    ]
+    current_prices = []
+    for pat in current_price_patterns:
+        for m in re.finditer(pat, content, re.IGNORECASE):
+            try:
+                v = float(m.group(1).replace(',', ''))
+                if 100 < v < 10_000_000:
+                    current_prices.append(v)
+            except ValueError:
+                pass
+
+    # 严格检查声明当前价（3%）
+    STRICT_THRESHOLD = 0.03
+    for p in current_prices:
+        drift = abs(p - live) / live
+        if drift > STRICT_THRESHOLD:
+            return False, (
+                f'CURRENT_PRICE_ERROR {sym}: 声明当前价${p:,.0f} vs 实时${live:,.0f} '
+                f'偏差{drift*100:.1f}%>{STRICT_THRESHOLD*100:.0f}% [请更新价格]'
+            )
+
+    # 提取所有价格（叙事价：止损/目标/等待区）
+    all_prices_raw = re.findall(r'\$([0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?)', content)
+    all_prices = []
+    for p in all_prices_raw:
         try:
             v = float(p.replace(',', ''))
             if 100 < v < 10_000_000:
-                prices.append(v)
+                all_prices.append(v)
         except ValueError:
             pass
 
-    if not prices:
+    if not all_prices:
         return True, 'no_price_in_content'
 
-    max_drift = max(abs(p - live) / live for p in prices)
+    # 宽松检查叙事价（threshold, 默认5%）
+    max_drift = max(abs(p - live) / live for p in all_prices)
     if max_drift > threshold:
-        worst = max(prices, key=lambda p: abs(p - live) / live)
-        return False, (
-            f'PRICE_DRIFT {sym}: 文案${worst:,.0f} vs 实时${live:,.0f} '
-            f'偏差{max_drift*100:.1f}%>{threshold*100:.0f}%'
-        )
-    return True, f'OK drift={max_drift*100:.1f}%'
+        worst = max(all_prices, key=lambda p: abs(p - live) / live)
+        # 超过30%才硬拦截（防止半年前帖子的价格被误杀）
+        if max_drift > 0.30:
+            return False, (
+                f'PRICE_DRIFT_SEVERE {sym}: 文案${worst:,.0f} vs 实时${live:,.0f} '
+                f'偏差{max_drift*100:.1f}%>30% [可能是过期数据]'
+            )
+        # 5%~30% 软警告，不阻断
+        return True, f'PRICE_DRIFT_WARN drift={max_drift*100:.1f}% (叙事价格,不阻断)'
+
+    return True, f'OK max_drift={max_drift*100:.1f}%'
 
 
 # ═══════════════════════════════════════════════════════
@@ -234,8 +274,8 @@ def check_zhao_ip(content: str) -> tuple[bool, list, list]:
         soft_warnings.append('建议加入直播引流句')
 
     # 长度检查
-    if len(content) < 150:
-        hard_violations.append(f'帖子过短({len(content)}字<150)')
+    if len(content) < 100:
+        hard_violations.append(f'帖子过短({len(content)}字<100)')
     if len(content) > 1400:
         soft_warnings.append(f'帖子偏长({len(content)}字>1400)，建议精简')
 

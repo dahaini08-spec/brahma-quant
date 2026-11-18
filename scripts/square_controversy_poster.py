@@ -196,6 +196,25 @@ def run(dry_run: bool = False, topic_idx: int = -1):
         print('[controversy] DRY-RUN，跳过发帖')
         return
 
+    # [设计院 2026-11-18 苏摩111] 三重防护接入 (controversy)
+    # ① fapi价格核验 ② 梵天术语拦截 ③ 姓赵不宣口味
+    try:
+        import sys as _gs; _gs.path.insert(0, str(__import__('pathlib').Path(__file__).parent / 'square'))
+        from square_post_guard import guard_before_post as _gbp
+        _go, _gr, _gd = _gbp(content, sym='BTC', check_state_freshness=False)
+        if not _go:
+            print(f'[controversy] 三重防护拦截: {_gr}')
+            try:
+                _gs.path.insert(0, str(__import__('pathlib').Path(__file__).parent))
+                from push_hub import push_jarvis as _pj
+                _pj(f'⚠️ [controversy三重防护] {_gr}\n预览: {content[:150]}', priority='P1')
+            except Exception: pass
+            return
+        _sw = _gd.get('ip', {}).get('warnings', [])
+        if _sw: print(f'[controversy] 软警告: {_sw}')
+    except ImportError:
+        print('[WARN] square_post_guard未安装，跳过三重防护')
+
     resp = _post(content)
     if 'error' in resp:
         print(f'[controversy] 发帖失败: {resp["error"]}')

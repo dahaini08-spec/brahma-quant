@@ -1741,13 +1741,24 @@ def step7_volatility(d: dict) -> dict:
             hurst_val = max(0.1, min(0.9, _hv))
     except Exception as _e: print(f'[WARN] {__name__}: {_e}', file=sys.stderr)
     harv_val = 0.0
+    # [FIX 2026-11-18 苏摩111] HAR-RV根因修复：
+    # 旧路径：从breakdown['HAR-RV波动率']解析RV=字符串 → 主分析路径不写该字段 → harv_val=0 → 100%ATR兜底
+    # 新路径：直接调用get_har_rv()获取rv_forecast，不依赖breakdown字符串
     try:
-        if 'RV=' in harv_raw:
-            harv_val = float(harv_raw.split('RV=')[1].split()[0])
-    except Exception as _e: print(f'[WARN] {__name__}: {_e}', file=sys.stderr)
+        from har_rv_engine import get_har_rv as _get_har_rv
+        _sym_usdt = sym.upper().rstrip('USDT') + 'USDT'
+        _hrv = _get_har_rv(_sym_usdt)
+        harv_val = _hrv.get('rv_forecast', 0.0)
+    except Exception as _hrv_e:
+        # 兜底：尝试从breakdown字符串解析
+        try:
+            if 'RV=' in harv_raw:
+                harv_val = float(harv_raw.split('RV=')[1].split()[0])
+        except Exception: pass
+        print(f'[WARN] step7_har_rv direct call failed: {_hrv_e}', file=sys.stderr)
     # HAR-RV 转换为具体价格波动区间
-    # RV = 已实现波动率（对数收益标准差）
-    # 预测未来 4H 价格区间：当前价格 ± RV * 价格 * sqrt(4) 年化因子追倒
+    # rv_forecast 是已实现波动率（年化对数收益标准差）
+    # 预测未来 4H 价格区间：当前价格 ± rv × 价格 × sqrt(4/252×365)
     price_now = d.get('price', 0)
     harv_range_lo = harv_range_hi = 0
     harv_range_str = ''
@@ -1771,8 +1782,11 @@ def step7_volatility(d: dict) -> dict:
             # ATR兜底展宽
             harv_range_lo = round(price_now - _min_width / 2, 1)
             harv_range_hi = round(price_now + _min_width / 2, 1)
+            # [FIX 2026-11-18] 增加 regime_vol 信息，区分低波动率正常压缩 vs 数据失效
+            _rv_regime = getattr(_hrv if '_hrv' in dir() else object(), 'get', lambda k,d=None: d)
+            _regime_vol = (_hrv.get('regime_vol','?') if '_hrv' in dir() and isinstance(_hrv, dict) else '?')
             harv_range_str = (f'未来4H价格区间: ${harv_range_lo:,.0f}~${harv_range_hi:,.0f}'
-                              f' ⚠️ATR兜底(RV区间仅${_harv_raw_width:.0f}过窄)')
+                              f' ⚠️ATR兜底(RV={harv_val:.4f} {_regime_vol} 4H区间${_harv_raw_width:.0f}<ATR最小${_min_width:.0f})')
         else:
             harv_range_str = f'未来4H价格区间: ${harv_range_lo:,.0f}~${harv_range_hi:,.0f}'
 

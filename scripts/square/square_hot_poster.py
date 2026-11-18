@@ -1403,6 +1403,34 @@ def post_to_square(content: str, dry_run: bool = False) -> bool:
         print(f'[DRY-RUN] 字数:{len(content)} 检查:✅')
         return True
 
+    # [设计院 2026-11-18 苏摩111] 三重防护接入 hot_poster
+    # (价格核验已在上方8%完成，补接梵天术语+姓赵不宣口味)
+    try:
+        from square_post_guard import check_brahma_terms, check_zhao_ip
+        _term_ok, _leaked = check_brahma_terms(content)
+        if _leaked:
+            _msg_t = f'🛡️ [hot_poster术语拦截] 内部术语外露: {_leaked[:3]}'
+            print(_msg_t, file=sys.stderr)
+            try:
+                import sys as _sp; _sp.path.insert(0, str(Path(__file__).parent.parent))
+                from push_hub import push_jarvis as _pjt
+                _pjt(_msg_t + '\n预览: ' + content[:150], priority='P1')
+            except Exception: pass
+            return False
+        _ip_ok, _violations, _warnings = check_zhao_ip(content)
+        if not _ip_ok:
+            _msg_i = f'🛡️ [hot_poster口味拦截] {_violations[0]}'
+            print(_msg_i, file=sys.stderr)
+            try:
+                import sys as _sp2; _sp2.path.insert(0, str(Path(__file__).parent.parent))
+                from push_hub import push_jarvis as _pji
+                _pji(_msg_i + '\n预览: ' + content[:150], priority='P1')
+            except Exception: pass
+            return False
+        if _warnings: print(f'[hot_poster] IP软警告: {_warnings}', file=sys.stderr)
+    except ImportError:
+        pass  # guard未安装，降级放行
+
     # [设计院封印 2026-08-21] 先占位再发送，防止API超时后重试导致重复发帖
     # 根因: 08-18两条完全相同的帖 = mark_posted只在成功后写入，超时重试时指纹还未写入
     mark_posted(content)  # 先占位

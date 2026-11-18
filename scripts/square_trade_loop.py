@@ -213,6 +213,36 @@ def _post_to_square(content: str, sig_data=None, pos_data=None) -> dict:
                 return {'blocked': True, 'issues': [_msg_v]}
     except Exception as _ve:
         _log(f'[价格验证异常(放行)]: {_ve}')
+
+    # 🛡️ [2026-11-18 苏摩111] 三重防护补接：术语拦截+姓赵不宣口味
+    # (价格核验已在上方8%门控完成，这里只补梵天术语+IP口味)
+    try:
+        import sys as _gs2; _gs2.path.insert(0, str(BASE / 'scripts' / 'square'))
+        from square_post_guard import check_brahma_terms, check_zhao_ip
+        _term_ok, _leaked = check_brahma_terms(content)
+        if not _leaked == []:  # 有泄露术语
+            if _leaked:
+                _msg_term = f'🛡️ [trade_loop术语拦截] 内部术语外露: {_leaked[:3]}'
+                _log(_msg_term)
+                try:
+                    from push_hub import push_jarvis as _pj_t
+                    _pj_t(_msg_term + f'\n预览: {content[:150]}', priority='P1')
+                except Exception: pass
+                return {'blocked': True, 'issues': [_msg_term]}
+        _ip_ok, _violations, _warnings = check_zhao_ip(content)
+        if not _ip_ok:
+            _msg_ip = f'🛡️ [trade_loop口味拦截] {_violations[0]}'
+            _log(_msg_ip)
+            try:
+                from push_hub import push_jarvis as _pj_ip
+                _pj_ip(_msg_ip + f'\n预览: {content[:150]}', priority='P1')
+            except Exception: pass
+            return {'blocked': True, 'issues': [_msg_ip]}
+        if _warnings:
+            _log(f'[trade_loop] IP软警告: {_warnings}')
+    except ImportError:
+        pass  # guard未安装，降级放行
+
     # 🛡️ 决策门控：发帖前验证（信号帖专用）
     if sig_data and pos_data:
         sym = sig_data.get('symbol', '')
