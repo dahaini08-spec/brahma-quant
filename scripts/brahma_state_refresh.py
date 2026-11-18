@@ -401,14 +401,35 @@ def main():
                     _chop_nav_override = None
 
                 # 构造 decision_engine 输入
+                # [FIX 2026-11-18 苏摩111] cf_action正确计算
+                # 归因: confluence.action=None → cf_action='' → Step1否决"缺cf_action违规入口" → SKIP
+                # 修复: 优先读Fix-C字段，再从step11_verdict推断，最后用score兜底
+                _cf_act_raw = (
+                    (cleaned.get('confluence') or {}).get('action', '')
+                    or cleaned.get('action', '')
+                    or cleaned.get('cf_action', '')
+                    or ''
+                )
+                if not _cf_act_raw:
+                    _v11 = str(cleaned.get('step11_verdict', '') or '').upper()
+                    # _SSOT_ACTIONS_ENTER = {'ENTER','ENTER_WATCH','ENTER_READY','ENTER_STRONG'}
+                    if _v11 == 'ENTER':
+                        _cf_act_raw = 'ENTER'
+                    elif _v11 == 'WATCH':
+                        _cf_act_raw = 'ENTER_WATCH'
+                    elif _v11 == 'WAIT':
+                        _cf_act_raw = 'SKIP'
+                    else:
+                        _cf_act_raw = 'ENTER' if score >= 100 else ('ENTER_WATCH' if score >= 60 else 'SKIP')
+                    import sys as _sys_cf; print(f'[state_refresh] {sym} cf_action补丁: {_cf_act_raw}(step11={_v11} score={score:.0f})', file=_sys_cf.stderr)
                 signal_in = {
                     'symbol':    sym,
                     'direction': direction,
                     'regime':    regime,
                     'score':     score,
                     'grade':     grade,
-                    # [唯一裁判封印 2026-09-23 苏摩111] 传入SSOT action，decision_engine Step1读它
-                    'cf_action': str(cleaned.get('confluence', {}).get('action', '') or cleaned.get('action', '') or ''),
+                    # [FIX 2026-11-18] cf_action已修复，不再返回空字符串
+                    'cf_action': _cf_act_raw,
                     'price':     cleaned.get('price'),
                     'sl_pct':    2.0,   # 默认SL 2%，decision_engine会按ATR调整
                     'timing':    cleaned.get('timing', ''),

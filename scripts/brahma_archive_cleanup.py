@@ -7,13 +7,24 @@ brahma_archive_cleanup.py — 日志和JSONL归档清理
   - data/*.jsonl > 2000行 → 保留最后1500行
   - 不删除任何 .json（状态文件）
 """
-import pathlib, sys
+import pathlib, sys, shutil
 
 BASE = pathlib.Path(__file__).parent.parent
 MAX_LOG_LINES = 10000
 MAX_JSONL_LINES = 1500
 JSONL_THRESHOLD = 2000
 LOG_SIZE_MB = 2.0
+DISK_ALERT_PCT = 80   # [P3 2026-11-18 苏摩111] 超过80%触发激进清理
+
+# 检查磁盘使用率
+_du = shutil.disk_usage('/')
+_disk_pct = int(_du.used / _du.total * 100)
+AGGRESSIVE = _disk_pct >= DISK_ALERT_PCT
+if AGGRESSIVE:
+    print(f'[archive] ⚠️ 磁盘{_disk_pct}%≥{DISK_ALERT_PCT}% 触发激进模式: 阈值减半')
+    MAX_LOG_LINES = 5000
+    MAX_JSONL_LINES = 800
+    LOG_SIZE_MB = 1.0
 
 freed_mb = 0.0
 actions = []
