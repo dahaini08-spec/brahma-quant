@@ -4807,6 +4807,12 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
                 _tmp2 = _state_path.with_suffix('.tmp2')
                 _tmp2.write_text(_json_sync.dumps(_saved, ensure_ascii=False, indent=2), encoding='utf-8')
                 _tmp2.replace(_state_path)
+                # [FIX 2026-11-18 苏摩111] 额外写备份文件 _ma.json
+                # state_refresh 合并时从此读取 Fix-C 字段，防止覆盖
+                try:
+                    _ma_path = _state_path.parent / (_state_path.stem + '_ma.json')
+                    _ma_path.write_text(_json_sync.dumps(_saved, ensure_ascii=False, indent=2), encoding='utf-8')
+                except Exception: pass
         except Exception as _cf_e:
             pass  # 非致命
 

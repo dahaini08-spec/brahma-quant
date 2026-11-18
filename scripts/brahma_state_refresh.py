@@ -606,6 +606,17 @@ def main():
             'taker_1h','taker_4h','taker_15m',
             'oi_1h_chg','oi_4h_chg','oi_15m_chg',
             'lsr_big_pos','confluence_score','iron_long_count','iron_short_count',
+            # [FIX 2026-11-18 苏摩111] 决策字段保留 — 根因:state_refresh覆盖manual_analysis的决策结果
+            # brahma_manual_analysis写入115字段，state_refresh写89字段，差68字段全部丢失
+            'step11_verdict','step11_gates','analyze_signal_dir',
+            'entry_lo','entry_hi','sl','tp1','tp2','tp3','rr','ev_pct',
+            'leverage','position_size_pct','position_coef','rsi_override_pos_scale',
+            'btc_eth_corr','align_count','circuit_breaker_ok','drawdown_pct',
+            'bw_score','bw_c1','bw_c2','bw_c3','bs','_data_source',
+            'fvg_1h','fvg_4h','fvg_1d','ob_1h_lo','ob_1h_hi','ob_4h_lo','ob_4h_hi',
+            'ob_1h_bull','ob_1h_bear','ob_4h_bull','ob_4h_bear',
+            'liq_short2','liq_long2','oi_signal','oi_chg_total',
+            'lsr','lsr_zscore','fr','session','vol_beta_up','vol_beta_down','iv_rank','iv_pct',
         }
         for _sym, _state in all_states.items():
             _sym_lower = _sym.replace('USDT', '').lower()
@@ -620,9 +631,23 @@ def main():
                 if _sym_file.exists():
                     _existing = _jsn.loads(_sym_file.read_text())
                     _fc_age = _now_epoch - _existing.get('price_ts', 0)
+                    # [FIX 2026-11-18 苏摩111] 优先从 _ma.json 读取Fix-C数据
+                    # 根因: _existing是已被 state_refresh 覆盖的老文件，决策字段全丢失
+                    # 修复: brahma_manual_analysis 额外写 brahma_state_{sym}_ma.json 备份
+                    _ma_file = _sym_file.parent / (_sym_file.stem + '_ma.json')
+                    _fix_c_src = _existing  # 默认用现有文件
+                    if _ma_file.exists():
+                        try:
+                            _ma_data = _jsn.loads(_ma_file.read_text())
+                            _ma_age = _now_epoch - float(_ma_data.get('price_ts', 0) or 0)
+                            if _ma_age < 7200:  # 2小时内的 manual_analysis 结果有效
+                                _fix_c_src = _ma_data
+                                _fc_age = 0  # 强制触发合并
+                                import sys as _sys_ma; print(f'[state_refresh] {_sym} Fix-C源: _ma.json ({len(_ma_data)}字段)', file=_sys_ma.stderr)
+                        except Exception as _ma_e: pass
                     if _fc_age < 3600:  # Fix-C数据1h内仍有效
                         for _fc_k in _FC_PRESERVE:
-                            _fc_v = _existing.get(_fc_k)
+                            _fc_v = _fix_c_src.get(_fc_k)
                             _new_v = _state_copy.get(_fc_k)
                             # Fix-C值有效且state_refresh值为0/None/空时，保留Fix-C
                             if _fc_v not in (None, 0, 0.0, '', [], {}) and _new_v in (None, 0, 0.0, '', [], {}):
