@@ -120,7 +120,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # 热度帖: 07/09/11/13 UTC(北京15/17/19/21:00) 对齐目标日历 [2026-10-04 苏摩111]
 # [2026-11-03 苏摩111] 恢复hot_poster_router，日均保障+4条
 # [2026-11-03 苏摩111] 路由器按UTC小时自动选type(1/7/9/11/13)，无需参数
-0 1,7,9,11,13 * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/square_hot_poster_router.py >> logs/hot_poster.log 2>&1  # [2026-11-17 苏摩111] 恢复5次/天，日均+2条
+2 1,7,9,11,13 * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/square_hot_poster_router.py >> logs/hot_poster.log 2>&1  # [2026-11-17 苏摩111] 恢复5次/天，日均+2条
 # top gainers — 07:00 (旧行保留注释)
 # [2.0合并删除] 0 7 * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/square/square_hot_poster.py --type top_gainers --no-delay >> logs/syscron.log 2>&1
 # pump alert — 09:00
@@ -135,7 +135,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [DISABLED 2026-10-04 杨志林优化 41天未更新] 0 12 * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_screener.py >> logs/syscron.log 2>&1
 # square auto post BTC ETH（快照帖）— 01:30 + 09:30
 # [2026-11-10 苏摩111] 每日宏观一句话 — 北京08:00=UTC00:00，高频IP触达
-0 0 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_morning_macro.py >> logs/morning_macro.log 2>&1  # [恢复 2026-11-17 苏摩111]
+3 0 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_morning_macro.py >> logs/morning_macro.log 2>&1  # [恢复 2026-11-17 苏摩111]
 # [2026-11-10 苏摩111] 跟单周报 — 每周五UTC09=北京17:00，最强转化武器
 # [TRIM 2026-11-15 苏摩111 精简至35任务] 0 9 * * 5 cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_copytrade_weekly.py >> logs/copytrade_weekly.log 2>&1
 # [TRIM 2026-11-15 苏摩111 精简至35任务] 30 1 * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/square_auto_post.py --sym BTC ETH 2>&1 >> logs/syscron.log
@@ -146,7 +146,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [2026-10-04 苏摩111自主决策] KEY_1蓝桉: 山寨币暴动分析（独立选题，不KEY_0重叠）*/2h扫涨跌榜
 # [TRIM 2026-11-15 苏摩111 精简至35任务] 30 0,8,16 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_altcoin_poster.py >> logs/syscron.log 2>&1  # [2026-10-06 苏摩111] 降频 */2→0/8/16时 防稀释账号权重
 # [2026-10-04 苏摩111自主决策] KEY_2牛来PRO: 宏观教育（独立选题）每日02:00 UTC（北京10:00）
-0 2 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_macro_edu_poster.py >> logs/syscron.log 2>&1  # [恢复 2026-11-17 苏摩111]
+4 2 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_macro_edu_poster.py >> logs/syscron.log 2>&1  # [恢复 2026-11-17 苏摩111]
 # [2026-10-04 苏摩111自主决策] KEY_0视频帖保留（高权重）
 # [TRIM 2026-11-15 苏摩111 精简至35任务] 0 8 * * * cd /root/.openclaw/workspace/trading-system && timeout 180 python3 scripts/square_video_poster.py >> logs/syscron.log 2>&1
 # [2026-10-03 苏摩111 P5-VIP战绩帖] B线止盈自动发布，止据推苏摩审核
@@ -219,7 +219,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 #*/30 * * * * cd /root/.openclaw/workspace/trading-system && /usr/bin/python3 -c "from brahma_brain.prediction_verifier import verify_predictions; s=verify_predictions(4.0); print(f'prediction_verify: {s}')" >> logs/prediction_verify.log 2>&1
 
 # macro数据刷新 — 每天06:00 UTC（北京14:00）
-0 6,18 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/macro_real_fetcher.py >> logs/macro_cron.log 2>&1
+5 6,18 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/macro_real_fetcher.py >> logs/macro_cron.log 2>&1
 
 # ============================================================
 # Layer -1: 二级看门狗 (每5min, 纯bash防OOM) [9.18苏摩111]
@@ -250,7 +250,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [取消 2026-10-04 苏摩确认] PNG自动推送已取消 || 4 * * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 brahma_brain/brahma_cpu.py --auto --symbols BTCUSDT,ETHUSDT  >> logs/autopilot_cpu.log 2>&1 # [2.0 等drawdown写完]
 
 # L2: 学习层每天02:00 UTC运行（WR反哺+L2语义记忆生成）
-0 2 * * * cd /root/.openclaw/workspace/trading-system && timeout 300 python3 scripts/wr_feedback_engine.py >> logs/autopilot_learn.log 2>&1
+6 2 * * * cd /root/.openclaw/workspace/trading-system && timeout 300 python3 scripts/wr_feedback_engine.py >> logs/autopilot_learn.log 2>&1
 
 # 执行层: paper_executor每1H消费auto_signal_queue开纸面单
 15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/paper_executor.py >> logs/paper_executor.log 2>&1
@@ -285,14 +285,14 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [合并到autonomous_loop E模块 2026-10-04] 5 * * * * cd /root/.openclaw/workspace/trading-system && timeout 20 python3 scripts/vip_signal_tracker.py >> logs/vip_tracker.log 2>&1
 
 # [2026-10-04 苏摩111 P1] 每日「我的判断」观点帖 15:00 UTC(北京23:00)
-0 15 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_opinion_poster.py >> logs/syscron.log 2>&1  # [恢复 2026-11-17 苏摩111]
+7 15 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_opinion_poster.py >> logs/syscron.log 2>&1  # [恢复 2026-11-17 苏摩111]
 # [2026-10-11 苏摩111] 争议帖：每周二/五 北京11:00(UTC03:00)
-0 3 * * 2,5 cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_controversy_poster.py >> logs/syscron.log 2>&1  # [恢复 2026-11-17]
+8 3 * * 2,5 cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_controversy_poster.py >> logs/syscron.log 2>&1  # [恢复 2026-11-17]
 # [2026-10-20 苏摩111] 叙事帖：每周三 北京21:00(UTC13:00)
-0 13 * * 3 cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_story_poster.py >> logs/syscron.log 2>&1  # [恢复 2026-11-17]
+9 13 * * 3 cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_story_poster.py >> logs/syscron.log 2>&1  # [恢复 2026-11-17]
 # [2026-10-11 苏摩111] 存档预测帖：周一北京09:00(UTC01:00) + 周日验证北京21:00(UTC13:00)
-0 1 * * 1 cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_forecast_poster.py --mode archive >> logs/syscron.log 2>&1  # [恢复 2026-11-17]
-0 13 * * 0 cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_forecast_poster.py --mode verify >> logs/syscron.log 2>&1  # [恢复 2026-11-17]
+10 1 * * 1 cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_forecast_poster.py --mode archive >> logs/syscron.log 2>&1  # [恢复 2026-11-17]
+11 13 * * 0 cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_forecast_poster.py --mode verify >> logs/syscron.log 2>&1  # [恢复 2026-11-17]
 # [2026-10-04 苏摩111 P2] 实盘追踪：每日17:00 UTC持仓状态+自动平仓帖
 # [TRIM 2026-11-15 苏摩111 精简至35任务] 0 17 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_trade_tracker.py >> logs/syscron.log 2>&1
 30 23 * * * cd /root/.openclaw/workspace/trading-system && timeout 58 python3 scripts/daily_postmortem.py >> logs/daily_postmortem.log 2>&1
@@ -418,7 +418,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 */5 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_vip_auto_open.py >> logs/vip_auto_open.log 2>&1  # [封印 2026-11-10 苏摩111] VIP策略自动开纸面单
 
 # [P0-H 日报Bot 2026-11-11 苏摩111] 每日09:00 UTC闭环验证
-0 9 * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/brahma_daily_report.py >> logs/daily_report.log 2>&1
+12 9 * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/brahma_daily_report.py >> logs/daily_report.log 2>&1
 
 # [2026-11-16 苏摩111] fcc-server 自动守护（Free Claude Code LLM代理）
 */5 * * * * pgrep -x fcc-server > /dev/null || (export PATH="$PATH:/root/.local/bin" && fcc-server >> /tmp/fcc-server.log 2>&1 &)
