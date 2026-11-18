@@ -165,6 +165,19 @@ def main():
                 # 根因: brahma_core是冻结老路径，final12算出8.8，覆盖brahma_manual_analysis的133
                 # 修复: score<20时用山已有state的score+regime补丁（只更新价格/时间戳）
                 _r_score = float(r.get('score_final', r.get('score', 0)) or 0)
+                # [FIX2 2026-11-18 苏摩111] 阈值60：brahma_core老路径最高8.8，manual_analysis 100+
+                # 若_ma.json存在且有效，优先用_ma.json的score（防manual_analysis中途污染）
+                _ma_file_sp = _fb_file.parent / (_fb_file.stem + '_ma.json')
+                if _r_score < 60 and _ma_file_sp.exists():
+                    import json as _jj_low, time as _t_sp
+                    _ma_data_sp = _jj_low.loads(_ma_file_sp.read_text(encoding='utf-8'))
+                    _ma_score_sp = float(_ma_data_sp.get('score_final', _ma_data_sp.get('score', 0)) or 0)
+                    _ma_age_sp = _t_sp.time() - float(_ma_data_sp.get('price_ts', 0) or 0)
+                    if _ma_score_sp >= 80 and _ma_age_sp < 14400:  # 4h内有效
+                        r['score_final'] = _ma_score_sp
+                        r['regime'] = _ma_data_sp.get('regime', r.get('regime', 'CHOP_MID'))
+                        import sys as _sys_ma2; print(f'[state_refresh] {sym} _ma.json score_patch: {_r_score:.0f}→{_ma_score_sp:.0f}', file=_sys_ma2.stderr)
+                        _r_score = _ma_score_sp
                 if _r_score < 20 and _fb_file.exists():
                     import json as _jj_low
                     _existing_low = _jj_low.loads(_fb_file.read_text(encoding='utf-8'))
@@ -655,6 +668,16 @@ def main():
             'lsr','lsr_zscore','fr','session','vol_beta_up','vol_beta_down','iv_rank','iv_pct',
             # [FIX 2026-11-18 苏摩111] 时间戳保留
             'last_analysis_ts','_data_source',
+            # [FIX2 2026-11-18 苏摩111] 今日新增字段全部保留
+            'gex_magnet_dist_pct','gex_magnet_too_close',
+            'fvg_align_score','fvg_4d_agree',
+            'oi_build_rate','oi_build_accelerating',
+            'rf_signal','rf_confidence','rf_direction_proba','rf_oob_r2',
+            'rf_band_90_lo','rf_band_90_hi','fused_target_lo','fused_target_hi','fusion_note',
+            'rsi_divergence_flag','rsi_divergence_type','rsi_divergence_note','rsi_action_block',
+            'near_short_entry_lo','near_short_entry_hi','near_short_sl','near_short_tp',
+            'near_short_rr','near_short_source','near_short_condition_score','near_short_ready',
+            'bb_1h_lo','bb_1h_mid','bb_1h_hi',
         }
         for _sym, _state in all_states.items():
             _sym_lower = _sym.replace('USDT', '').lower()

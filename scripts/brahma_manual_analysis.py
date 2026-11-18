@@ -3734,6 +3734,83 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
         print(f'[WARN] Step11 Judge: {_s11_e}', file=__import__("sys").stderr)
         _s11_result = None
 
+    # [Step11b 2026-11-18 苏摩111] RF预判增强层 + 近期做空候选区
+    # 接入位置：Step11裁决后，格式化前 — 不修改Step11结果，只注入预判信号到d
+    _step11b_result = {}
+    try:
+        from brahma_brain.rf_predictor_engine import run_rf_harv_fusion, calc_rsi_divergence
+        import requests as _rq11b, json as _js11b
+        _sym_usdt = sym + 'USDT' if not sym.endswith('USDT') else sym
+        # 获取1H K线（近期价格路径）
+        _kl11b = _rq11b.get(
+            f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym_usdt}&interval=1h&limit=120',
+            timeout=4
+        ).json()
+        if isinstance(_kl11b, list) and len(_kl11b) >= 30:
+            _cl11b = [float(x[4]) for x in _kl11b]
+            _hi11b = [float(x[2]) for x in _kl11b]
+            _lo11b = [float(x[3]) for x in _kl11b]
+            # ATR实时
+            import numpy as _np11b
+            _tr11b = [max(_hi11b[i]-_lo11b[i], abs(_hi11b[i]-_cl11b[i-1]), abs(_lo11b[i]-_cl11b[i-1])) for i in range(1,len(_hi11b))]
+            _atr11b = float(_np11b.mean(_tr11b[-14:]))
+            _px11b  = _cl11b[-1]
+            # BB
+            _c20_11b = _np11b.array(_cl11b[-20:])
+            _bb_mid11b = float(_np11b.mean(_c20_11b))
+            _bb_hi11b  = float(_np11b.mean(_c20_11b) + 2*_np11b.std(_c20_11b))
+            # RF + RSI融合
+            _harv_lo = float((vol or {}).get('harv_lo') or _px11b * 1.05)
+            _harv_hi = float((vol or {}).get('harv_hi') or _px11b * 1.10)
+            _rsi_1h  = d.get('rsi_1h') or d.get('extra', {}).get('rsi_1h')
+            _rsi_4h  = d.get('rsi_4h') or d.get('extra', {}).get('rsi_4h')
+            _rsi_1d  = d.get('rsi_1d') or d.get('extra', {}).get('rsi_1d')
+            _rsi_15m = d.get('rsi_15m') or d.get('extra', {}).get('rsi_15m')
+            _rf_res = run_rf_harv_fusion(
+                closes=_cl11b, harv_lo=_harv_lo, harv_hi=_harv_hi,
+                rsi_1h=_rsi_1h, rsi_4h=_rsi_4h, rsi_1d=_rsi_1d, rsi_15m=_rsi_15m
+            )
+            # 近期做空候选区（近5% ATR范围内的阻力）
+            _liq_s = float(liq.get('nearest_short', 0) if isinstance(liq, dict) else 0)
+            _zf    = float((vol or {}).get('zero_flip', 0) or 0)
+            _near_candidates = []
+            if _px11b < _bb_hi11b:
+                _near_candidates.append(('BB上轨', _bb_hi11b))
+            if _liq_s > 0 and abs(_liq_s-_px11b)/_px11b < 0.07:
+                _near_candidates.append(('清算密集', _liq_s))
+            if _zf > 0 and _zf > _px11b and (_zf-_px11b)/_px11b < 0.03:
+                _near_candidates.append(('GEX翻转', _zf))
+            _near_entry = None
+            if _near_candidates:
+                _best11b = min(_near_candidates, key=lambda x: abs(x[1]-_px11b))
+                _near_entry = _best11b[1]
+                _near_sl    = _near_entry + _atr11b * 1.5
+                _near_tp    = _px11b - _atr11b * 2.0
+                _near_rr    = abs(_near_entry - _near_tp) / (abs(_near_sl - _near_entry) + 1e-9)
+                _step11b_result = {
+                    'rf_signal':    _rf_res.get('rf_signal'),
+                    'rf_proba':     _rf_res.get('rf_direction_proba'),
+                    'rf_conf':      _rf_res.get('rf_confidence'),
+                    'rsi_div':      _rf_res.get('rsi_divergence_type'),
+                    'rsi_block':    _rf_res.get('rsi_action_block'),
+                    'fused_lo':     _rf_res.get('fused_target_lo'),
+                    'fused_hi':     _rf_res.get('fused_target_hi'),
+                    'near_src':     _best11b[0],
+                    'near_entry':   round(_near_entry, 1),
+                    'near_sl':      round(_near_sl, 1),
+                    'near_tp':      round(_near_tp, 1),
+                    'near_rr':      round(_near_rr, 2),
+                    'atr_1h':       round(_atr11b, 1),
+                    'bb_hi':        round(_bb_hi11b, 1),
+                }
+            d['_step11b'] = _step11b_result
+            _rf_line = f"RF={_rf_res.get('rf_signal')}({_rf_res.get('rf_direction_proba'):.0%}) RSI背离={_rf_res.get('rsi_divergence_type','NONE')}"
+            if _near_entry:
+                _rf_line += f" | 近期空: ${_near_entry:.0f} SL=${_near_sl:.0f} RR={_near_rr:.1f} [{_best11b[0]}]"
+            print(f'[{sym}] Step11b: {_rf_line}', flush=True)
+    except Exception as _s11b_e:
+        import sys as _sys11b; print(f'[WARN] Step11b: {_s11b_e}', file=_sys11b.stderr)
+
     # AI议会辩论已移除（2026-09-11 苏摩111）— trader_brain 6层确定性决策替代，debate代码不执行省2s
     _debate_block = ''
 
