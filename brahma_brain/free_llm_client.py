@@ -589,3 +589,14 @@ def council_llm(regime: str = '', bias: str = '', fvg_dir: str = '',
         import sys
         print(f'[WARN] council_llm: {_e}', file=sys.stderr)
     return {}
+
+# ── 兼容性别名（已废弃函数，保留导入不报错）────────────────────────────
+def groq_hourly_summary(*args, **kwargs) -> str:
+    """[FIX 2026-11-18] groq已移除，此函数通过BAI/chat生成同等摘要"""
+    return chat('简要总结当前BTC和ETH的市场状态，20字以内', task='oi', max_tokens=50)
+
+# API_KEY兼容（旧代码可能import）
+try:
+    API_KEY = BAI_KEY  # 向后兼容
+except Exception:
+    API_KEY = ''

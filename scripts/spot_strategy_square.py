@@ -19,12 +19,7 @@ sys.path.insert(0, str(BASE / 'scripts'))
 SQUARE_KEY = os.environ.get('SQUARE_KEY_0', 'd9f19e3f6ba3480584db27b09bec0f27')  # [BRAHMA-001 2026-11-07] 优先读环境变量
 SQUARE_URL = 'https://www.binance.com/bapi/composite/v1/public/pgc/openApi/content/add'
 JARVIS_TO = '73295708:thread:01a12e17-726c-78da-9857-4edab995522b'
-OPENROUTER_KEY = os.environ.get('OPENROUTER_API_KEY', '')
-# 从free_llm_client读取API key
-try:
-    from free_llm_client import API_KEY
-    OPENROUTER_KEY = API_KEY
-except Exception as _e: print(f'[WARN] {__name__}: {_e}', file=sys.stderr)
+# [FIX 2026-11-18 苏摩111] 移除OPENROUTER_KEY，统一通过free_llm_client.chat调用BAI
 _ctx = ssl.create_default_context()
 _ctx.check_hostname = True
 _ctx.verify_mode = ssl.CERT_REQUIRED
@@ -115,40 +110,7 @@ def rewrite_for_square(draft: str) -> str:
     if '姓赵不宣' not in draft:
         draft = f'{draft}\n\n{BRAND_SUFFIX}'
     return draft
-    # ── 以下LLM重写已废弃 ──
-    if not OPENROUTER_KEY:
-        return draft
-    try:
-        prompt = (
-            f'用40年顶级交易员视角重写以下现货策略帖。'
-            f'保留所有数字，禁止Markdown格式，禁止AI腔，'
-            f'直接输出重写结果，不要解释：\n\n{draft}'
-        )
-        payload = json.dumps({
-            'model': 'meta-llama/llama-3.3-70b-instruct:free',
-            'messages': [{'role': 'user', 'content': prompt}],
-            'max_tokens': 400,
-            'temperature': 0.2,
-        }).encode()
-        req = urllib.request.Request(
-            'https://openrouter.ai/api/v1/chat/completions', data=payload,
-            headers={
-                'Authorization': f'Bearer {OPENROUTER_KEY}',
-                'Content-Type': 'application/json',
-            },
-        )
-        resp = json.loads(urllib.request.urlopen(req, timeout=20, context=_ctx).read())
-        result = resp.get('choices', [{}])[0].get('message', {}).get('content', '')
-        if not result or len(result) < 80:
-            return draft
-        for w in BLOCKED_WORDS:
-            result = result.replace(w, '')
-        result = re.sub(r'\*\*(.+?)\*\*', r'【\1】', result)
-        result = re.sub(r'\*(.+?)\*', r'\1', result)
-        result = re.sub(r'^#{1,6}\s+', '', result, flags=re.MULTILINE)
-        return result.strip()
-    except Exception:
-        return draft
+    # [FIX 2026-11-18 苏摩111] 废弃openrouter代码已清除
 
 
 def post_to_square(content: str) -> dict:

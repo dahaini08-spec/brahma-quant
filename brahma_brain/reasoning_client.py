@@ -78,32 +78,17 @@ def call_reasoning(prompt: str, max_tokens: int = 200,
     except subprocess.TimeoutExpired:
         pass
     except Exception as _e: print(f'[WARN] {__name__}: {_e}', file=sys.stderr)
-    # ── 方案2: OpenRouter (key 完整时) ────────────────────────────────────
+    # ── 方案2: BAI/glm-5.2 (替代OpenRouter，2026-11-18 苏摩111) ─────────────
     try:
-        cfg_path = BASE / 'config' / 'omniroute.json'
-        if cfg_path.exists():
-            cfg = json.loads(cfg_path.read_text())
-            api_key = cfg.get('api_key', '')
-            if len(api_key) > 30:
-                import requests as _req
-                r = _req.post(
-                    'https://openrouter.ai/api/v1/chat/completions',
-                    headers={
-                        'Authorization': f'Bearer {api_key}',
-                        'Content-Type': 'application/json',
-                        'HTTP-Referer': 'https://brahma.ai',
-                    },
-                    json={
-                        'model': cfg.get('chat_model', 'mistralai/mistral-7b-instruct:free'),
-                        'messages': [{'role': 'user', 'content': prompt}],
-                        'max_tokens': max_tokens,
-                        'temperature': temperature,
-                    },
-                    timeout=timeout
-                )
-                if r.status_code == 200:
-                    return r.json()['choices'][0]['message']['content']
-    except Exception as _e: print(f'[WARN] {__name__}: {_e}', file=sys.stderr)
+        import sys as _sys2
+        _sys2.path.insert(0, str(BASE / 'brahma_brain'))
+        from free_llm_client import _bai_chat as _bai, BAI_KEY as _bk, BAI_REALTIME_TIMEOUT as _bt
+        if _bk:
+            _msgs = [{'role': 'user', 'content': prompt}]
+            _res = _bai(_msgs, max_tokens=max_tokens, timeout=_bt)
+            if _res:
+                return _res
+    except Exception as _e: print(f'[WARN] {__name__} bai fallback: {_e}', file=sys.stderr)
     # ── 方案3: 规则降级 ───────────────────────────────────────────────────
     return _rule_fallback(prompt)
 
