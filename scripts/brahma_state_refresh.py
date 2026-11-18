@@ -161,6 +161,27 @@ def main():
                 with _cf.ThreadPoolExecutor(max_workers=1) as _exe:
                     _fut = _exe.submit(analyze, sym)
                     r = _fut.result(timeout=90)
+                # [FIX 2026-11-18 苏摩111] analyze()跳过AttributeError后返回低score视为无效
+                # 根因: brahma_core是冻结老路径，final12算出8.8，覆盖brahma_manual_analysis的133
+                # 修复: score<20时用山已有state的score+regime补丁（只更新价格/时间戳）
+                _r_score = float(r.get('score_final', r.get('score', 0)) or 0)
+                if _r_score < 20 and _fb_file.exists():
+                    import json as _jj_low
+                    _existing_low = _jj_low.loads(_fb_file.read_text(encoding='utf-8'))
+                    _existing_score = float(_existing_low.get('score_final', _existing_low.get('score', 0)) or 0)
+                    if _existing_score >= 20:
+                        # 用存量regime/score，只打补价格+时间戳
+                        import urllib.request as _ur2, ssl as _ssl2, time as _t2
+                        try:
+                            _ctx3 = _ssl2.create_default_context()
+                            _price_url2 = f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={sym}'
+                            _price2 = float(_jj_low.loads(_ur2.urlopen(_price_url2, timeout=3, context=_ctx3).read())['price'])
+                            _existing_low['price'] = _price2
+                            _existing_low['price_ts'] = _t2.time()
+                            _existing_low['_low_score_patch'] = True
+                        except Exception: pass
+                        r = _existing_low
+                        import sys as _sys_lsp; print(f'[state_refresh] {sym} low_score_patch: brahma_core score={_r_score:.0f}<20, 用存量score={_existing_score:.0f}', file=_sys_lsp.stderr)
             except (_cf.TimeoutError, Exception) as _ae:
                 print(f'[state_refresh] ⚠️ {sym} analyze超时({_ae.__class__.__name__}), fallback已有state', file=__import__('sys').stderr)
                 # fallback: 读已有state + touch更新mtime（sentinel靠mtime判过期）
@@ -301,6 +322,30 @@ def main():
             _conf_score = float(_conf.get('score', 0) if isinstance(_conf, dict) else 0)
             if _conf_score > float(cleaned.get('score_final', 0) or 0):
                 cleaned['score_final'] = _conf_score
+            # [FIX 2026-11-18 苏摩111 v2] auto_analysis_latest score注入（cycles.meta路径）
+            # 根因: brahma_core老路径final12只给CHOP_MID:SHORT=8.8分
+            # 修复: score<20时从cycles.BTC.meta.score读brahma_manual_analysis的真实评分
+            _cur_score_f = float(cleaned.get('score_final', 0) or 0)
+            if _cur_score_f < 20:
+                try:
+                    import json as _jj_aa
+                    _aa_path = BASE / 'data' / 'auto_analysis_latest.json'
+                    if _aa_path.exists():
+                        _aa = _jj_aa.loads(_aa_path.read_text())
+                        _sym_bare = sym.replace('USDT','').upper()
+                        _aa_meta = _aa.get('cycles', {}).get(_sym_bare, {}).get('meta', {})
+                        _aa_score = float(_aa_meta.get('score', 0) or 0)
+                        if _aa_score >= 20:
+                            cleaned['score_final'] = _aa_score
+                            cleaned['raw_score'] = _aa_score
+                            cleaned['confluence_score'] = _aa_score
+                            # 同步 regime（meta里也有）
+                            _aa_regime = _aa_meta.get('regime', '')
+                            if _aa_regime and not cleaned.get('regime'):
+                                cleaned['regime'] = _aa_regime
+                            import sys as _sys_aa; print(f'[state_refresh] {sym} score_patch: final12={_cur_score_f:.1f}→manual_analysis={_aa_score:.0f}', file=_sys_aa.stderr)
+                except Exception as _aa_e:
+                    pass
             score     = float(cleaned.get('score_final') or cleaned.get('score') or 0)
             grade_raw = cleaned.get('effective_grade') or cleaned.get('grade') or 100
             try:

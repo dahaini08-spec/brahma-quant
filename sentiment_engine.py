@@ -3,6 +3,7 @@
 def get_sentiment(*args, **kwargs):
     return {}
 
-# [FIX 2026-11-18 接口对齐] 加 get_sentiment_score 别名，消除brahma_core_step4 [WARN]
+# [FIX 2026-11-18 接口对齐 v2] get_sentiment_score返回dict，消除AttributeError
+# 根因：brahma_core_block_b.py L201: extra_data['sentiment'].get('score',0) 期望dict
 def get_sentiment_score(ms=None, signal_dir=None, *args, **kwargs):
-    return (0, 'neutral')
+    return {'score': 0, 'detail': 'neutral', 'available': False}

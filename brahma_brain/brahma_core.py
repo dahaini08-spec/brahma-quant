@@ -2975,6 +2975,13 @@ def analyze(symbol: str, signal_dir: str = None, deep: bool = False) -> dict:
     if 'total' not in _result and cf.get('total') is not None:
         _result['total'] = cf.get('total', 0)
 
+    # [FIX 2026-11-18 苏摩111] 确保_result['regime']已设置，否则final12得到UNKNOWN导致score=5
+    # 根因: analyze()内_result['regime']未写入，而ms.regime=CHOP_MID已正确
+    if not _result.get('regime') or _result.get('regime') == 'UNKNOWN':
+        _result['regime'] = ms.get('regime', 'CHOP_MID') or 'CHOP_MID'
+    if not _result.get('signal_dir') or _result.get('signal_dir') == 'NEUTRAL':
+        _result['signal_dir'] = signal_dir or 'NEUTRAL'
+
     # ══ [梵天2.0 W2 2026-09-28 苏摩111] 12维终选打分层 ══════════════════
     # 94维照常计算不删码，冻结进_breakdown_full94；score_final=12维终选合成。
     # 冷冻维度权重=0，复活需IC周审连续2周>+0.02+苏摩111。
