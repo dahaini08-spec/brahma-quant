@@ -768,6 +768,42 @@ def main():
                             _state_copy['oi_build_accelerating'] = (_oi_rate > 0.4 and _oi_dir_match)
             except Exception: pass
 
+            # [P2 2026-11-18 苏摩111] RF多步预测 + RSI背离预警（ATMQuant解码23融合）
+            try:
+                import requests as _req3
+                _tk3 = _sym if _sym.endswith('USDT') else _sym+'USDT'
+                _kl = _req3.get(
+                    f'https://fapi.binance.com/fapi/v1/klines?symbol={_tk3}&interval=1h&limit=120',
+                    timeout=4
+                ).json()
+                if isinstance(_kl, list) and len(_kl) >= 30:
+                    _closes_rf = [float(x[4]) for x in _kl]
+                    import sys as _sys_rf; _sys_rf.path.insert(0, 'brahma_brain')
+                    from rf_predictor_engine import run_rf_harv_fusion
+                    _harv_lo = float(_state_copy.get('harv_lo', 0) or 0)
+                    _harv_hi = float(_state_copy.get('harv_hi', 0) or 0)
+                    _rf_res = run_rf_harv_fusion(
+                        closes=_closes_rf,
+                        harv_lo=_harv_lo or float(_state_copy.get('price',64000))*1.1,
+                        harv_hi=_harv_hi or float(_state_copy.get('price',64000))*1.15,
+                        rsi_1h=_state_copy.get('rsi_1h'),
+                        rsi_4h=_state_copy.get('rsi_4h'),
+                        rsi_1d=_state_copy.get('rsi_1d'),
+                        rsi_15m=_state_copy.get('rsi_15m'),
+                    )
+                    # 写入 state
+                    for _rk, _rv in _rf_res.items():
+                        _state_copy[_rk] = _rv
+                    import sys as _sys_rf2; print(
+                        f'[state_refresh] {_sym} RF预测: signal={_rf_res.get("rf_signal")} '
+                        f'p_down={_rf_res.get("rf_direction_proba")} '
+                        f'RSI_div={_rf_res.get("rsi_divergence_type")} '
+                        f'{_rf_res.get("rf_elapsed_ms")}ms',
+                        file=_sys_rf2.stderr
+                    )
+            except Exception as _rf_e:
+                pass  # RF fail-open，不阻断主链路
+
             _atomic_write(_sym_file, _state_copy)
         print(f'[state_refresh] 已写入独立state: {list(all_states.keys())}')
     except Exception as e:
