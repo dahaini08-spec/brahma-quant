@@ -781,6 +781,24 @@ def main():
                 _rf_sig = str(_state_copy.get('rf_signal', '') or '')
                 _lsr   = float(_state_copy.get('lsr', 0) or 0)
 
+                # 若ATR缺失，从fapi实时计算
+                if _px_pj > 0 and _atr1h <= 0:
+                    try:
+                        _kl_atr = _rq_pj.get(
+                            f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym}USDT&interval=1h&limit=20'
+                            if not _sym.endswith('USDT') else
+                            f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym}&interval=1h&limit=20',
+                            timeout=3
+                        ).json()
+                        if isinstance(_kl_atr, list) and len(_kl_atr) >= 15:
+                            import numpy as _np_atr
+                            _ha = [float(x[2]) for x in _kl_atr]
+                            _la = [float(x[3]) for x in _kl_atr]
+                            _ca = [float(x[4]) for x in _kl_atr]
+                            _tr = [max(_ha[i]-_la[i], abs(_ha[i]-_ca[i-1]), abs(_la[i]-_ca[i-1])) for i in range(1,len(_ha))]
+                            _atr1h = float(_np_atr.mean(_tr[-14:]))
+                            _state_copy['atr_1h'] = round(_atr1h, 2)
+                    except Exception: pass
                 if _px_pj > 0 and _atr1h > 0:
                     # 方案1: BB上轨反弹做空（若RSI>60）
                     _kl = _rq_pj.get(
