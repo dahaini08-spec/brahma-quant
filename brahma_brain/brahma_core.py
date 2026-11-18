@@ -2992,6 +2992,10 @@ def analyze(symbol: str, signal_dir: str = None, deep: bool = False) -> dict:
         # fail-open但留证：12维层异常不阻断1.0链路
         _result.setdefault('confluence', {}).setdefault('breakdown', {})['final12_error'] = str(_e12)[:120]
 
+    # [FIX 2026-11-18 苏摩111] 保底字段：确保 valid_signal 始终存在（smoke_test T10需要）
+    if 'valid_signal' not in _result:
+        _result['valid_signal'] = bool(_result.get('signal_dir','') not in ('','NEUTRAL','NONE'))
+
     return _result
 
 # ── [FIX 2026-11-18 苏摩111] decide() 转发别名 ──────────────────────────────
