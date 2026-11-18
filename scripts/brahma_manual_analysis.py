@@ -3344,9 +3344,11 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
     # [恢复 2026-10-10 苏摩111] council_three_way Groq真实三方投票
     # Groq 14400次/日免费额度充足，重新启用LLM议会作为参考层
     council = {'bias':'N/A','reason':'Groq初始化中','action':'WAIT','confidence':'LOW','source':'groq'}
-    try:
+    # [2026-11-18 苏摩111] council整体超时保护（最多15s，防止LLM阻塞主链）
+    import concurrent.futures as _cf_council
+    def _run_council():
         from free_llm_client import council_three_way as _c3w
-        _c3_r = _c3w(
+        return _c3w(
             sym=sym, price=d['bs'].get('price', 0),
             regime=d['bs'].get('regime','CHOP_MID'),
             score=float(d['bs'].get('score_final', d['bs'].get('score',0)) or 0),
@@ -3365,8 +3367,18 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
             macro_bias=str(d['bs'].get('macro_bias','NEUTRAL')),
             fear_greed=int(d['bs'].get('fear_greed',50) or 50),
         )
-        if _c3_r and _c3_r.get('bias'):
-            council = _c3_r
+    try:
+        with _cf_council.ThreadPoolExecutor(max_workers=1) as _ex_c:
+            _fut_c = _ex_c.submit(_run_council)
+            try:
+                _c3_r = _fut_c.result(timeout=15)  # [2026-11-18 苏摩111] 整体15s硬超时
+                if _c3_r and _c3_r.get('bias'):
+                    council = _c3_r
+                    print(f'[council] ✅ AI议会完成 bias={council.get("bias")}', flush=True)
+            except _cf_council.TimeoutError:
+                print(f'[council] ⚠️ LLM超时15s,规则兖底', flush=True)
+                council = {'bias': str(d['bs'].get('signal_dir','WAIT')), 'reason':'council_timeout_rule_fallback',
+                           'action':'WAIT','confidence':'LOW','source':'timeout_fallback'}
     except Exception as _ce:
         council = {'bias':'N/A','reason':f'council_err:{str(_ce)[:30]}','action':'WAIT','confidence':'LOW','source':'err'}
 
