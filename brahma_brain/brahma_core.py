@@ -2986,3 +2986,15 @@ def analyze(symbol: str, signal_dir: str = None, deep: bool = False) -> dict:
         _result.setdefault('confluence', {}).setdefault('breakdown', {})['final12_error'] = str(_e12)[:120]
 
     return _result
+
+# ── [FIX 2026-11-18 苏摩111] decide() 转发别名 ──────────────────────────────
+# brahma_state_refresh.py L146: from brahma_core import decide
+# 实际实现在 brahma_decision_engine.decide()，此处转发消除 ImportError WARN
+def decide(signal: dict) -> dict:
+    """转发到 brahma_decision_engine.decide() — 接入位置: brahma_state_refresh.py"""
+    try:
+        from brahma_brain.brahma_decision_engine import decide as _real_decide
+        return _real_decide(signal)
+    except ImportError:
+        from brahma_decision_engine import decide as _real_decide
+        return _real_decide(signal)
