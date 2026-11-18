@@ -266,13 +266,28 @@ def main():
                             cleaned['liq_long'] = _nl
                 except Exception as _e:
                     pass
-            # fvg_consensus
+            # fvg_consensus [FIX P1-① 2026-11-18 苏摩111] 加权共识评分
+            # 旧: 等权投票 → 1H熊+4H牛=NEUTRAL（噪声）
+            # 新: 4H权重0.5主导，1H=0.3，1D=0.2；4H+1D同向才有效
             if not cleaned.get('fvg_consensus'):
                 _fvg_votes = cleaned.get('fvg_votes', {}) or {}
-                if isinstance(_fvg_votes, dict):
-                    _bull = sum(1 for v in _fvg_votes.values() if v == 'BULL')
-                    _bear = sum(1 for v in _fvg_votes.values() if v == 'BEAR')
-                    cleaned['fvg_consensus'] = 'BULL' if _bull > _bear else ('BEAR' if _bear > _bull else 'NEUTRAL')
+                _fvg_1h  = cleaned.get('fvg_1h',  _fvg_votes.get('1h',  'NEUTRAL'))
+                _fvg_4h  = cleaned.get('fvg_4h',  _fvg_votes.get('4h',  'NEUTRAL'))
+                _fvg_1d  = cleaned.get('fvg_1d',  _fvg_votes.get('1d',  'NEUTRAL'))
+                _w = {'BULL': 1, 'BEAR': -1, 'NEUTRAL': 0}
+                _fvg_score = (_w.get(_fvg_1h,0)*0.3 + _w.get(_fvg_4h,0)*0.5 + _w.get(_fvg_1d,0)*0.2)
+                # 4H是主导周期；若4H与1D同向则共识有效
+                _fvg_4d_agree = (_fvg_4h == _fvg_1d) and _fvg_4h != 'NEUTRAL'
+                if _fvg_4d_agree:
+                    cleaned['fvg_consensus'] = _fvg_4h  # 4H+1D同向=强共识
+                elif _fvg_score > 0.15:
+                    cleaned['fvg_consensus'] = 'BULL'
+                elif _fvg_score < -0.15:
+                    cleaned['fvg_consensus'] = 'BEAR'
+                else:
+                    cleaned['fvg_consensus'] = 'NEUTRAL'
+                cleaned['fvg_align_score'] = round(_fvg_score, 3)
+                cleaned['fvg_4d_agree']    = _fvg_4d_agree
             # hurst (从extra._k4h_closes实时计算)
             if not cleaned.get('hurst'):
                 try:
@@ -688,6 +703,71 @@ def main():
                         _state_copy['low_24h']  = float(_r24['lowPrice'])
                         _state_copy['last_analysis_ts'] = _state_copy.get('last_analysis_ts') or _now_epoch
                 except Exception: pass
+
+            # [P1-① 2026-11-18 苏摩111] FVG加权共识 — 在_state_copy写入后再算（字段来自_ma.json合并）
+            try:
+                _fvg_1h_s = str(_state_copy.get('fvg_1h', '') or '')
+                _fvg_4h_s = str(_state_copy.get('fvg_4h', '') or '')
+                _fvg_1d_s = str(_state_copy.get('fvg_1d', '') or '')
+                if _fvg_4h_s or _fvg_1d_s:
+                    _w2 = {'BULL': 1, 'BEAR': -1, 'NEUTRAL': 0, '': 0}
+                    _fs = _w2.get(_fvg_1h_s,0)*0.3 + _w2.get(_fvg_4h_s,0)*0.5 + _w2.get(_fvg_1d_s,0)*0.2
+                    _4d_agree = (_fvg_4h_s == _fvg_1d_s) and _fvg_4h_s not in ('NEUTRAL','')
+                    if _4d_agree:
+                        _fvg_con = _fvg_4h_s
+                    elif _fs > 0.15:
+                        _fvg_con = 'BULL'
+                    elif _fs < -0.15:
+                        _fvg_con = 'BEAR'
+                    else:
+                        _fvg_con = 'NEUTRAL'
+                    _state_copy['fvg_consensus']   = _fvg_con
+                    _state_copy['fvg_align_score'] = round(_fs, 3)
+                    _state_copy['fvg_4d_agree']    = _4d_agree
+            except Exception: pass
+
+            # [P1-② 2026-11-18 苏摩111] GEX磁铁距离预警
+            # 价格在zero_flip附近(<0.5%)=Gamma中性区=禁止开仓，避免反复止损
+            try:
+                _px   = float(_state_copy.get('price', 0) or 0)
+                _zf   = float(_state_copy.get('zero_flip', 0) or 0)
+                if _px > 0 and _zf > 0:
+                    _gex_dist_pct = abs(_px - _zf) / _px * 100
+                    _state_copy['gex_magnet_dist_pct'] = round(_gex_dist_pct, 3)
+                    _state_copy['gex_magnet_too_close'] = _gex_dist_pct < 0.5  # True→禁止开仓
+                    if _gex_dist_pct < 0.5:
+                        import sys as _sys_gex; print(f'[state_refresh] {_sym} GEX磁铁封禁: dist={_gex_dist_pct:.2f}%<0.5% zero_flip={_zf}', file=_sys_gex.stderr)
+            except Exception: pass
+
+            # [P1-③ 2026-11-18 苏摩111] OI建仓速率（从fapi实时获取oi_1h_chg/oi_4h_chg）
+            try:
+                import requests as _req2
+                _tk2 = _sym if _sym.endswith('USDT') else _sym+'USDT'
+                # fapi OI历史：取当前和1H前、4H前对比
+                _oi_resp = _req2.get(
+                    f'https://fapi.binance.com/futures/data/openInterestHist?symbol={_tk2}&period=1h&limit=5',
+                    timeout=3
+                ).json()
+                if isinstance(_oi_resp, list) and len(_oi_resp) >= 2:
+                    _oi_now = float(_oi_resp[-1].get('sumOpenInterest', 0) or 0)
+                    _oi_1h_ago = float(_oi_resp[-2].get('sumOpenInterest', 0) or 0)
+                    _oi_4h_ago = float(_oi_resp[max(0,len(_oi_resp)-5)].get('sumOpenInterest', 0) or 0)
+                    if _oi_now > 0:
+                        _oi1h_chg = (_oi_now - _oi_1h_ago) / _oi_now * 100
+                        _oi4h_chg = (_oi_now - _oi_4h_ago) / _oi_now * 100
+                        _state_copy['oi_1h_chg'] = round(_oi1h_chg, 4)
+                        _state_copy['oi_4h_chg'] = round(_oi4h_chg, 4)
+                        _oi_dir = str(_state_copy.get('oi_direction', '') or '')
+                        if _oi4h_chg != 0:
+                            _oi_rate = abs(_oi1h_chg) / (abs(_oi4h_chg) + 1e-9)
+                            _state_copy['oi_build_rate'] = round(_oi_rate, 3)
+                            _oi_dir_match = (
+                                (_oi_dir == 'SHORT_BUILD' and _oi1h_chg < 0) or
+                                (_oi_dir == 'LONG_BUILD'  and _oi1h_chg > 0)
+                            )
+                            _state_copy['oi_build_accelerating'] = (_oi_rate > 0.4 and _oi_dir_match)
+            except Exception: pass
+
             _atomic_write(_sym_file, _state_copy)
         print(f'[state_refresh] 已写入独立state: {list(all_states.keys())}')
     except Exception as e:
