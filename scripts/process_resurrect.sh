@@ -49,13 +49,15 @@ fi
 LATEST="data/auto_analysis_latest.json"
 if [ -f "$LATEST" ]; then
     AGE_MIN=$(( ( $(date +%s) - $(stat -c %Y "$LATEST") ) / 60 ))
-    if [ "$AGE_MIN" -gt 150 ] && ! pgrep -f "battlefield_auto_analysis" > /dev/null; then
+    if [ "$AGE_MIN" -gt 150 ] && ! pgrep -f "brahma_manual_analysis" > /dev/null; then
         echo "[$(date -u '+%H:%M')] auto_analysis断供(${AGE_MIN}min) → 兑底补跑(setsid)"
-        setsid bash -c 'flock -n /tmp/brahma_auto_analysis.lock timeout 900 python3 scripts/battlefield_auto_analysis.py >> logs/auto_analysis.log 2>&1' < /dev/null &
+        # [FIX 2026-11-18] battlefield_auto_analysis.py已不存在 → 换为brahma_manual_analysis.py
+        setsid bash -c 'flock -n /tmp/brahma_auto_analysis.lock timeout 240 python3 scripts/brahma_manual_analysis.py --symbols BTC ETH >> logs/auto_analysis.log 2>&1' < /dev/null &
     fi
 else
     echo "[$(date -u '+%H:%M')] auto_analysis_latest.json缺失 → 兑底补跑(setsid)"
-    setsid bash -c 'flock -n /tmp/brahma_auto_analysis.lock timeout 900 python3 scripts/battlefield_auto_analysis.py >> logs/auto_analysis.log 2>&1' < /dev/null &
+    # [FIX 2026-11-18] battlefield_auto_analysis.py已不存在 → 换为brahma_manual_analysis.py
+    setsid bash -c 'flock -n /tmp/brahma_auto_analysis.lock timeout 240 python3 scripts/brahma_manual_analysis.py --symbols BTC ETH >> logs/auto_analysis.log 2>&1' < /dev/null &
 fi
 
 # 6. supercronic重启后补发缺失高价值帖型 [Fix3 2026-10-03 苏摩111]

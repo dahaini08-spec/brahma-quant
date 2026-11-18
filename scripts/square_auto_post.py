@@ -261,6 +261,28 @@ def run(syms: list, dry_run: bool = False) -> None:
 
         content = build_battlefield_report_combined(analysis_by_sym)
 
+        # [设计院 2026-11-18 苏摩111] 三重防护层接入
+        # ①实时价格核验（3%） ②梵天术语拦截 ③姓赵不宣口味强制校验
+        try:
+            from square.square_post_guard import guard_before_post
+            _guard_sym = list(analysis_by_sym.keys())[0] if analysis_by_sym else 'BTC'
+            _guard_ok, _guard_reason, _guard_detail = guard_before_post(
+                content, sym=_guard_sym, check_state_freshness=False
+            )
+            if not _guard_ok:
+                print(f'[三重防护] 拦截发帖: {_guard_reason}')
+                try:
+                    from push_hub import push_jarvis
+                    push_jarvis(f'⚠️ [发帖防护] {_guard_reason}\n内容预览: {content[:200]}', priority='P1')
+                except Exception: pass
+                return
+            # 软警告记录但不阻断
+            _soft = _guard_detail.get('ip', {}).get('warnings', [])
+            if _soft:
+                print(f'[三重防护] 软警: {_soft}')
+        except ImportError:
+            print('[WARN] square_post_guard未安装，跳过三重防护')
+
         ok, issues = audit_post(content)
         if not ok:
             print(f'审计失败: {issues}')

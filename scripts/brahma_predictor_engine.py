@@ -427,6 +427,17 @@ def format_predictor_card(sym: str, ctx: dict) -> str:
     return '\n'.join(lines)
 
 
-def run_predictor(sym: str, ctx: dict) -> str:
-    """主入口"""
-    return format_predictor_card(sym, ctx)
+def run_predictor(sym: str, ctx: dict):
+    """主入口 — 返回 dict，包含 direction/total_score/score_pct/card_text
+    [FIX 2026-11-18] 原返回str导致brahma_flow_batch.py调用.get()报AttributeError
+    调用方用 pred_card.get('direction') 而非直接解析字符串
+    """
+    scores = score_dimensions(ctx)
+    total, pct, direction, ls, ss = calc_net_score(scores)
+    card_text = format_predictor_card(sym, ctx)
+    return {
+        'direction':   direction,
+        'total_score': total,
+        'score_pct':   pct,
+        'card_text':   card_text,
+    }

@@ -696,88 +696,260 @@ def run_loss_attribution(trade: dict) -> dict:
 
 def _generate_daily_edu_post(postmortem_data: dict) -> str:
     """
-    每日教育帖生成器 [2026-10-04 自主决策封印]
-    接入位置: daily_postmortem.py run_postmortem()末尾
-    从复盘数据蒸馏出一篇有教学价值的帖子
+    SMC教育帖生成器 V2.0 [设计院封印 2026-11-18 苏摩111]
+    
+    修复根因：
+      - 旧版：定义先行+教材体（百度百科味道）
+      - 新版：个人故事体 + 实盘当日连接铁律（V3.0 SKILL.md规范）
+
+    格式铁律：
+      ① 个人故事开头（不能是定义）
+      ② 这个工具是什么——1句话，不是定义
+      ③ 我怎么用它——具体操作步骤
+      ④ 今天BTC/ETH的这个工具在哪里——实盘价位
+      ⑤ 互动CTA（二选一）
+      ⑥ 结尾：关注我+签名
     """
-    import time
+    import time, json, re
+    from pathlib import Path as _P
+
     ts = time.strftime('%m/%d', time.gmtime())
-    
-    btc_bias  = postmortem_data.get('btc_bias', 'NEUTRAL')
-    eth_bias  = postmortem_data.get('eth_bias', 'NEUTRAL')
-    eth_hurst = postmortem_data.get('eth_hurst', 0)
-    btc_hurst = postmortem_data.get('btc_hurst', 0)
-    key_lesson = postmortem_data.get('key_lesson', '')
-    
-    # 选择今日教学主题（轮转）
-    day_of_week = int(time.strftime('%w'))
-    topics = {
-        0: 'hurst',      # 周日：趋势确认
-        1: 'fvg',        # 周一：FVG结构
-        2: 'oi',         # 周二：OI+资金流
-        3: 'lsr',        # 周三：聪明钱分歧
-        4: 'clearance',  # 周四：清算地图
-        5: 'risk',       # 周五：风控体系
-        6: 'review',     # 周六：本周复盘
-    }
-    topic = topics.get(day_of_week, 'fvg')
-    
+    day_of_week = int(time.strftime('%w'))  # 0=周日
+
+    # 从梵天state读今日实盘数据
+    def _live(sym: str) -> dict:
+        p = _P(__file__).parent.parent / 'data' / f'brahma_state_{sym.lower()}.json'
+        try:
+            return json.loads(p.read_text()) if p.exists() else {}
+        except Exception:
+            return {}
+
+    btc = _live('BTC')
+    eth = _live('ETH')
+    btc_price = btc.get('price', 0) or 0
+    eth_price = eth.get('price', 0) or 0
+
+    # FVG实盘位
+    def _fvg_line(d: dict, sym: str) -> str:
+        lo = d.get('fvg_lo') or d.get('entry_lo', 0)
+        hi = d.get('fvg_hi') or d.get('entry_hi', 0)
+        if lo and hi:
+            return f"今天{sym}的FVG在${lo:,.0f}~${hi:,.0f}，这里就是我等的位置。"
+        mid = d.get('fvg_magnet', 0)
+        if mid:
+            return f"今天{sym}的FVG中点在${mid:,.0f}，价格回到这里会被强力磁引。"
+        return f"今天{sym}无明显FVG结构，等下一根快速拉升K线出现。"
+
+    # OB实盘位
+    def _ob_line(d: dict, sym: str) -> str:
+        wall = d.get('liq_wall', 0) or 0
+        pool = d.get('liq_pool', 0) or 0
+        if wall and pool:
+            return f"今天{sym}有效OB：上方${wall:,.0f}空头OB、下方${pool:,.0f}多头OB，两个都是机构挂单区。"
+        return f"今天{sym}OB位置：等结构出现后标注（无效结构不入场）。"
+
+    # 清算密度实盘位
+    def _liq_line(d: dict, sym: str) -> str:
+        retail = d.get('retail_long', 0) or d.get('lsr_retail', 0) or 0
+        wall = d.get('liq_wall', 0) or 0
+        pool = d.get('liq_pool', 0) or 0
+        if retail and wall and pool:
+            side = "多头止损" if retail > 60 else "空头止损"
+            target = pool if retail > 60 else wall
+            return (f"今天{sym}散户{retail:.0f}%{side[:2]}——"
+                    f"${target:,.0f}那一片就是主力最想去的地方。")
+        return f"今天{sym}清算密度：${wall:,.0f}和${pool:,.0f}是两侧猎杀目标。"
+
+    # Hurst实盘值
+    def _hurst_line(d: dict, sym: str) -> str:
+        h = d.get('hurst', 0) or 0
+        if h > 0.65:
+            return f"今天{sym} Hurst={h:.3f}——趋势市，顺势操作，不要抄底摸顶。"
+        elif h < 0.45:
+            return f"今天{sym} Hurst={h:.3f}——均值回归市，涨了就空，跌了就多，别追。"
+        else:
+            return f"今天{sym} Hurst={h:.3f}——随机游走，双向都可以，但需要更强的结构确认。"
+
+    # 聪明钱实盘
+    def _lsr_line(d: dict, sym: str) -> str:
+        big = d.get('big_long', 0) or 0
+        retail = d.get('retail_long', 0) or d.get('lsr_retail', 0) or 0
+        if big and retail:
+            gap = abs(big - retail)
+            if gap > 10:
+                who_smart = "大户" if big > retail else "散户"
+                who_dumb = "散户" if big > retail else "大户"
+                direction = "多头" if big > 50 else "空头"
+                return (f"今天{sym}大户{big:.0f}%多、散户{retail:.0f}%多，"
+                        f"分歧{gap:.0f}%——{who_smart}押{direction}，"
+                        f"你跟{who_smart}还是{who_dumb}？")
+        return f"今天{sym}大户vs散户分歧不明显，等数据扩大再判断方向。"
+
+    # ── 六个话题模板（全部故事体）──
+    # 轮转：周一FVG 周二OB 周三清算 周四Hurst 周五LSR 周六综合 周日风控
+    topics_map = {1:'fvg', 2:'ob', 3:'liq', 4:'hurst', 5:'lsr', 6:'review', 0:'risk'}
+    topic = topics_map.get(day_of_week, 'fvg')
+
+    _fvg_btc = _fvg_line(btc, 'BTC')
+    _ob_btc  = _ob_line(btc, 'BTC')
+    _liq_btc = _liq_line(btc, 'BTC')
+
     templates = {
-        'hurst': f"""今天 BTC Hurst={btc_hurst:.3f}，ETH Hurst={eth_hurst:.3f}。
+        'fvg': f"""有没有见过BTC突然拉5%，然后停在某个价位两天不动？
 
-Hurst指数是我每天必看的第一个数字。
+那个地方就是FVG。
 
-不是因为它最准，而是因为它最诚实。
+主力开车跑太快，自己都觉得跑过头了，总要回来补票。
+我入场有40%是在这里等到的。
 
-━━━ Hurst告诉你什么 ━━━
+用法很简单——快速单边行情之后，找三根K线之间的缺口：
+一根涨/跌幅过大，它下面那根和上面那根之间有空缺→那就是FVG。
+价格回来填这个缺口时，就是我挂单的地方。
 
-H < 0.5 → 均值回归，昨天涨今天跌是常态
-H = 0.5 → 随机游走，抛硬币的市场
-H > 0.6 → 趋势性，昨天的方向今天大概率延续
-H > 0.7 → 强趋势，追涨是对的，抄底是错的
+{_fvg_btc}
 
-今天ETH {eth_hurst:.2f}——{"已进趋势区，顺势操作" if eth_hurst > 0.6 else "随机游走，谨慎入场"}。
+等它，别追。填完才是真正的结构修复。
 
-━━━ 大多数人怎么用错了 ━━━
-
-他们盯着K线问「这里能抄底吗」。
-Hurst在说「这里的趋势方向是X，逆势成功率只有40%」。
-
-数据和直觉，你选哪个？
+你最近哪一次在FVG接到了价格？评论区说说。
 
 关注我，每晚21:00直播+SMC教学
 🌿 姓赵不宣 | 不是建议
-#量化交易 #技术分析 #Hurst #合约交易""",
+#FVG #SMC交易 #合约交易""",
 
-        'fvg': f"""今天 ETH FVG共识：{"BEAR 偏空" if "BEAR" in str(eth_bias) else "BULL 偏多" if "BULL" in str(eth_bias) else "中性"}。
+        'ob': f"""做了十年合约，我见过最多的亏法是：
+明明在阻力位上方买入，然后一脸懵逼地看着价格原路跌回来。
 
-FVG（公允价值缺口）是我最依赖的入场工具。
+那个阻力位，十有八九是机构OB（订单块）。
 
-但90%的人用错了。
+OB不是随机的阻力位，它是机构上一次大单进场留下的"足迹"。
+看法简单：找一根带方向的大阴/阳线，它之前那根就是OB。
+价格第一次回踩这里，会被机构接住或者压住——
+因为他们要么在加仓，要么在防守。
 
-━━━ 错误用法 ━━━
+{_ob_btc}
 
-「FVG在这里，我在这里买」
-→ 这是在等价格回到过去
+注意：age超过50根K线的OB失效，别用旧图。
 
-━━━ 正确用法 ━━━
-
-FVG不是支撑，是磁铁。
-价格会被吸引到FVG中点，然后决定方向。
-
-多周期共识才是信号：
-  15M BEAR + 1H BEAR + 4H BEAR = 三周期共振做空
-  任何一个周期方向不一致 = 降低仓位或等待
-
-今天ETH三短周期FVG全部指向同一方向。
-这是我信号质量分类里的最高级别。
+今天OB区间你会怎么操作？A 直接挂单 B 等确认再进
 
 关注我，每晚21:00直播+SMC教学
 🌿 姓赵不宣 | 不是建议
-#FVG #SMC交易 #技术分析 #合约交易""",
+#OrderBlock #SMC交易 #合约交易""",
+
+        'liq': f"""主力最喜欢去哪？
+答案：止损最密集的地方。
+
+不是因为他们坏，是因为那里流动性最好——
+大量止损单触发 = 大量市价单 = 主力出货/进货的最佳时机。
+
+散户的止损放在哪？
+答案：前低前高、整数位、明显支撑阻力。
+这些位置就是清算地图里的"猎杀目标"。
+
+{_liq_btc}
+
+我的做法是：等主力去猎杀止损，止损触发完毕后逆向进场。
+不是在止损前进，是在止损之后进。
+
+这个逻辑你清楚吗？A 清楚，我就是这么做的 B 没想过，学到了
+
+关注我，每晚21:00直播+SMC教学
+🌿 姓赵不宣 | 不是建议
+#流动性猎杀 #SMC交易 #合约交易""",
+
+        'hurst': f"""我每天开盘第一件事不是看价格，是看Hurst。
+
+Hurst指数告诉你市场现在是"趋势市"还是"震荡市"——
+H>0.6：趋势市，昨天涨今天继续涨的概率大
+H≈0.5：随机游走，抛硬币，不要硬做
+H<0.5：均值回归，昨天涨今天可能跌
+
+大多数人在Hurst=0.45的市场里追趋势，然后骂市场"假突破"。
+市场没有假突破，只有你没读懂Hurst。
+
+{_hurst_line(btc, 'BTC')}
+
+你现在的操作风格更像趋势交易还是均值回归？
+
+关注我，每晚21:00直播+SMC教学
+🌿 姓赵不宣 | 不是建议
+#Hurst #量化交易 #合约交易""",
+
+        'lsr': f"""大户和散户同时看多——这种时候我最警惕。
+
+因为历史告诉我：方向一致时，主力最喜欢制造一次假破位，
+把弱手洗出去再拉。
+
+反过来，大户和散户分歧最大的时候，往往才是真正的方向。
+
+用法：
+大户多头% > 散户多头%，且差距>10% → 大户偷偷建多，可以跟
+散户多头% > 大户多头%，且差距>10% → 散户接盘，主力可能准备出货
+
+{_lsr_line(btc, 'BTC')}
+
+你更相信大户的方向还是散户的情绪？
+
+关注我，每晚21:00直播+SMC教学
+🌿 姓赵不宣 | 不是建议
+#聪明钱 #多空比 #合约交易""",
+
+        'review': f"""今天{ts}盘面小结，我把本周做的几个判断复盘一遍。
+
+我最讨厌的一件事是：分析对了但没赚到钱。
+最喜欢的一件事是：分析错了但只亏了一点点。
+
+这周最值得记录的不是哪个单子赚了多少，
+而是哪几次我在系统没给信号的时候忍住了没进——
+那才是真正的进步。
+
+BTC当前${btc_price:,.0f}，ETH当前${eth_price:,.0f}。
+下周继续跟踪结构变化，有信号第一时间推送。
+
+你这周交易最大的收获是什么？
+
+关注我，每晚21:00直播+SMC教学
+🌿 姓赵不宣 | 不是建议
+#复盘 #交易笔记 #合约交易""",
+
+        'risk': f"""合约爆仓有两种：
+一种是运气差，一种是仓位管理出了问题。
+大多数人是第二种。
+
+我的仓位原则只有一条：
+单笔止损金额 ≤ 本金的1.5%。
+
+不是1.5%的仓位，是1.5%的"允许亏损金额"。
+止损5%，那仓位上限就是本金的30%。
+止损2%，仓位上限60%。
+
+听起来很保守？
+但这个原则让我做了五年合约从没有单次爆仓。
+
+BTC今天ATR1H约${btc.get("atr_1h", 300):,.0f}——
+这是1小时内的正常波动范围，止损必须放在这个之外。
+
+你现在单笔最大允许亏损是本金的几%？评论区说说。
+
+关注我，每晚21:00直播+SMC教学
+🌿 姓赵不宣 | 不是建议
+#风控 #仓位管理 #合约交易""",
     }
-    
+
     post = templates.get(topic, templates['fvg'])
+
+    # 三重防护：口味检查
+    try:
+        import sys as _sp_sys; _sp_sys.path.insert(0, str(_P(__file__).parent / 'square'))
+        from square_post_guard import guard_before_post
+        ok, reason, detail = guard_before_post(post, sym='BTC', check_state_freshness=False)
+        if not ok:
+            # 口味不过 → 降级用fvg模板（最稳定）
+            print(f'[edu_post] 三重防护未过({reason})，降级fvg模板')
+            post = templates['fvg']
+    except Exception:
+        pass
+
     return post
 
 

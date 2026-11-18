@@ -412,6 +412,32 @@ def run(dry_run: bool = False, skip_llm: bool = False):
                 return
         print(f'[deep-post] ✅ 价格核验通过')
 
+    # 3.7 [设计院 2026-11-18 苏摩111] 三重防护层（梵天术语+口味校验）
+    try:
+        from square.square_post_guard import guard_before_post
+        _guard_sym = ok_syms[0] if ok_syms else 'BTC'
+        _guard_ok, _guard_reason, _guard_detail = guard_before_post(
+            content, sym=_guard_sym,
+            price_threshold=0.05,  # deep_post已有3%价格核验，这里放宽到5%防重复拦截
+            check_state_freshness=False
+        )
+        if not _guard_ok:
+            print(f'[deep-post 三重防护] 拦截: {_guard_reason}')
+            try:
+                from push_hub import push_jarvis
+                push_jarvis(
+                    f'⚠️ [deep-post口味/术语拦截] {_guard_reason}\n'
+                    f'内容预览: {content[:200]}',
+                    priority='P1'
+                )
+            except Exception: pass
+            return  # 走人工审路径
+        _soft = _guard_detail.get('ip', {}).get('warnings', [])
+        if _soft:
+            print(f'[deep-post 三重防护] 软警: {_soft}')
+    except ImportError:
+        print('[WARN] square_post_guard未安装，跳过三重防护')
+
     # 3.6 [P0 2026-11-17 苏摩111] 写入当日叙事锁（供 trade_loop 等pipeline读取，防方向矛盾）
     if write_narrative:
         try:
