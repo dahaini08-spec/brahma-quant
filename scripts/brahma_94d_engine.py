@@ -105,6 +105,10 @@ def _structure(kl, n=3):
     return '?',0,0,0,0
 
 def _fvg(kl, px, max_age=50):
+    # [FIX 2026-11-18 苏摩111] s7 FVG全None修复
+    # 根因1: Bear FVG filter用px>lo → price下跌后所有bear FVG都在price上方→全None
+    # 根因2: sorted(age)[-1]取最老FVG，应取最新(age最小)
+    # 修复: Bear用px<hi（价格在FVG顶部下方=有效空头参考）；选最年轻FVG([0])
     b=[(float(k[1]),float(k[2]),float(k[3]),float(k[4])) for k in kl]
     bulls=[]; bears=[]
     for i in range(2,len(b)):
@@ -113,15 +117,16 @@ def _fvg(kl, px, max_age=50):
         if b[i][2]>b[i-2][1]:
             lo=round(b[i-2][1],2); hi=round(b[i][2],2)
             filled=any(float(k[3])<=lo for k in kl[i:])
-            if not filled and px<hi:
+            if not filled and px<hi:  # 价格在FVG顶部下方=多头磁铁有效
                 bulls.append({'lo':lo,'hi':hi,'mid':round((lo+hi)/2,2),'age':age})
         if b[i][1]<b[i-2][2]:
             lo=round(b[i][1],2); hi=round(b[i-2][2],2)
             filled=any(float(k[2])>=hi for k in kl[i:])
-            if not filled and px>lo:
+            if not filled and px<hi:  # [修复] 价格在FVG顶部下方=空头阻力区有效（含价格在FVG下方的情形）
                 bears.append({'lo':lo,'hi':hi,'mid':round((lo+hi)/2,2),'age':age})
-    bull=sorted(bulls,key=lambda x:x['age'])[-1] if bulls else None
-    bear=sorted(bears,key=lambda x:x['age'])[-1] if bears else None
+    # [修复] 取最年轻FVG(age最小=最近)，原代码[-1]取最老
+    bull=sorted(bulls,key=lambda x:x['age'])[0] if bulls else None
+    bear=sorted(bears,key=lambda x:x['age'])[0] if bears else None
     return bull, bear
 
 def _ob(kl, px, lookback=30):
@@ -274,7 +279,7 @@ def _oi_seq(ov, n=6):
 
 
 # ─── 主分析 ─────────────────────────────────────────────
-def analyze(sym):
+def analyze(sym, d=None):
     sym=sym.upper()
     tasks={
         'px':   lambda:_fapi('/fapi/v1/ticker/price',symbol=sym+'USDT'),
@@ -513,6 +518,25 @@ def analyze(sym):
     # [修复 2026-10-30] RR<1.0时短线信号降级：找更好的入场点
     if s_rr < 1.0 and s_dir!='WAIT':
         s_dir='WAIT'; s_e=s_sl=s_t1=s_t2=0.0
+    # [Step11b near_short分支 2026-11-18 苏摩111 P1级]
+    # s_dir=WAIT 时，若 near_short_ready=True，升级为 NEAR_SHORT（有近期做空候选）
+    _ns_data = d.get('_step11b', {}) if isinstance(d, dict) else {}
+    _ns_ready = d.get('near_short_ready', False) if isinstance(d, dict) else False
+    if s_dir == 'WAIT' and _ns_ready and _ns_data:
+        _ns_e  = float(_ns_data.get('near_entry', 0) or 0)
+        _ns_sl = float(_ns_data.get('near_sl', 0) or 0)
+        _ns_tp = float(_ns_data.get('near_tp', 0) or 0)
+        _ns_rr = float(_ns_data.get('near_rr', 0) or 0)
+        _ns_src= str(_ns_data.get('near_src', '') or '')
+        _rf_p  = float(_ns_data.get('rf_proba', 0) or 0)
+        if _ns_e > 0 and _ns_rr >= 1.5:
+            s_dir  = 'NEAR_SHORT'  # 新状态：有近期做空候选，等触发
+            s_e    = round(_ns_e, 2)
+            s_sl   = round(_ns_sl, 2)
+            s_t1   = round(_ns_tp, 2)
+            s_rr   = round(_ns_rr, 2)
+            s_trig = f'等反弹至${_ns_e:,.0f}[{_ns_src}] RF下行{_rf_p:.0%}'
+            s_logic= f'NEAR_SHORT: near_short_ready=True RF={_ns_data.get("rf_signal","?")}({_rf_p:.0%}) RR={_ns_rr:.1f} src={_ns_src}'
         s_trig='RR=%.1f<1.0，等更好入场点（当前StochRSI1H=%.1f，需<20或>80）'%(s_rr,st1h)
         s_logic='RR不达标（最小要求1.0）'
 

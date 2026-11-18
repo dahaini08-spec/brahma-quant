@@ -3804,6 +3804,9 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
                     'bb_hi':        round(_bb_hi11b, 1),
                 }
             d['_step11b'] = _step11b_result
+            # [near_short_ready标记 2026-11-18 苏摩111] 供s12分支读取
+            if _step11b_result.get('near_entry'):
+                d['near_short_ready'] = True
             _rf_line = f"RF={_rf_res.get('rf_signal')}({_rf_res.get('rf_direction_proba'):.0%}) RSI背离={_rf_res.get('rsi_divergence_type','NONE')}"
             if _near_entry:
                 _rf_line += f" | 近期空: ${_near_entry:.0f} SL=${_near_sl:.0f} RR={_near_rr:.1f} [{_best11b[0]}]"
@@ -5250,7 +5253,7 @@ def main():
                 _eng  = _ilu.module_from_spec(_spec); _spec.loader.exec_module(_eng)
                 _cycles = {}
                 for _s in symbols:
-                    try: _cycles[_s] = _eng.analyze(_s)
+                    try: _cycles[_s] = _eng.analyze(_s, d=d if '_s' in dir() and _s==sym else None)
                     except Exception as _ce:
                         _cycles[_s] = {'error': str(_ce)[:60]}
                         print(f'[94d_engine] ❌ {_s}分析失败: {_ce}', file=__import__('sys').stderr)

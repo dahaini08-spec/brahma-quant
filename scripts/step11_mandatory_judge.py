@@ -535,6 +535,32 @@ class Step11Judge:
                 self.direction = 'NEUTRAL'
                 verdict = 'WAIT'
 
+        # [Step11b RF权重注入 2026-11-18 苏摩111 P1级]
+        # 若d['_step11b']存在，用RF预判对align/verdict微调
+        # 规则：rf_signal=BEAR → bear权重+2；rsi_action_block=NO_LONG → bull减1
+        _s11b = self.d.get('_step11b', {})
+        if _s11b and isinstance(_s11b, dict):
+            _rf_sig  = _s11b.get('rf_signal', '')
+            _rsi_blk = _s11b.get('rsi_block', '')
+            _rf_conf = _s11b.get('rf_conf', '') or ''
+            # RF BEAR高置信 → 追加空头权重 → 降级LONG verdict或强化SHORT
+            if _rf_sig == 'BEAR' and _rf_conf in ('HIGH', 'MEDIUM'):
+                self.align = max(0, self.align - 1)  # 对齐计数减1（非方向性惩罚）
+                if self.direction == 'LONG' and verdict == 'ENTER':
+                    verdict = 'WATCH'  # LONG入场 → 降级为观察
+                    self.reason.append(f'⚠️ S11b RF={_rf_sig}({_rf_conf}) LONG降级ENTER→WATCH')
+                elif self.direction == 'SHORT':
+                    self.reason.append(f'✅ S11b RF={_rf_sig}({_rf_conf}) 强化空头方向')
+                else:
+                    self.reason.append(f'⚠️ S11b RF={_rf_sig}({_rf_conf}) 空头信号注意')
+            # RSI行动阻断 → 多头减权
+            if _rsi_blk == 'NO_LONG' and self.direction == 'LONG':
+                self.align = max(0, self.align - 1)
+                self.reason.append(f'⚠️ S11b rsi_block=NO_LONG 多头减1对齐')
+            # RF BULL高置信 → 强化多头
+            elif _rf_sig == 'BULL' and _rf_conf in ('HIGH', 'MEDIUM') and self.direction == 'LONG':
+                self.reason.append(f'✅ S11b RF={_rf_sig}({_rf_conf}) 强化多头方向')
+
         # 记录判断链（无拦截，纯记录）
         self.reason.append(f'⚡ 预判引擎: {pred_dir}({pred_score}铁律)')
         for sig in (pred_sigs or [])[:4]:
