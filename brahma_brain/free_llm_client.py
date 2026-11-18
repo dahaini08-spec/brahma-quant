@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
 """
 free_llm_client.py — 梵天免费LLM客户端
-[封印 2026-10-19 苏摩111] 全力Groq重写版
+[封印 2026-11-18 苏摩111] FCC→BAI精简版
 
-设计原则（三方联合确认）:
-  - Groq qwen3.8-27b 配额充足，0.24s/次，全力使用
-  - 无规则替代（规则降低分析质量）
-  - 无AI缓存（市场实时变化，旧结论无效）
-  - 无Chutes（已转付费402，永久移除）
-  - 三层路由: Groq → OpenRouter → 主AI兜底
+设计原则:
+  - 只保留 FCC(本地代理) → BAI/glm-5.2 两跳
+  - 移除 Groq / OpenRouter / Cerebras（全部清除）
+  - 规则兜底永远保底，永不返回空
 
 调用链:
-  chat(prompt, task) → Groq优先 → OR备用 → 主AI兜底
+  chat(prompt, task) → FCC → BAI/glm-5.2 → 规则兜底
 """
 import os, sys, json, time, urllib.request, ssl
 from pathlib import Path
@@ -355,13 +353,11 @@ def chat(prompt: str, system: str = '', max_tokens: int = 200,
          timeout: int = 20, task: str = 'default') -> str:
     """
     梵天LLM统一入口。
-    [2026-11-16 苏摩111 三方评估封印]
-    当前存活通道: Bai/glm-5.2 (唯一可用)
-    死亡通道(已注释): Groq(403封禁) / OR(key混淆401) / Cerebras(无key)
-    FCC: 进程死亡，待重启+配置NVIDIA NIM key后自动接管第一位
-    路由顺序: FCC(待激活) → Bai/glm-5.2 → 规则fallback
+    [2026-11-18 苏摩111 精简封印] 只保留 FCC → BAI/glm-5.2 两跳
+    移除: Groq / OpenRouter / Cerebras（全部清除，不再尝试）
+    路由: FCC(本地代理，优先) → BAI/glm-5.2(稳定2.2s) → 规则兜底
     """
-    # 快速短路：BAI_KEY不存在时走规则
+    # 快速短路：BAI_KEY不存在且FCC未启用时走规则
     if not BAI_KEY and not FCC_ENABLED:
         content_lower = prompt.lower()
         if 'short' in content_lower or 'bear' in content_lower or '空' in content_lower: return 'SHORT'
@@ -379,31 +375,18 @@ def chat(prompt: str, system: str = '', max_tokens: int = 200,
         messages.append({'role': 'system', 'content': sys_content})
     messages.append({'role': 'user', 'content': prompt})
 
-    # 1. FCC本地代理（待激活：重启fcc-server+配置NVIDIA NIM key）
-    # 启动: export PATH="$PATH:/root/.local/bin" && fcc-server >> /tmp/fcc-server.log 2>&1 &
-    # 管理: http://127.0.0.1:8082/admin
+    # 1. FCC本地代理（fcc-server运行时自动生效，连接拒绝时静默降级）
     if FCC_ENABLED:
         result = _fcc_chat(messages, max_tokens=max_tokens, timeout=15)
         if result:
             return result
-        # FCC未配置key时返回503，静默降级到Bai
 
-    # 2. Bai/glm-5.2 — 当前唯一稳定可用通道（2.2s，[验证 2026-11-16 苏摩111]）
+    # 2. BAI/glm-5.2 — 唯一稳定外部通道（2.2s，验证可用）
     if BAI_KEY:
         result = _bai_chat(messages, max_tokens=max_tokens, timeout=BAI_REALTIME_TIMEOUT)
         if result:
             return result
-        print(f'[llm] Bai/glm-5.2失败 task={task}', file=sys.stderr)
-
-    # ── 备用通道（按优先级尝试）──────────────────────────────
-    # Groq qwen3.8-27b 236ms（subagent可用；主session沙箱403）
-    if GROQ_KEY:
-        result = _groq_chat(messages, max_tokens, timeout)
-        if result:
-            return result
-    # OR: key已清空（需注册sk-or-格式新key）
-    # Cerebras: key为空（需注册 cloud.cerebras.ai）
-    # ─────────────────────────────────────────────────────────
+        print(f'[llm] BAI/glm-5.2失败 task={task}', file=sys.stderr)
 
     # 3. 规则兜底（所有LLM失败时）
     print(f'[llm] 所有LLM失败，规则兜底 task={task}', file=sys.stderr)
@@ -412,7 +395,7 @@ def chat(prompt: str, system: str = '', max_tokens: int = 200,
         _mark_master_success(task)
         return result
 
-    # 4. 终极兜底：规则直接返回（永不返回空）
+    # 4. 终极兜底（永不返回空）
     content_lower = (messages[-1].get('content','') if messages else '').lower()
     if any(w in content_lower for w in ['wait','等待','chop']): return 'WAIT'
     if any(w in content_lower for w in ['long','多','bull','上涨']): return 'WATCH'

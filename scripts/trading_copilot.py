@@ -697,8 +697,8 @@ def m8_groq_smart_layer(state: dict) -> None:
     _s.path.insert(0, str(_pl.Path(__file__).parent))
 
     try:
-        from free_llm_client import chat as _gc, GROQ_KEY
-        if not GROQ_KEY:
+        from free_llm_client import chat as _gc, BAI_KEY
+        if not BAI_KEY:
             return
 
         _dd = _pl.Path(__file__).parent.parent / 'data'
