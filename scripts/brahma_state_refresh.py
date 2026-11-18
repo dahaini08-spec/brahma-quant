@@ -638,6 +638,8 @@ def main():
             'ob_1h_bull','ob_1h_bear','ob_4h_bull','ob_4h_bear',
             'liq_short2','liq_long2','oi_signal','oi_chg_total',
             'lsr','lsr_zscore','fr','session','vol_beta_up','vol_beta_down','iv_rank','iv_pct',
+            # [FIX 2026-11-18 苏摩111] 时间戳保留
+            'last_analysis_ts','_data_source',
         }
         for _sym, _state in all_states.items():
             _sym_lower = _sym.replace('USDT', '').lower()
@@ -675,6 +677,17 @@ def main():
                                 _state_copy[_fc_k] = _fc_v
             except Exception as _merge_e:
                 print(f'[state_refresh] {_sym} Fix-C merge警告: {_merge_e}')
+            # [FIX 2026-11-18 苏摩111] 注入 fapi 24h 高低价（_ma.json 无此字段）
+            if not _state_copy.get('high_24h') or not _state_copy.get('low_24h'):
+                try:
+                    import requests as _req
+                    _tk = _sym if _sym.endswith('USDT') else _sym+'USDT'
+                    _r24 = _req.get(f'https://fapi.binance.com/fapi/v1/ticker/24hr?symbol={_tk}', timeout=3).json()
+                    if _r24.get('highPrice'):
+                        _state_copy['high_24h'] = float(_r24['highPrice'])
+                        _state_copy['low_24h']  = float(_r24['lowPrice'])
+                        _state_copy['last_analysis_ts'] = _state_copy.get('last_analysis_ts') or _now_epoch
+                except Exception: pass
             _atomic_write(_sym_file, _state_copy)
         print(f'[state_refresh] 已写入独立state: {list(all_states.keys())}')
     except Exception as e:
