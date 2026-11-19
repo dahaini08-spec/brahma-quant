@@ -24,6 +24,17 @@ except ImportError:
 # ══════════════════════════════════════════════════════════════════
 import concurrent.futures as _cf
 import threading as _threading
+# [融合清理 2026-11-19 苏摩111] 94d_engine静态import，废弃L5252动态import
+try:
+    import importlib.util as _ilu_top
+    import sys as _sys_top, os as _os_top
+    _eng_path_top = _os_top.path.join(_os_top.path.dirname(__file__), 'brahma_94d_engine.py')
+    _spec_top = _ilu_top.spec_from_file_location('brahma_94d_engine', _eng_path_top)
+    _brahma_94d_eng = _ilu_top.module_from_spec(_spec_top)
+    _spec_top.loader.exec_module(_brahma_94d_eng)
+except Exception as _eng_top_e:
+    _brahma_94d_eng = None
+    import sys as _sys_top2; print(f'[WARN] brahma_94d_engine 预加载失败: {_eng_top_e}', file=_sys_top2.stderr)
 
 _STEP_TIMEOUT_MAP = {
     'step0':    20,   # 数据拉取，网络IO
@@ -1742,8 +1753,6 @@ def step7_volatility(d: dict) -> dict:
     except Exception as _e: print(f'[WARN] {__name__}: {_e}', file=sys.stderr)
     harv_val = 0.0
     # [FIX 2026-11-18 苏摩111] HAR-RV根因修复：
-    # 旧路径：从breakdown['HAR-RV波动率']解析RV=字符串 → 主分析路径不写该字段 → harv_val=0 → 100%ATR兜底
-    # 新路径：直接调用get_har_rv()获取rv_forecast，不依赖breakdown字符串
     try:
         from har_rv_engine import get_har_rv as _get_har_rv
         _sym_usdt = sym.upper().rstrip('USDT') + 'USDT'
@@ -5249,8 +5258,11 @@ def main():
             import importlib.util as _ilu
             _eng_path = _P(__file__).parent / 'brahma_94d_engine.py'
             if _eng_path.exists():
-                _spec = _ilu.spec_from_file_location('brahma_94d_engine', _eng_path)
-                _eng  = _ilu.module_from_spec(_spec); _spec.loader.exec_module(_eng)
+                # [融合清理 2026-11-19] 复用顶部静态预加载的模块，避免重复动态import
+                _eng = _brahma_94d_eng if _brahma_94d_eng is not None else None
+                if _eng is None:
+                    _spec = _ilu.spec_from_file_location('brahma_94d_engine', _eng_path)
+                    _eng  = _ilu.module_from_spec(_spec); _spec.loader.exec_module(_eng)
                 _cycles = {}
                 for _s in symbols:
                     try: _cycles[_s] = _eng.analyze(_s, d=d if '_s' in dir() and _s==sym else None)

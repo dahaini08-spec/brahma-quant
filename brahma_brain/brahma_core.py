@@ -1,3 +1,21 @@
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# [融合清理声明 2026-11-19 苏摩111] 梵天三代架构融合
+# 本文件状态：冻结（代际1，2026-09）
+#
+# ✅ 保留原因：
+#   - analyze()  → state_refresh调用，提供 regime/confluence/hurst 基础字段
+#   - decide()   → 转发到 brahma_decision_engine（非冗余）
+#   - 方仓HCME   → fangcang_hcme_bridge 依赖此模块
+#
+# ⚠️ 已被新架构覆盖的部分（score路径）：
+#   - score_final=8.8 → 被 state_refresh P0 score_patch 覆盖为 manual_analysis 值
+#   - 技术指标 EMA/RSI/MACD → 被 state_refresh P3层 实时计算覆盖
+#   - FVG/OB → 被 brahma_94d_engine s7 实时计算覆盖
+#
+# 📋 修改规则：
+#   - 不直接修改此文件（冻结）
+#   - 新功能在 brahma_94d_engine / state_refresh P层 实现
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # ponytail: brahma_core 4405行，核心计算，94维共享_result状态，拆分条件: 状态隔离方案成熟后
 # [2026-10-05 P1 苏摩111] 统一路径管理，替代裸 sys.path.insert
 try:

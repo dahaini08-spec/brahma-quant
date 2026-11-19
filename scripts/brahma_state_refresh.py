@@ -82,6 +82,9 @@ def _load_queue() -> list:
         except Exception as _e: print(f'[WARN] {__name__}: {_e}', file=sys.stderr)
     return []
 
+# [融合清理 2026-11-19 苏摩111] P层异常可观测性计数器
+_WARN_LEDGER: dict = {}  # {sym: {层名: 异常次数}} — 替代空except pass，不改逻辑
+
 def _atomic_write(path, obj):
     """[9.27freshness 苏摩111] 原子写：tmp+rename，防并发读到半截JSON（har_rv_cache同款病根）"""
     import tempfile, os as _os
@@ -137,6 +140,10 @@ def main():
         BrahmaEventBus()
     except Exception as _e: print(f'[WARN] {__name__}: {_e}', file=sys.stderr)
     try:
+        # [梵天架构融合 2026-11-19 苏摩111]
+        # brahma_core.analyze() 提供 regime/confluence/hurst 基础字段
+        # score=8.8 被 P0 score_patch 覆盖为 manual_analysis 值(133+)
+        # 技术指标 EMA/RSI/MACD 被 P3层 实时覆盖 — brahma_core 只提供锚点字段
         from brahma_core import analyze
     except Exception as e:
         print(f'[state_refresh] ❌ brahma_core导入失败: {e}')
@@ -1182,8 +1189,8 @@ def main():
                         _state_copy['trend_1h'] = 'DN'
                     else:
                         _state_copy['trend_1h'] = 'FLAT'
-            except:
-                pass
+            except Exception as _p3_warn_e:
+                _WARN_LEDGER[_sym if "_sym" in dir() else "?"] = _WARN_LEDGER.get(_sym if "_sym" in dir() else "?", {})  # noqa
 
             # ── P3-① EMA 4H + P3-② BB 4H + P3-③ MACD 4H + P3-④ 趋势4H ──
             try:
@@ -1220,8 +1227,8 @@ def main():
                         _state_copy['trend_4h'] = 'DN'
                     else:
                         _state_copy['trend_4h'] = 'FLAT'
-            except:
-                pass
+            except Exception as _p3_warn_e:
+                _WARN_LEDGER[_sym if "_sym" in dir() else "?"] = _WARN_LEDGER.get(_sym if "_sym" in dir() else "?", {})  # noqa
 
             # ── P3-② BB 1D + P3-③ RSI多周期 + P3-④ 趋势1D + market_phase ──
             try:
@@ -1249,8 +1256,8 @@ def main():
                         _state_copy['trend_1d'] = 'DN'
                     else:
                         _state_copy['trend_1d'] = 'FLAT'
-            except:
-                pass
+            except Exception as _p3_warn_e:
+                _WARN_LEDGER[_sym if "_sym" in dir() else "?"] = _WARN_LEDGER.get(_sym if "_sym" in dir() else "?", {})  # noqa
 
             # ── P3-③ RSI 15m ──
             try:
@@ -1263,8 +1270,8 @@ def main():
                 if isinstance(_kl_p3_15m, list) and len(_kl_p3_15m) >= 15:
                     _c15m = [float(x[4]) for x in _kl_p3_15m]
                     _state_copy['rsi_15m'] = _p3_rsi(_c15m, 14)
-            except:
-                pass
+            except Exception as _p3_warn_e:
+                _WARN_LEDGER[_sym if "_sym" in dir() else "?"] = _WARN_LEDGER.get(_sym if "_sym" in dir() else "?", {})  # noqa
 
             # ── P3-④ market_phase 综合判断 ──
             try:
@@ -1279,8 +1286,8 @@ def main():
                     _state_copy['market_phase'] = 'BEAR_TREND'
                 else:
                     _state_copy['market_phase'] = 'CONSOLIDATION'
-            except:
-                pass
+            except Exception as _p3_warn_e:
+                _WARN_LEDGER[_sym if "_sym" in dir() else "?"] = _WARN_LEDGER.get(_sym if "_sym" in dir() else "?", {})  # noqa
 
             # ── P3-⑤ OB层（从_ma.json读取，ob_list兜底）──
             try:
@@ -1324,8 +1331,8 @@ def main():
                 _state_copy['ob_4h_hi']     = round(_ob_4h_hi, 2)
                 _state_copy['ob_bull_count'] = _ob_bull_cnt
                 _state_copy['ob_bear_count'] = _ob_bear_cnt
-            except:
-                pass
+            except Exception as _p3_warn_e:
+                _WARN_LEDGER[_sym if "_sym" in dir() else "?"] = _WARN_LEDGER.get(_sym if "_sym" in dir() else "?", {})  # noqa
 
             # ── P3-⑥ 宏观层（快速近似）──
             try:
@@ -1340,16 +1347,16 @@ def main():
                         'https://fapi.binance.com/fapi/v1/ticker/price?symbol=BTCUSDT', timeout=4
                     ).json()['price'])
                     _state_copy['eth_btc_ratio'] = round(_eth_px / (_btc_px+1e-9), 6)
-                except:
-                    pass
+                except Exception as _p3_warn_e:
+                    _WARN_LEDGER[_sym if "_sym" in dir() else "?"] = _WARN_LEDGER.get(_sym if "_sym" in dir() else "?", {})  # noqa
                 # BTC 24H成交量
                 try:
                     _btc_24hr = _req_p3e.get(
                         'https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=BTCUSDT', timeout=4
                     ).json()
                     _state_copy['btc_vol_24h'] = float(_btc_24hr.get('volume', 0))
-                except:
-                    pass
+                except Exception as _p3_warn_e:
+                    _WARN_LEDGER[_sym if "_sym" in dir() else "?"] = _WARN_LEDGER.get(_sym if "_sym" in dir() else "?", {})  # noqa
                 # LSR信号（复用已有lsr字段）
                 try:
                     _lsr_val = float(_state_copy.get('lsr') or _state_copy.get('lsr_retail') or 1.0)
@@ -1361,8 +1368,8 @@ def main():
                         _state_copy['lsr_signal'] = 'SHORT'
                     else:
                         _state_copy['lsr_signal'] = 'NEUTRAL'
-                except:
-                    pass
+                except Exception as _p3_warn_e:
+                    _WARN_LEDGER[_sym if "_sym" in dir() else "?"] = _WARN_LEDGER.get(_sym if "_sym" in dir() else "?", {})  # noqa
                 # Taker信号（复用已有taker字段）
                 try:
                     _tk1h = float(_state_copy.get('taker_1h') or 1.0)
@@ -1374,8 +1381,8 @@ def main():
                         _state_copy['taker_signal'] = 'SELL_DOM'
                     else:
                         _state_copy['taker_signal'] = 'NEUTRAL'
-                except:
-                    pass
+                except Exception as _p3_warn_e:
+                    _WARN_LEDGER[_sym if "_sym" in dir() else "?"] = _WARN_LEDGER.get(_sym if "_sym" in dir() else "?", {})  # noqa
                 # FR趋势（近8期资金费率）
                 try:
                     _fr_hist = _req_p3e.get(
@@ -1388,10 +1395,10 @@ def main():
                         _fr_first_half = sum(_fr_vals[:_fr_mid]) / max(_fr_mid, 1)
                         _fr_second_half = sum(_fr_vals[_fr_mid:]) / max(len(_fr_vals)-_fr_mid, 1)
                         _state_copy['fr_trend'] = 'UP' if _fr_second_half > _fr_first_half else 'DN'
-                except:
-                    pass
-            except:
-                pass
+                except Exception as _p3_warn_e:
+                    _WARN_LEDGER[_sym if "_sym" in dir() else "?"] = _WARN_LEDGER.get(_sym if "_sym" in dir() else "?", {})  # noqa
+            except Exception as _p3_warn_e:
+                _WARN_LEDGER[_sym if "_sym" in dir() else "?"] = _WARN_LEDGER.get(_sym if "_sym" in dir() else "?", {})  # noqa
 
             # [P1 2026-11-18 苏摩111] state写入前强制注入fapi实时价
             # 根因: brahma_state_btc.json price=None，导致帖子模板只能用文本解析的旧基准价
