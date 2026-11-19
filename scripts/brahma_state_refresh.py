@@ -658,6 +658,7 @@ def main():
         # Fix-C字段（RSI/GEX/FVG/OB/CVD/liq等）在brahma_manual_analysis中计算，
         # state_refresh的analyze()结果字段较少，合并时Fix-C字段优先
         _FC_PRESERVE = {
+            'entry_lo','entry_hi','sl','sl_price','rr',  # [BugFix 2026-11-19 苏摩111] 保留老路径出口字段
             'rsi_15m','rsi_1h','rsi_4h','rsi_1d',
             'gex','gex_direction','zero_flip','max_gex_strike','kappa',
             'fvg_consensus','fvg_votes','ob_list',
@@ -766,7 +767,7 @@ def main():
                     _state_copy['cf_action'] = 'SKIP'
                     _state_copy['action']    = 'SKIP'
 
-            # [P1-① 2026-11-18 苏摩111] FVG加权共识 — 在_state_copy写入后再算（字段来自_ma.json合并）
+                # [P1-① 2026-11-18 苏摩111] FVG加权共识 — 在_state_copy写入后再算（字段来自_ma.json合并）
             try:
                 _fvg_1h_s = str(_state_copy.get('fvg_1h', '') or '')
                 _fvg_4h_s = str(_state_copy.get('fvg_4h', '') or '')
@@ -824,10 +825,7 @@ def main():
                 except Exception: pass
 
                         # ━━━ [FIX P0批量 2026-11-18] ②③⑤⑥ ━━━
-                # [BugFix 2026-11-19 苏摩111] cvd_signal补充推断
-                _cvd_v = float(_state_copy.get('cvd_1h') or 0)
-                if _cvd_v != 0 and not _state_copy.get('cvd_signal'):
-                    _state_copy['cvd_signal'] = 'SELL_DOM' if _cvd_v < -100 else ('BUY_DOM' if _cvd_v > 100 else 'NEUTRAL')
+
             # ②step11_verdict从cf_action反推
             if not _state_copy.get('step11_verdict'):
                 _cfa = str(_state_copy.get('cf_action','') or '')
@@ -851,8 +849,15 @@ def main():
                         _cv5 = [(float(t.get('buySellRatio',1))-1)*100 for t in _tkr5]
                         _c1h5 = round(_cv5[-1]*100, 1)
                         _state_copy['cvd_1h'] = _c1h5
+                    # [BugFix3 2026-11-19 苏摩111] cvd_signal推断（cvd_1h写入后立即推断）
+                    if not _state_copy.get('cvd_signal'):
+                        _csd_v = float(_state_copy.get('cvd_1h') or 0)
+                        if _csd_v < -100: _state_copy['cvd_signal'] = 'SELL_DOM'
+                        elif _csd_v > 100: _state_copy['cvd_signal'] = 'BUY_DOM'
+                        elif _csd_v != 0: _state_copy['cvd_signal'] = 'NEUTRAL'
                         _state_copy['cvd_4h'] = round(sum(_cv5[-4:])*10, 1)
-                        _state_copy['cvd_signal'] = 'BUY_DOM' if _c1h5>20 else ('SELL_DOM' if _c1h5<-20 else 'NEUTRAL')
+                        # cvd_signal已在L853-857推断，此行仅补充Taker近似（不覆盖cvd_signal）
+                        _state_copy.setdefault('cvd_signal', 'BUY_DOM' if _c1h5>20 else ('SELL_DOM' if _c1h5<-20 else 'NEUTRAL'))
                 except Exception:
                     pass
 
@@ -1425,6 +1430,14 @@ def main():
             except Exception as _sp_e:
                 print(f'[state_refresh] {_sym} price注入失败(降级): {_sp_e}', file=__import__('sys').stderr)
 
+            # [BugFix4 2026-11-19 苏摩111] 写入前最终兜底
+            if not _state_copy.get('entry_lo') and float(_state_copy.get('near_short_entry_lo') or 0) > 0:
+                _state_copy['entry_lo'] = _state_copy.get('near_short_entry_lo')
+                _state_copy['sl']       = _state_copy.get('near_short_sl')
+                _state_copy['rr']       = _state_copy.get('near_short_rr')
+            _csd_fin = float(_state_copy.get('cvd_1h') or 0)
+            if not _state_copy.get('cvd_signal') and _csd_fin != 0:
+                _state_copy['cvd_signal'] = 'SELL_DOM' if _csd_fin<-50 else ('BUY_DOM' if _csd_fin>50 else 'NEUTRAL')
             _atomic_write(_sym_file, _state_copy)
         print(f'[state_refresh] 已写入独立state: {list(all_states.keys())}')
     except Exception as e:

@@ -4873,6 +4873,30 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
             '_snapshot_age_sec':       0,
             '_data_source':            'brahma_manual_analysis_fix_c_v2',
         }
+        # [FIX P3保护 2026-11-19 苏摩111] Fix-C写入前合并P3字段，防止覆盖state_refresh成果
+        try:
+            if _state_path.exists():
+                _prev_state = _json_sync.loads(_state_path.read_text(encoding='utf-8'))
+                _p3_preserve = ['ema_8_1h','ema_21_1h','ema_50_1h','ema_200_1h',
+                'ema_50_4h','ema_200_4h','ema_21_1d','ema_50_1d',
+                'bb_1h_lo','bb_1h_mid','bb_1h_hi','bb_4h_lo','bb_4h_mid','bb_4h_hi',
+                'bb_1d_lo','bb_1d_mid','bb_1d_hi','bb_squeeze','bb_4h_width_pct',
+                'stochrsi_k_1h','stochrsi_d_1h','stochrsi_k_4h','stochrsi_d_4h',
+                'macd_line_1h','macd_signal_1h','macd_hist_1h',
+                'macd_line_4h','macd_signal_4h','macd_hist_4h',
+                'rsi_1h','rsi_4h','rsi_15m','atr_1h','atr_4h','atr_1d',
+                'trend_1h','trend_4h','trend_1d','ema_trend_1h','ema_above_200',
+                'ob_1h_lo','ob_1h_hi','ob_4h_lo','ob_4h_hi','ob_bear_count','ob_bull_count',
+                'market_phase','eth_btc_ratio','lsr_signal','lsr_retail','fr_trend',
+                'near_short_ready','near_short_entry_lo','near_short_entry_hi',
+                'near_short_sl','near_short_tp','near_short_rr','near_short_condition_score',
+                'rf_signal','rf_direction_proba','cvd_signal','gex_magnet_dist_pct',
+                'gex_magnet_too_close','oi_direction','oi_build_rate','align_count',
+                'cf_action','step11_verdict']
+                for _p3k in _p3_preserve:
+                    if _p3k in _prev_state and _prev_state[_p3k] not in (None, 0, 0.0, ''):
+                        _sync_state.setdefault(_p3k, _prev_state[_p3k])
+        except Exception: pass
         _tmp_sync = _state_path.with_suffix('.tmp')
         _tmp_sync.write_text(_json_sync.dumps(_sync_state, ensure_ascii=False, indent=2), encoding='utf-8')
         _tmp_sync.replace(_state_path)
