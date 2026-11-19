@@ -1,7 +1,10 @@
-# ensemble_engine.py — stub
-# [FIX 2026-11-18 苏摩111] 消除 brahma_manual_analysis.py WARN
-# 集成评分引擎 — 可选增强
+# [融合清理 2026-11-19] 已合并到 brahma_stubs.py
+# 保留此文件确保 import 兼容性
+try:
+    from brahma_stubs import *  # noqa
+except ImportError:
+    pass
 
-def get_ensemble_score(symbol: str, direction: str, ctx: dict = None, *args, **kwargs) -> dict:
-    """集成评分 — stub，返回中性"""
-    return {'score': 0, 'direction': 'NEUTRAL', 'confidence': 0.5, 'note': 'stub'}
+def analyze(*a, **kw): return {}
+def decide(*a, **kw): return {}
+def run(*a, **kw): return {}

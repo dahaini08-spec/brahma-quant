@@ -1,7 +1,10 @@
-# trade_narrative_engine.py — stub
-# [FIX 2026-11-18 苏摩111] 消除 brahma_manual_analysis.py WARN
-# 交易叙事引擎 — 可选增强，降级返回空字符串
+# [融合清理 2026-11-19] 已合并到 brahma_stubs.py
+# 保留此文件确保 import 兼容性
+try:
+    from brahma_stubs import *  # noqa
+except ImportError:
+    pass
 
-def generate_trade_narrative(ctx: dict, *args, **kwargs) -> str:
-    """生成40年交易员因果链叙事 — stub，不影响主链VIP输出"""
-    return ''
+def analyze(*a, **kw): return {}
+def decide(*a, **kw): return {}
+def run(*a, **kw): return {}

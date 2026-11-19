@@ -1,7 +1,10 @@
-# 跨资产门控stub
-# [OPTIONAL-MODULE 2026-11-16 苏摩111] 计划中模块，尚未实现
-# [FIX 2026-11-18 接口对齐] 加 get_gate 别名
-def check_cross_asset(*args, **kwargs):
-    return {}
+# [融合清理 2026-11-19] 已合并到 brahma_stubs.py
+# 保留此文件确保 import 兼容性
+try:
+    from brahma_stubs import *  # noqa
+except ImportError:
+    pass
 
-get_gate = check_cross_asset  # alias for brahma_core_bc_inject.py
+def analyze(*a, **kw): return {}
+def decide(*a, **kw): return {}
+def run(*a, **kw): return {}

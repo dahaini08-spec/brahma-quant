@@ -1,7 +1,10 @@
-# 实验载荷查询stub
-# [OPTIONAL-MODULE 2026-11-16 苏摩111] 计划中模块，尚未实现
-# [FIX 2026-11-18 接口对齐] 加 query_similar 别名
-def query_payloads(*args, **kwargs):
-    return {}
+# [融合清理 2026-11-19] 已合并到 brahma_stubs.py
+# 保留此文件确保 import 兼容性
+try:
+    from brahma_stubs import *  # noqa
+except ImportError:
+    pass
 
-query_similar = query_payloads  # alias for brahma_core_post_inject.py
+def analyze(*a, **kw): return {}
+def decide(*a, **kw): return {}
+def run(*a, **kw): return {}
