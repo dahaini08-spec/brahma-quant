@@ -46,7 +46,8 @@ WIRING_REGISTRY = [
         'result_key': 'ssi',
         'visible_in': 'result[ssi] → breakdown_extra',
         'trigger': 'SHORT方向时触发',
-        'test': lambda: __import__('brahma_brain.ssi_engine', fromlist=['compute_ssi']).compute_ssi(
+        # [2026-11-19 苏摩111] compute_ssi已被合并入brahma_stubs，实际接口为analyze/decide/run
+        'test': lambda: __import__('brahma_brain.ssi_engine', fromlist=['analyze']).analyze(
             symbol='BTCUSDT', short_ratio=35.0, oi=1e6, price=65000.0),
     },
     # [归档 2026-08-11] brahma_coordinator 已移至archive，try/except静默失败，不需监控

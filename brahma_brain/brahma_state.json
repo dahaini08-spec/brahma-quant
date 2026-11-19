@@ -1,42 +1,17 @@
 {
-  "positions": [
-    {
-      "symbol": "HYPEUSDT",
-      "direction": "LONG",
-      "side": "LONG",
-      "status": "OPEN",
-      "entry_price": 58.879,
-      "mark_price": 63.146,
-      "qty": 0.86,
-      "positionAmt": 0.86,
-      "unrealizedPnl": 3.67,
-      "stop_loss": 56.524,
-      "tp1": 62.412,
-      "tp2": 65.944,
-      "sl_pct": 0.04,
-      "leverage": 5,
-      "regime": "BULL_TREND",
-      "opened_at": null,
-      "last_updated": "2026-07-21T06:59:30.119358+00:00Z",
-      "source": "state_sync_2026-07-21"
-    }
-  ],
-  "wuqu_positions": [
-    "HYPEUSDT"
-  ],
-  "regime": "BEAR_TREND",
-  "n_open": 1,
-  "total_pnl": 3.67,
-  "available_balance": 82.38,
-  "last_update": "2026-07-21T06:59:30.119385+00:00Z",
-  "_sync_note": "2026-07-21 07:00UTC 苏摩确认 - SNDKUSDT已平仓，HYPEUSDT持仓0.86，入场价推算58.87",
-  "regime_updated_at": 1784854073.5073566,
-  "regime_source": "realtime_calc_P0A_fix",
-  "regime_price": 64895.4,
-  "regime_ema20_4h": 65395.4,
-  "regime_ema50_4h": 64937.8,
-  "regime_rsi_4h": 26.8,
-  "regime_rsi_1h": 30.0,
-  "regime_rsi_1w": 39.3,
-  "ts": 1784854073.5073566
+  "positions": [],
+  "wuqu_positions": [],
+  "regime": "UNKNOWN",
+  "n_open": 0,
+  "total_pnl": 0.0,
+  "available_balance": 0.0,
+  "last_update": "2026-11-19T09:22:25.000000+00:00Z",
+  "_sync_note": "RESET by design-institute 2026-11-19 09:22 UTC — fapi confirmed zero positions, prev state was 118d stale (HYPE ghost)",
+  "regime_updated_at": null,
+  "regime_source": null,
+  "regime_price": null,
+  "regime_ema20_4h": null,
+  "regime_ema50_4h": null,
+  "regime_rsi_4h": null,
+  "regime_rsi_1h": null
 }

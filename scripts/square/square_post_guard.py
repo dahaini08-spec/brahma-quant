@@ -96,18 +96,24 @@ def check_price_drift(content: str, sym: str = 'BTC', threshold: float = 0.05) -
             )
 
     # 提取所有价格（叙事价：止损/目标/等待区）
+    # [2026-11-19 苏摩111] 量级过滤：只检查与实时价同量级的价格（≤5倍差距）
+    # 防止合并帖（BTC+ETH）中另一币种价格触发跨币种误拦截
+    # 例：guard(sym='BTC', live=64729) 时，ETH价格$1,773 → 比值36 → 跳过
     all_prices_raw = re.findall(r'\$([0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?)', content)
     all_prices = []
     for p in all_prices_raw:
         try:
             v = float(p.replace(',', ''))
             if 100 < v < 10_000_000:
-                all_prices.append(v)
+                # 量级过滤：只留与实时价在5倍范围内的价格
+                ratio = max(v, live) / min(v, live) if min(v, live) > 0 else 999
+                if ratio <= 5.0:
+                    all_prices.append(v)
         except ValueError:
             pass
 
     if not all_prices:
-        return True, 'no_price_in_content'
+        return True, 'no_price_in_content(or_all_filtered_by_magnitude)'
 
     # 宽松检查叙事价（threshold, 默认5%）
     max_drift = max(abs(p - live) / live for p in all_prices)

@@ -57,7 +57,7 @@ def push_alert(msg):
     except Exception as _pe:
         # fallback: openclaw CLI
         safe = msg[:300].replace('"', "'")
-        os.system(f'openclaw message send --channel jarvis --target 73295708:thread:01a12e17-726c-78da-9857-4edab995522b --message "{safe}"')
+        os.system(f'openclaw message send --channel jarvis --target 73295708:thread:01a1f316-6c4a-7df5-9074-149a328b0613 --message "{safe}"')
 
 def main():
     now = time.strftime('%H:%M UTC')

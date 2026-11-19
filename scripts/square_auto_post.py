@@ -180,6 +180,41 @@ def run(syms: list, dry_run: bool = False) -> None:
                 except Exception:
                     age = max_age_s + 1  # 解析失败→视为过期→重跑分析
             if age > max_age_s:
+                # [方案C Step2 2026-11-19 苏摩111] 过期降级：从 brahma_state_btc/eth 读方向和信号
+                # 根因：auto_analysis_latest 可能10h过期，VIP方向过时，而 state_btc 由 state_refresh 实时刷新
+                # 降级路径：从 state_btc/eth 拼装最小信号包，至少方向和挂单区是对的
+                try:
+                    _fallback = {}
+                    for _fs in syms_needed:
+                        _sp = _P(__file__).parent.parent / 'data' / f'brahma_state_{_fs.lower()}.json'
+                        if not _sp.exists():
+                            continue
+                        _st = _json.loads(_sp.read_text())
+                        _ns_lo = float(_st.get('near_short_entry_lo') or 0)
+                        _nl_lo = float(_st.get('near_long_entry_lo') or 0)
+                        _direction = _st.get('last_analysis_direction') or _st.get('cf_action', '')
+                        if _ns_lo > 0 or _nl_lo > 0 or _direction:
+                            _fallback[_fs] = {
+                                'bias': 'SHORT' if _ns_lo > 0 else ('LONG' if _nl_lo > 0 else 'NONE'),
+                                'short_entry_lo': _ns_lo,
+                                'short_entry_hi': float(_st.get('near_short_entry_hi') or _ns_lo * 1.003),
+                                'long_entry_lo': _nl_lo,
+                                'long_entry_hi': float(_st.get('near_long_entry_hi') or _nl_lo * 1.003),
+                                'entry_lo': _ns_lo if _ns_lo > 0 else _nl_lo,
+                                'entry_hi': float(_st.get('near_short_entry_hi') or _st.get('near_long_entry_hi') or 0),
+                                'sl': float(_st.get('near_short_sl') or _st.get('near_long_sl') or 0),
+                                'tp1': 0, 'tp2': 0,
+                                'score': float(_st.get('score_final') or _st.get('score') or 0),
+                                'regime': _st.get('regime', 'UNKNOWN'),
+                                'rf_signal': _st.get('rf_signal', ''),
+                                'vip_status': 'ENTER' if _direction in ('ENTER', 'ENTER_WATCH') else 'WAIT',
+                                '_source': 'state_fallback',
+                            }
+                            print(f'[fresh_signal_pkg] {_fs} 降级读 state_{_fs.lower()}.json (auto_analysis过期{age/3600:.1f}h)', flush=True)
+                    if _fallback:
+                        return _fallback
+                except Exception as _fb_e:
+                    print(f'[fresh_signal_pkg] 降级读 state 失败: {_fb_e}', flush=True)
                 return {}
             out = d.get('output', '')
             globals()['_fresh_out'] = out   # [2026-09-30 苏摩111] 供合并路径切片用

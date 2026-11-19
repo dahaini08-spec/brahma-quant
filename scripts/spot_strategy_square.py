@@ -18,7 +18,7 @@ sys.path.insert(0, str(BASE / 'scripts'))
 
 SQUARE_KEY = os.environ.get('SQUARE_KEY_0', 'd9f19e3f6ba3480584db27b09bec0f27')  # [BRAHMA-001 2026-11-07] 优先读环境变量
 SQUARE_URL = 'https://www.binance.com/bapi/composite/v1/public/pgc/openApi/content/add'
-JARVIS_TO = '73295708:thread:01a12e17-726c-78da-9857-4edab995522b'
+JARVIS_TO = '73295708:thread:01a1f316-6c4a-7df5-9074-149a328b0613'
 # [FIX 2026-11-18 苏摩111] 移除OPENROUTER_KEY，统一通过free_llm_client.chat调用BAI
 _ctx = ssl.create_default_context()
 _ctx.check_hostname = True

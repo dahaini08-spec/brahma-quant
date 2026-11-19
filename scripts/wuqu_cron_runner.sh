@@ -22,5 +22,5 @@ fi
 openclaw message send \
     --channel jarvis \
     -t "73295708" \
-    --thread-id '01a12e17-726c-78da-9857-4edab995522b' \
+    --thread-id '01a1f316-6c4a-7df5-9074-149a328b0613' \
     --message "$OUTPUT"

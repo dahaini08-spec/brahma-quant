@@ -3,7 +3,7 @@
 BASE="/root/.openclaw/workspace/trading-system"
 LOG="$BASE/logs/gateway_recover.log"
 # SSOT: alerts/.env JARVIS_USER_ID + JARVIS_THREAD_ID
-TARGET="73295708:t:01a12e17-726c-78da-9857-4edab995522b"
+TARGET="73295708:t:01a1f316-6c4a-7df5-9074-149a328b0613"
 
 ts() { date -u '+%Y-%m-%d %H:%M:%S UTC'; }
 log() { echo "[$(ts)] $1" >> "$LOG"; }

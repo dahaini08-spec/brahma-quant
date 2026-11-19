@@ -5311,6 +5311,43 @@ def main():
         _out_path.write_text(_json.dumps(_summary, ensure_ascii=False))
         print(f'[auto_analysis_latest] 已写入 {_out_path.name} ({len(symbols)}标的, SSOT信号{len(_structured)}条)', file=sys.stderr)
 
+        # [方案C Step1 2026-11-19 苏摩111] 写入auto_analysis后同步回填 brahma_state_btc/eth.json
+        # 根因：brahma_state_btc 由 state_refresh 实时刷新（near_short准确），
+        # 但 square_auto_post 只读 auto_analysis_latest（可能10h过期，方向漂移）
+        # 修复：manual_analysis 写入后，把关键信号字段回填 state_btc/eth，统一SSOT
+        try:
+            import time as _sync_time
+            _fr_sync = _summary.get('full_reports', {})
+            for _sym_sync in symbols:
+                _sym_up = _sym_sync.upper()
+                _st_path = _P(__file__).parent.parent / 'data' / f'brahma_state_{_sym_sync.lower()}.json'
+                if not _st_path.exists():
+                    continue
+                _st_now = _json.loads(_st_path.read_text())
+                # 从 full_reports 提取信号包（字典格式）
+                _fr_sym = _fr_sync.get(_sym_up) or _fr_sync.get(_sym_sync, {})
+                if not isinstance(_fr_sym, dict):
+                    # full_reports 是字符串（原始output），从 ssot_signals 读
+                    _sig_list = _summary.get('ssot_signals', [])
+                    _fr_sym = next((s for s in _sig_list if isinstance(s, dict) and s.get('symbol', '').upper().startswith(_sym_up)), {})
+                # 只回填 near_short / near_long 相关字段（不覆盖 state_refresh 的实时字段）
+                _sync_fields = {
+                    'last_analysis_ts': _sync_time.time(),
+                    'last_analysis_direction': _fr_sym.get('cf_action') or _fr_sym.get('action', ''),
+                    'last_analysis_regime': _fr_sym.get('regime', ''),
+                    'last_analysis_score': _fr_sym.get('score', 0),
+                }
+                # 若 full_reports 包含 near_short 字段则一并回填
+                for _fk in ['near_short_entry_lo', 'near_short_entry_hi', 'near_short_sl', 'near_short_rr',
+                            'near_long_entry_lo', 'near_long_entry_hi', 'near_long_sl', 'near_long_rr']:
+                    if _fk in _fr_sym:
+                        _sync_fields[_fk] = _fr_sym[_fk]
+                _st_now.update(_sync_fields)
+                _st_path.write_text(_json.dumps(_st_now, ensure_ascii=False, indent=2))
+                print(f'[state_sync] {_sym_sync} brahma_state_{_sym_sync.lower()}.json 回填完成 direction={_sync_fields["last_analysis_direction"]} score={_sync_fields["last_analysis_score"]}', file=sys.stderr)
+        except Exception as _sync_e:
+            print(f'[state_sync] 回填失败(不阻断主流程): {_sync_e}', file=sys.stderr)
+
         # [P1-B 2026-10-03 苏摩111] 主链完成→ASD-STE100摘要推送
         # Boris架构：AI产出→人理解，3句话摘要代替63s原始报告
         try:

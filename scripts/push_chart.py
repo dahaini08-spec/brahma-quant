@@ -39,7 +39,7 @@ try:
     _TARGET  = f"{JARVIS_USER_ID}:thread:{JARVIS_THREAD_ID}"
     _CHANNEL = JARVIS_CHANNEL
 except Exception:
-    _TARGET  = "73295708:thread:01a12e17-726c-78da-9857-4edab995522b"
+    _TARGET  = "73295708:thread:01a1f316-6c4a-7df5-9074-149a328b0613"
     _CHANNEL = "jarvis"
 
 

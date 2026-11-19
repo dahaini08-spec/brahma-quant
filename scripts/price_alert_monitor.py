@@ -8,7 +8,7 @@ import time, json, os, sys, pathlib, urllib.request, ssl, subprocess
 
 # ── 配置 ──
 JARVIS_USER  = os.getenv('JARVIS_USER_ID', '73295708')
-JARVIS_THREAD = os.getenv('JARVIS_THREAD_ID', '01a12e17-726c-78da-9857-4edab995522b')
+JARVIS_THREAD = os.getenv('JARVIS_THREAD_ID', '01a1f316-6c4a-7df5-9074-149a328b0613')
 CHANNEL = 'jarvis'
 WORKDIR = pathlib.Path('/root/.openclaw/workspace/trading-system')
 STATE_FILE = WORKDIR / 'data' / 'price_alert_state.json'
