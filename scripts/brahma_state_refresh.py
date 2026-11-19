@@ -824,6 +824,10 @@ def main():
                 except Exception: pass
 
                         # ━━━ [FIX P0批量 2026-11-18] ②③⑤⑥ ━━━
+                # [BugFix 2026-11-19 苏摩111] cvd_signal补充推断
+                _cvd_v = float(_state_copy.get('cvd_1h') or 0)
+                if _cvd_v != 0 and not _state_copy.get('cvd_signal'):
+                    _state_copy['cvd_signal'] = 'SELL_DOM' if _cvd_v < -100 else ('BUY_DOM' if _cvd_v > 100 else 'NEUTRAL')
             # ②step11_verdict从cf_action反推
             if not _state_copy.get('step11_verdict'):
                 _cfa = str(_state_copy.get('cf_action','') or '')
@@ -1091,7 +1095,11 @@ def main():
                 rs = [_p3_rsi(arr[:i+1], rsi_len) for i in range(rsi_len, len(arr))]
                 if len(rs) < k_len: return 50.0, 50.0
                 mn, mx = min(rs[-k_len:]), max(rs[-k_len:])
-                k = 0.0 if mx == mn else (rs[-1]-mn)/(mx-mn)*100.0
+                # [BugFix 2026-11-19 苏摩111] mn==mx时按RSI极值返回，不返回0
+                if mx == mn:
+                    k = 100.0 if rs[-1] >= 70 else (0.0 if rs[-1] <= 30 else 50.0)
+                else:
+                    k = (rs[-1]-mn)/(mx-mn)*100.0
                 return round(k, 1), round(sum(rs[-k_len:])/k_len, 1)
 
             def _p3_macd(arr, fast=12, slow=26, sig=9):
