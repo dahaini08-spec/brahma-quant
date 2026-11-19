@@ -450,6 +450,14 @@ def main():
                     else:
                         _cf_act_raw = 'ENTER' if score >= 100 else ('ENTER_WATCH' if score >= 60 else 'SKIP')
                     import sys as _sys_cf; print(f'[state_refresh] {sym} cf_action补丁: {_cf_act_raw}(step11={_v11} score={score:.0f})', file=_sys_cf.stderr)
+                # [FIX2 2026-11-18 苏摩111] 把推断的cf_action写回cleaned+all_states
+                cleaned['cf_action'] = _cf_act_raw
+                cleaned['action']    = _cf_act_raw
+                _state_obj_pre = all_states.get(sym)
+                if isinstance(_state_obj_pre, dict):
+                    _state_obj_pre['cf_action'] = _cf_act_raw
+                    _state_obj_pre['action']    = _cf_act_raw
+
                 signal_in = {
                     'symbol':    sym,
                     'direction': direction,
@@ -727,6 +735,30 @@ def main():
                         _state_copy['last_analysis_ts'] = _state_copy.get('last_analysis_ts') or _now_epoch
                 except Exception: pass
 
+            # [FIX3 2026-11-18 苏摩111] cf_action/action 最终写入 _state_copy
+            # 确保 decision_engine SKIP 后 state 仍记录正确的 cf_action
+            # [FIX3 2026-11-18 苏摩111] cf_action从_state读取（已在第一循环写入all_states）
+            # _state_copy = dict(_state) 在开头，_state['cf_action']由第一循环的_cf_act_raw写入
+            # 若此时 cf_action 仍为空，重新从 step11_verdict 推断
+            if not _state_copy.get('cf_action'):
+                _v11_fc = str(_state_copy.get('step11_verdict', '') or '').upper()
+                _sc_fc  = float(_state_copy.get('score_final', 0) or 0)
+                if _v11_fc == 'ENTER':
+                    _state_copy['cf_action'] = 'ENTER'
+                    _state_copy['action']    = 'ENTER'
+                elif _v11_fc == 'WATCH':
+                    _state_copy['cf_action'] = 'ENTER_WATCH'
+                    _state_copy['action']    = 'ENTER_WATCH'
+                elif _sc_fc >= 100:
+                    _state_copy['cf_action'] = 'ENTER'
+                    _state_copy['action']    = 'ENTER'
+                elif _sc_fc >= 60:
+                    _state_copy['cf_action'] = 'ENTER_WATCH'
+                    _state_copy['action']    = 'ENTER_WATCH'
+                else:
+                    _state_copy['cf_action'] = 'SKIP'
+                    _state_copy['action']    = 'SKIP'
+
             # [P1-① 2026-11-18 苏摩111] FVG加权共识 — 在_state_copy写入后再算（字段来自_ma.json合并）
             try:
                 _fvg_1h_s = str(_state_copy.get('fvg_1h', '') or '')
@@ -752,7 +784,13 @@ def main():
             # [P1-② 2026-11-18 苏摩111] GEX磁铁距离预警
             # 价格在zero_flip附近(<0.5%)=Gamma中性区=禁止开仓，避免反复止损
             try:
-                _px   = float(_state_copy.get('price', 0) or 0)
+                # [FIX 2026-11-18] price从fapi实时获取（state.price此时为0）
+                try:
+                    _tk_p1b = _sym if _sym.endswith('USDT') else _sym+'USDT'
+                    import requests as _rq_p1b
+                    _px = float(_rq_p1b.get(f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={_tk_p1b}',timeout=3).json().get('price',0) or 0)
+                    _state_copy['price'] = _px  # 顺便写入state
+                except Exception: _px = float(_state_copy.get('price', 0) or 0)
                 _zf   = float(_state_copy.get('zero_flip', 0) or 0)
                 if _px > 0 and _zf > 0:
                     _gex_dist_pct = abs(_px - _zf) / _px * 100
@@ -796,12 +834,27 @@ def main():
             # 修复: 实时计算当前价格附近的做空候选区（BB+ATR+LSR+清算密集）
             try:
                 import requests as _rq_pj, numpy as _np_pj
-                _px_pj = float(_state_copy.get('price', 0) or 0)
+                # [FIX 2026-11-18] _px_pj 实时获取（state.price在此时可能为0）
+                try:
+                    _tk_pj = _sym if _sym.endswith('USDT') else _sym+'USDT'
+                    _px_pj = float(_rq_pj.get(f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={_tk_pj}',timeout=3).json().get('price',0) or 0)
+                except Exception: _px_pj = float(_state_copy.get('price', 0) or 0)
                 _atr1h = float(_state_copy.get('atr_1h', 0) or 0)
                 _liq_s = float(_state_copy.get('liq_short', 0) or 0)
                 _zf    = float(_state_copy.get('zero_flip', 0) or 0)
-                _rsi1h = float(_state_copy.get('rsi_1h', 50) or 50)
-                _rf_sig = str(_state_copy.get('rf_signal', '') or '')
+                # [FIX 2026-11-18] rsi_1h=0 视为无效，用50中性值
+                _rsi1h_v = float(_state_copy.get('rsi_1h', 0) or 0)
+                _rsi1h = _rsi1h_v if _rsi1h_v > 0 else 50
+                # [FIX2 2026-11-18] rf_signal: P0-A在RF段前，优先读state（可能已有旧值）
+                _rf_sig_raw = str(_state_copy.get('rf_signal', '') or '')
+                _rf_proba_raw = float(_state_copy.get('rf_direction_proba', 0) or 0)
+                # 若state无值，用实时简单判断：若cvd1h<0且oi建空→BEAR
+                if not _rf_sig_raw:
+                    _cvd_tmp = float(_state_copy.get('cvd_1h',0) or 0)
+                    _oi_d_tmp = str(_state_copy.get('oi_direction','') or '')
+                    _rf_sig = 'BEAR' if (_cvd_tmp < -20 or _oi_d_tmp == 'SHORT_BUILD') else 'NEUTRAL'
+                else:
+                    _rf_sig = _rf_sig_raw
                 _lsr   = float(_state_copy.get('lsr', 0) or 0)
 
                 # 若ATR缺失，从fapi实时计算
@@ -863,13 +916,28 @@ def main():
                             _state_copy['near_short_tp']         = _near_tp
                             _state_copy['near_short_rr']         = _near_rr
                             _state_copy['near_short_source']     = _best[0]
-                            # 触发条件评分（0-100）
+                            # 触发条件评分（0-100）[FIX3 2026-11-18] 实时读取关键指标
                             _cond_score = 0
-                            if _lsr > 2.0: _cond_score += 25
+                            # LSR: 实时从fapi拿ratio（state.lsr是retail%不是ratio）
+                            try:
+                                _lsr_resp = _rq_pj.get(
+                                    f'https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol={_sym if _sym.endswith("USDT") else _sym+"USDT"}&period=1h&limit=1',
+                                    timeout=3
+                                ).json()
+                                _lsr_ratio = float(_lsr_resp[0]['longShortRatio']) if isinstance(_lsr_resp,list) and _lsr_resp else 1.0
+                            except Exception: _lsr_ratio = float(_state_copy.get('lsr_zscore',0) or 0) + 1.0
+                            # RSI 1H 实时
+                            _rsi1h_live = float(_state_copy.get('rsi_1h', _rsi1h) or _rsi1h or 50)
+                            # CVD 1H 实时
+                            _cvd1h_live = float(_state_copy.get('cvd_1h',0) or 0)
+                            # OI build rate
+                            _oi_rate_live = float(_state_copy.get('oi_build_rate',0) or 0)
+                            if _lsr_ratio > 2.0: _cond_score += 25
                             if _rf_sig == 'BEAR': _cond_score += 25
-                            if _rsi1h > 55: _cond_score += 20  # 超买再反弹
-                            if float(_state_copy.get('cvd_1h',0) or 0) < -20: _cond_score += 15
-                            if float(_state_copy.get('oi_build_rate',0) or 0) > 0.4: _cond_score += 15
+                            if _rsi1h_live > 55: _cond_score += 20  # 超买再反弹（等回落）
+                            elif _rsi1h_live < 25: _cond_score += 10  # 超卖反弹也算（入场后做空）
+                            if _cvd1h_live < -20: _cond_score += 15
+                            if _oi_rate_live > 0.4: _cond_score += 15
                             _state_copy['near_short_condition_score'] = _cond_score
                             _state_copy['near_short_ready'] = _cond_score >= 60
 
@@ -877,7 +945,8 @@ def main():
                         _state_copy['bb_1h_lo']  = round(_bb_lo, 1)
                         _state_copy['bb_1h_mid'] = round(_bb_mid, 1)
                         _state_copy['bb_1h_hi']  = round(_bb_hi, 1)
-            except Exception as _pj_e: pass
+            except Exception as _pj_e:
+                import sys as _sys_pj; print(f'[state_refresh] P0-A near_short异常: {_pj_e}', file=_sys_pj.stderr)
 
             # [P2 2026-11-18 苏摩111] RF多步预测 + RSI背离预警（ATMQuant解码23融合）
             try:
@@ -914,6 +983,23 @@ def main():
                     )
             except Exception as _rf_e:
                 pass  # RF fail-open，不阻断主链路
+
+            # [P1 2026-11-18 苏摩111] state写入前强制注入fapi实时价
+            # 根因: brahma_state_btc.json price=None，导致帖子模板只能用文本解析的旧基准价
+            # 修复: 每次写入brahma_state_<sym>.json前，强制注入fapi实时价
+            try:
+                import ssl as _ssl_sp, urllib.request as _ur_sp, json as _j_sp
+                _ctx_sp = _ssl_sp.create_default_context()
+                _sym_usdt_sp = _sym if _sym.endswith('USDT') else _sym + 'USDT'
+                _url_sp = f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={_sym_usdt_sp}'
+                _live_sp = float(_j_sp.loads(
+                    _ur_sp.urlopen(_url_sp, timeout=4, context=_ctx_sp).read()
+                )['price'])
+                _state_copy['price'] = _live_sp
+                _state_copy['price_ts'] = __import__('time').time()
+                print(f'[state_refresh] {_sym} price注入: ${_live_sp:,.0f}', file=__import__('sys').stderr)
+            except Exception as _sp_e:
+                print(f'[state_refresh] {_sym} price注入失败(降级): {_sp_e}', file=__import__('sys').stderr)
 
             _atomic_write(_sym_file, _state_copy)
         print(f'[state_refresh] 已写入独立state: {list(all_states.keys())}')
