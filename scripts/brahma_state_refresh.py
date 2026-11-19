@@ -781,7 +781,42 @@ def main():
                     _state_copy['fvg_4d_agree']    = _4d_agree
             except Exception: pass
 
-            # ━━━ [FIX P0批量 2026-11-18] ②③⑤⑥ ━━━
+            # [FIX P1 align_count] 从s11总计推断（manual_analysis里有但_ma.json值为None）
+            if not _state_copy.get('align_count'):
+                # auto_analysis cycles里的s11.total是多空维度数
+                try:
+                    import json as _jac
+                    _aa_p = Path('data/auto_analysis_latest.json')
+                    if _aa_p.exists():
+                        _aa_d = _jac.loads(_aa_p.read_text())
+                        _sym_key = 'BTC' if 'BTC' in _sym.upper() else 'ETH'
+                        _s11 = _aa_d.get('cycles',{}).get(_sym_key,{}).get('steps',{}).get('s11',{})
+                        _total = int(_s11.get('total',0) or 0)
+                        _bear  = int(_s11.get('bear',0) or 0)
+                        if _total > 0:
+                            # align_count = 多空一致维度数（偏空=bear，偏多=bull）
+                            _state_copy['align_count'] = max(_bear, _total-_bear)
+                except Exception: pass
+
+            # [FIX P1 rsi_1h] state里为None时从P3-③实时计算结果补充
+            if not _state_copy.get('rsi_1h') or float(_state_copy.get('rsi_1h') or 0) == 0:
+                _rsi1h_v3 = float(_state_copy.get('rsi_1h_live', 0) or
+                                  _state_copy.get('rsi_15m', 0) or 0)
+                # 若P3-③已经算了stochrsi_k_1h，说明1H klines拉过了，rsi应该也有
+                # 直接从aa_d的s10/s11里补
+                try:
+                    import json as _jrsi
+                    _aa_p2 = Path('data/auto_analysis_latest.json')
+                    if _aa_p2.exists():
+                        _aa2 = _jrsi.loads(_aa_p2.read_text())
+                        _sym_k2 = 'BTC' if 'BTC' in _sym.upper() else 'ETH'
+                        _s3_rsi = _aa2.get('cycles',{}).get(_sym_k2,{}).get('steps',{}).get('s3',{})
+                        _rsi_v = float(_s3_rsi.get('rsi_1h',0) or 0)
+                        if _rsi_v > 0:
+                            _state_copy['rsi_1h'] = _rsi_v
+                except Exception: pass
+
+                        # ━━━ [FIX P0批量 2026-11-18] ②③⑤⑥ ━━━
             # ②step11_verdict从cf_action反推
             if not _state_copy.get('step11_verdict'):
                 _cfa = str(_state_copy.get('cf_action','') or '')
@@ -1111,6 +1146,26 @@ def main():
                     _tech_srsi_k, _tech_srsi_d = _p3_stochrsi(_c1h)
                     _state_copy['stochrsi_k_1h'] = _tech_srsi_k
                     _state_copy['stochrsi_d_1h'] = _tech_srsi_d
+                    # [FIX P1] rsi_1h 实时计算（同一批1H klines）
+                    try:
+                        import numpy as _np_r1
+                        _g1h=[max(_c1h[i]-_c1h[i-1],0) for i in range(1,len(_c1h))]
+                        _l1h2=[max(_c1h[i-1]-_c1h[i],0) for i in range(1,len(_c1h))]
+                        _ag=float(_np_r1.mean(_g1h[-14:])); _al=float(_np_r1.mean(_l1h2[-14:]))
+                        _rsi1h_v=round(100-100/(1+_ag/(_al+1e-9)),1) if _al>0 else 100.0
+                        if _rsi1h_v > 0: _state_copy['rsi_1h'] = _rsi1h_v
+                    except Exception: pass
+                    # [FIX P2] atr_4h 实时计算
+                    try:
+                        import requests as _rq_a4, numpy as _np_a4
+                        _kl_4h_v = _rq_a4.get(
+                            f'https://fapi.binance.com/fapi/v1/klines?symbol={_tk_p3}&interval=4h&limit=20',
+                            timeout=3).json()
+                        if isinstance(_kl_4h_v,list) and len(_kl_4h_v)>=15:
+                            _ha4=[float(x[2]) for x in _kl_4h_v]; _la4=[float(x[3]) for x in _kl_4h_v]; _ca4=[float(x[4]) for x in _kl_4h_v]
+                            _tr4=[max(_ha4[i]-_la4[i],abs(_ha4[i]-_ca4[i-1]),abs(_la4[i]-_ca4[i-1])) for i in range(1,len(_ha4))]
+                            _state_copy['atr_4h'] = round(float(_np_a4.mean(_tr4[-14:])),2)
+                    except Exception: pass
                     _tech_ml, _tech_ms, _tech_mh = _p3_macd(_c1h)
                     _state_copy['macd_line_1h']   = _tech_ml
                     _state_copy['macd_signal_1h'] = _tech_ms
