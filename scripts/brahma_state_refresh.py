@@ -984,6 +984,308 @@ def main():
             except Exception as _rf_e:
                 pass  # RF fail-open，不阻断主链路
 
+            # [P3 2026-11-19 苏摩111] 6大维度层补全：EMA/BB多周期/动量/趋势/OB/宏观
+            # ── 纯Python指标函数（不依赖ta-lib/pandas）──
+            def _p3_ema(arr, n):
+                if len(arr) < n: return arr[-1] if arr else 0.0
+                e = arr[0]; k = 2.0/(n+1)
+                for v in arr[1:]: e = v*k + e*(1-k)
+                return e
+
+            def _p3_rsi(arr, n=14):
+                import numpy as _np3
+                if len(arr) < n+1: return 50.0
+                gains = [max(arr[i]-arr[i-1], 0.0) for i in range(1, len(arr))]
+                losses = [max(arr[i-1]-arr[i], 0.0) for i in range(1, len(arr))]
+                ag = float(_np3.mean(gains[-n:])); al = float(_np3.mean(losses[-n:]))
+                return round(100.0 - 100.0/(1.0 + ag/(al+1e-9)), 1) if al > 0 else 100.0
+
+            def _p3_stochrsi(arr, rsi_len=14, k_len=3):
+                rs = [_p3_rsi(arr[:i+1], rsi_len) for i in range(rsi_len, len(arr))]
+                if len(rs) < k_len: return 50.0, 50.0
+                mn, mx = min(rs[-k_len:]), max(rs[-k_len:])
+                k = 0.0 if mx == mn else (rs[-1]-mn)/(mx-mn)*100.0
+                return round(k, 1), round(sum(rs[-k_len:])/k_len, 1)
+
+            def _p3_macd(arr, fast=12, slow=26, sig=9):
+                if len(arr) < slow+sig: return 0.0, 0.0, 0.0
+                ef_arr = [arr[0]]; es_arr = [arr[0]]
+                kf = 2.0/(fast+1); ks = 2.0/(slow+1)
+                for v in arr[1:]:
+                    ef_arr.append(v*kf + ef_arr[-1]*(1-kf))
+                    es_arr.append(v*ks + es_arr[-1]*(1-ks))
+                ml = [ef_arr[i]-es_arr[i] for i in range(len(arr))]
+                ms = [ml[0]]; ks2 = 2.0/(sig+1)
+                for v in ml[1:]: ms.append(v*ks2 + ms[-1]*(1-ks2))
+                return round(ml[-1], 1), round(ms[-1], 1), round(ml[-1]-ms[-1], 1)
+
+            def _p3_bb(arr, n=20, k=2.0):
+                import numpy as _np3b
+                if len(arr) < n: return arr[-1], arr[-1], arr[-1]
+                w = arr[-n:]; mid = float(_np3b.mean(w)); std = float(_np3b.std(w))
+                return round(mid-k*std, 2), round(mid, 2), round(mid+k*std, 2)
+
+            def _p3_keltner(arr_c, arr_h, arr_l, n=20, m=1.5):
+                import numpy as _np3k
+                if len(arr_c) < n: return 0.0, 0.0
+                trs = [max(arr_h[i]-arr_l[i], abs(arr_h[i]-arr_c[i-1]), abs(arr_l[i]-arr_c[i-1]))
+                       for i in range(1, len(arr_c))]
+                atr_k = float(_np3k.mean(trs[-n:])) if trs else 0.0
+                mid_k = float(_np3k.mean(arr_c[-n:]))
+                return mid_k - m*atr_k, mid_k + m*atr_k
+
+            # ── P3-① EMA多周期层 ──
+            try:
+                import requests as _req_p3a
+                _tk_p3 = _sym if _sym.endswith('USDT') else _sym+'USDT'
+                _kl_p3_1h = _req_p3a.get(
+                    f'https://fapi.binance.com/fapi/v1/klines?symbol={_tk_p3}&interval=1h&limit=250',
+                    timeout=5
+                ).json()
+                if isinstance(_kl_p3_1h, list) and len(_kl_p3_1h) >= 50:
+                    _c1h = [float(x[4]) for x in _kl_p3_1h]
+                    _h1h = [float(x[2]) for x in _kl_p3_1h]
+                    _l1h = [float(x[3]) for x in _kl_p3_1h]
+                    _cur = _c1h[-1]
+                    _tech_ema8  = round(_p3_ema(_c1h, 8), 2)
+                    _tech_ema21 = round(_p3_ema(_c1h, 21), 2)
+                    _tech_ema50 = round(_p3_ema(_c1h, 50), 2)
+                    _tech_ema200= round(_p3_ema(_c1h, 200), 2)
+                    _state_copy['ema_8_1h']   = _tech_ema8
+                    _state_copy['ema_21_1h']  = _tech_ema21
+                    _state_copy['ema_50_1h']  = _tech_ema50
+                    _state_copy['ema_200_1h'] = _tech_ema200
+                    if _tech_ema8 > _tech_ema21 and _tech_ema21 > _tech_ema50:
+                        _state_copy['ema_trend_1h'] = '多头'
+                    elif _tech_ema8 < _tech_ema21 and _tech_ema21 < _tech_ema50:
+                        _state_copy['ema_trend_1h'] = '空头'
+                    else:
+                        _state_copy['ema_trend_1h'] = '交叉'
+                    _state_copy['ema_above_200'] = bool(_cur > _tech_ema200)
+                    # P3-③ StochRSI + MACD (1H，同一批klines)
+                    _tech_srsi_k, _tech_srsi_d = _p3_stochrsi(_c1h)
+                    _state_copy['stochrsi_k_1h'] = _tech_srsi_k
+                    _state_copy['stochrsi_d_1h'] = _tech_srsi_d
+                    _tech_ml, _tech_ms, _tech_mh = _p3_macd(_c1h)
+                    _state_copy['macd_line_1h']   = _tech_ml
+                    _state_copy['macd_signal_1h'] = _tech_ms
+                    _state_copy['macd_hist_1h']   = _tech_mh
+                    # P3-② BB 1H squeeze (复用1H数据)
+                    _tech_bb1h_lo, _tech_bb1h_mid, _tech_bb1h_hi = _p3_bb(_c1h, 20, 2.0)
+                    _tech_kc_lo, _tech_kc_hi = _p3_keltner(_c1h, _h1h, _l1h, 20, 1.5)
+                    _tech_bb1h_w = round((_tech_bb1h_hi - _tech_bb1h_lo) / (_tech_bb1h_mid+1e-9) * 100, 2)
+                    _state_copy['bb_squeeze'] = bool((_tech_bb1h_hi - _tech_bb1h_lo) < (_tech_kc_hi - _tech_kc_lo))
+                    # P3-④ 趋势判断1H
+                    if _cur > _tech_ema50 * 1.001:
+                        _state_copy['trend_1h'] = 'UP'
+                    elif _cur < _tech_ema50 * 0.999:
+                        _state_copy['trend_1h'] = 'DN'
+                    else:
+                        _state_copy['trend_1h'] = 'FLAT'
+            except:
+                pass
+
+            # ── P3-① EMA 4H + P3-② BB 4H + P3-③ MACD 4H + P3-④ 趋势4H ──
+            try:
+                import requests as _req_p3b
+                _tk_p3b = _sym if _sym.endswith('USDT') else _sym+'USDT'
+                _kl_p3_4h = _req_p3b.get(
+                    f'https://fapi.binance.com/fapi/v1/klines?symbol={_tk_p3b}&interval=4h&limit=250',
+                    timeout=5
+                ).json()
+                if isinstance(_kl_p3_4h, list) and len(_kl_p3_4h) >= 50:
+                    _c4h = [float(x[4]) for x in _kl_p3_4h]
+                    _cur4 = _c4h[-1]
+                    _tech_ema50_4h  = round(_p3_ema(_c4h, 50), 2)
+                    _tech_ema200_4h = round(_p3_ema(_c4h, 200), 2)
+                    _state_copy['ema_50_4h']  = _tech_ema50_4h
+                    _state_copy['ema_200_4h'] = _tech_ema200_4h
+                    # BB 4H
+                    _tech_bb4h_lo, _tech_bb4h_mid, _tech_bb4h_hi = _p3_bb(_c4h, 20, 2.0)
+                    _tech_bb4h_w = round((_tech_bb4h_hi - _tech_bb4h_lo) / (_tech_bb4h_mid+1e-9) * 100, 2)
+                    _state_copy['bb_4h_lo']        = _tech_bb4h_lo
+                    _state_copy['bb_4h_mid']       = _tech_bb4h_mid
+                    _state_copy['bb_4h_hi']        = _tech_bb4h_hi
+                    _state_copy['bb_4h_width_pct'] = _tech_bb4h_w
+                    # RSI 4H
+                    _state_copy['rsi_4h'] = _p3_rsi(_c4h, 14)
+                    # MACD 4H
+                    _tech_ml4, _tech_ms4, _tech_mh4 = _p3_macd(_c4h)
+                    _state_copy['macd_line_4h'] = _tech_ml4
+                    _state_copy['macd_hist_4h'] = _tech_mh4
+                    # 趋势4H
+                    if _cur4 > _tech_ema50_4h * 1.001:
+                        _state_copy['trend_4h'] = 'UP'
+                    elif _cur4 < _tech_ema50_4h * 0.999:
+                        _state_copy['trend_4h'] = 'DN'
+                    else:
+                        _state_copy['trend_4h'] = 'FLAT'
+            except:
+                pass
+
+            # ── P3-② BB 1D + P3-③ RSI多周期 + P3-④ 趋势1D + market_phase ──
+            try:
+                import requests as _req_p3c
+                _tk_p3c = _sym if _sym.endswith('USDT') else _sym+'USDT'
+                _kl_p3_1d = _req_p3c.get(
+                    f'https://fapi.binance.com/fapi/v1/klines?symbol={_tk_p3c}&interval=1d&limit=100',
+                    timeout=5
+                ).json()
+                if isinstance(_kl_p3_1d, list) and len(_kl_p3_1d) >= 21:
+                    _c1d = [float(x[4]) for x in _kl_p3_1d]
+                    _cur1d = _c1d[-1]
+                    # BB 1D
+                    _tech_bb1d_lo, _tech_bb1d_mid, _tech_bb1d_hi = _p3_bb(_c1d, 20, 2.0)
+                    _state_copy['bb_1d_lo']  = _tech_bb1d_lo
+                    _state_copy['bb_1d_mid'] = _tech_bb1d_mid
+                    _state_copy['bb_1d_hi']  = _tech_bb1d_hi
+                    # RSI 1D
+                    _state_copy['rsi_1d'] = _p3_rsi(_c1d, 14)
+                    # 趋势1D vs EMA21_1D
+                    _tech_ema21_1d = round(_p3_ema(_c1d, 21), 2)
+                    if _cur1d > _tech_ema21_1d * 1.001:
+                        _state_copy['trend_1d'] = 'UP'
+                    elif _cur1d < _tech_ema21_1d * 0.999:
+                        _state_copy['trend_1d'] = 'DN'
+                    else:
+                        _state_copy['trend_1d'] = 'FLAT'
+            except:
+                pass
+
+            # ── P3-③ RSI 15m ──
+            try:
+                import requests as _req_p3d
+                _tk_p3d = _sym if _sym.endswith('USDT') else _sym+'USDT'
+                _kl_p3_15m = _req_p3d.get(
+                    f'https://fapi.binance.com/fapi/v1/klines?symbol={_tk_p3d}&interval=15m&limit=60',
+                    timeout=4
+                ).json()
+                if isinstance(_kl_p3_15m, list) and len(_kl_p3_15m) >= 15:
+                    _c15m = [float(x[4]) for x in _kl_p3_15m]
+                    _state_copy['rsi_15m'] = _p3_rsi(_c15m, 14)
+            except:
+                pass
+
+            # ── P3-④ market_phase 综合判断 ──
+            try:
+                _t1h = _state_copy.get('trend_1h', 'FLAT')
+                _t4h = _state_copy.get('trend_4h', 'FLAT')
+                _t1d = _state_copy.get('trend_1d', 'FLAT')
+                _up_cnt = [_t1h, _t4h, _t1d].count('UP')
+                _dn_cnt = [_t1h, _t4h, _t1d].count('DN')
+                if _up_cnt >= 2:
+                    _state_copy['market_phase'] = 'BULL_TREND'
+                elif _dn_cnt >= 2:
+                    _state_copy['market_phase'] = 'BEAR_TREND'
+                else:
+                    _state_copy['market_phase'] = 'CONSOLIDATION'
+            except:
+                pass
+
+            # ── P3-⑤ OB层（从_ma.json读取，ob_list兜底）──
+            try:
+                import json as _j_ob
+                from pathlib import Path as _Path_ob
+                _ma_path = _Path_ob(f'data/brahma_state_{_sym.lower()}_ma.json')
+                _ob_1h_lo = 0.0; _ob_1h_hi = 0.0; _ob_4h_lo = 0.0; _ob_4h_hi = 0.0
+                _ob_bull_cnt = 0; _ob_bear_cnt = 0
+                if _ma_path.exists():
+                    _ma_d = _j_ob.loads(_ma_path.read_text())
+                    _ob_1h_lo = float(_ma_d.get('ob_1h_lo', 0) or 0)
+                    _ob_1h_hi = float(_ma_d.get('ob_1h_hi', 0) or 0)
+                    _ob_4h_lo = float(_ma_d.get('ob_4h_lo', 0) or 0)
+                    _ob_4h_hi = float(_ma_d.get('ob_4h_hi', 0) or 0)
+                # 若_ma.json值为0，从ob_list计算
+                _ob_list = _state_copy.get('ob_list', [])
+                if isinstance(_ob_list, list):
+                    _valid_obs = [o for o in _ob_list if o.get('valid', False)]
+                    _ob_bull_cnt = sum(1 for o in _valid_obs if o.get('side','').upper()=='BULL')
+                    _ob_bear_cnt = sum(1 for o in _valid_obs if o.get('side','').upper()=='BEAR')
+                    if _ob_1h_lo == 0.0 or _ob_1h_hi == 0.0:
+                        _obs_1h = [o for o in _valid_obs if o.get('tf','')=='1H']
+                        if _obs_1h:
+                            _ob_1h_lo = min(o['lo'] for o in _obs_1h)
+                            _ob_1h_hi = max(o['hi'] for o in _obs_1h)
+                    if _ob_4h_lo == 0.0 or _ob_4h_hi == 0.0:
+                        _obs_4h = [o for o in _valid_obs if o.get('tf','')=='4H']
+                        if _obs_4h:
+                            _ob_4h_lo = min(o['lo'] for o in _obs_4h)
+                            _ob_4h_hi = max(o['hi'] for o in _obs_4h)
+                _state_copy['ob_1h_lo']     = round(_ob_1h_lo, 2)
+                _state_copy['ob_1h_hi']     = round(_ob_1h_hi, 2)
+                _state_copy['ob_4h_lo']     = round(_ob_4h_lo, 2)
+                _state_copy['ob_4h_hi']     = round(_ob_4h_hi, 2)
+                _state_copy['ob_bull_count'] = _ob_bull_cnt
+                _state_copy['ob_bear_count'] = _ob_bear_cnt
+            except:
+                pass
+
+            # ── P3-⑥ 宏观层（快速近似）──
+            try:
+                import requests as _req_p3e, json as _j_p3e
+                _tk_p3e = _sym if _sym.endswith('USDT') else _sym+'USDT'
+                # ETH/BTC ratio
+                try:
+                    _eth_px = float(_req_p3e.get(
+                        'https://fapi.binance.com/fapi/v1/ticker/price?symbol=ETHUSDT', timeout=4
+                    ).json()['price'])
+                    _btc_px = float(_req_p3e.get(
+                        'https://fapi.binance.com/fapi/v1/ticker/price?symbol=BTCUSDT', timeout=4
+                    ).json()['price'])
+                    _state_copy['eth_btc_ratio'] = round(_eth_px / (_btc_px+1e-9), 6)
+                except:
+                    pass
+                # BTC 24H成交量
+                try:
+                    _btc_24hr = _req_p3e.get(
+                        'https://fapi.binance.com/fapi/v1/ticker/24hr?symbol=BTCUSDT', timeout=4
+                    ).json()
+                    _state_copy['btc_vol_24h'] = float(_btc_24hr.get('volume', 0))
+                except:
+                    pass
+                # LSR信号（复用已有lsr字段）
+                try:
+                    _lsr_val = float(_state_copy.get('lsr') or _state_copy.get('lsr_retail') or 1.0)
+                    if _lsr_val > 3.0:
+                        _state_copy['lsr_signal'] = 'EXTREME_LONG'
+                    elif _lsr_val >= 1.5:
+                        _state_copy['lsr_signal'] = 'LONG'
+                    elif _lsr_val < 0.7:
+                        _state_copy['lsr_signal'] = 'SHORT'
+                    else:
+                        _state_copy['lsr_signal'] = 'NEUTRAL'
+                except:
+                    pass
+                # Taker信号（复用已有taker字段）
+                try:
+                    _tk1h = float(_state_copy.get('taker_1h') or 1.0)
+                    _tk4h = float(_state_copy.get('taker_4h') or 1.0)
+                    _tk_avg = (_tk1h + _tk4h) / 2.0
+                    if _tk_avg > 1.1:
+                        _state_copy['taker_signal'] = 'BUY_DOM'
+                    elif _tk_avg < 0.9:
+                        _state_copy['taker_signal'] = 'SELL_DOM'
+                    else:
+                        _state_copy['taker_signal'] = 'NEUTRAL'
+                except:
+                    pass
+                # FR趋势（近8期资金费率）
+                try:
+                    _fr_hist = _req_p3e.get(
+                        f'https://fapi.binance.com/fapi/v1/fundingRate?symbol={_tk_p3e}&limit=8',
+                        timeout=4
+                    ).json()
+                    if isinstance(_fr_hist, list) and len(_fr_hist) >= 2:
+                        _fr_vals = [float(x.get('fundingRate', 0)) for x in _fr_hist]
+                        _fr_mid = len(_fr_vals)//2
+                        _fr_first_half = sum(_fr_vals[:_fr_mid]) / max(_fr_mid, 1)
+                        _fr_second_half = sum(_fr_vals[_fr_mid:]) / max(len(_fr_vals)-_fr_mid, 1)
+                        _state_copy['fr_trend'] = 'UP' if _fr_second_half > _fr_first_half else 'DN'
+                except:
+                    pass
+            except:
+                pass
+
             # [P1 2026-11-18 苏摩111] state写入前强制注入fapi实时价
             # 根因: brahma_state_btc.json price=None，导致帖子模板只能用文本解析的旧基准价
             # 修复: 每次写入brahma_state_<sym>.json前，强制注入fapi实时价
