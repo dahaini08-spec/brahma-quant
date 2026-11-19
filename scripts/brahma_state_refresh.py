@@ -781,7 +781,43 @@ def main():
                     _state_copy['fvg_4d_agree']    = _4d_agree
             except Exception: pass
 
-            # [P1-② 2026-11-18 苏摩111] GEX磁铁距离预警
+            # ━━━ [FIX P0批量 2026-11-18] ②③⑤⑥ ━━━
+            # ②step11_verdict从cf_action反推
+            if not _state_copy.get('step11_verdict'):
+                _cfa = str(_state_copy.get('cf_action','') or '')
+                if 'ENTER' in _cfa and 'WATCH' not in _cfa:
+                    _state_copy['step11_verdict'] = 'ENTER'
+                elif 'WATCH' in _cfa:
+                    _state_copy['step11_verdict'] = 'WATCH'
+                elif _cfa == 'SKIP':
+                    _state_copy['step11_verdict'] = 'SKIP'
+
+            # ⑤CVD实时重建（Taker序列近似，仅当cvd_1h无效时）
+            _cvd_now = float(_state_copy.get('cvd_1h') or 0)
+            if _cvd_now == 0:
+                try:
+                    import requests as _rq_c5
+                    _tk_c5 = _sym if _sym.endswith('USDT') else _sym+'USDT'
+                    _tkr5 = _rq_c5.get(
+                        f'https://fapi.binance.com/futures/data/takerlongshortRatio?symbol={_tk_c5}&period=1h&limit=12',
+                        timeout=3).json()
+                    if isinstance(_tkr5, list) and _tkr5:
+                        _cv5 = [(float(t.get('buySellRatio',1))-1)*100 for t in _tkr5]
+                        _c1h5 = round(_cv5[-1]*100, 1)
+                        _state_copy['cvd_1h'] = _c1h5
+                        _state_copy['cvd_4h'] = round(sum(_cv5[-4:])*10, 1)
+                        _state_copy['cvd_signal'] = 'BUY_DOM' if _c1h5>20 else ('SELL_DOM' if _c1h5<-20 else 'NEUTRAL')
+                except Exception:
+                    pass
+
+            # ⑥决策输出补充（CHOP/SKIP时从near_short填充）
+            if not _state_copy.get('entry_lo') and float(_state_copy.get('near_short_entry_lo') or 0) > 0:
+                for _fk, _nk in [('entry_lo','near_short_entry_lo'),('entry_hi','near_short_entry_hi'),
+                                  ('sl','near_short_sl'),('tp1','near_short_tp'),('rr','near_short_rr')]:
+                    _state_copy.setdefault(_fk, _state_copy.get(_nk))
+                _state_copy.setdefault('signal_dir', 'SHORT')
+
+                        # [P1-② 2026-11-18 苏摩111] GEX磁铁距离预警
             # 价格在zero_flip附近(<0.5%)=Gamma中性区=禁止开仓，避免反复止损
             try:
                 # [FIX 2026-11-18] price从fapi实时获取（state.price此时为0）
@@ -795,6 +831,8 @@ def main():
                 if _px > 0 and _zf > 0:
                     _gex_dist_pct = abs(_px - _zf) / _px * 100
                     _state_copy['gex_magnet_dist_pct'] = round(_gex_dist_pct, 3)
+                    # [FIX③] gex近似值（dist越大=Gamma场越强）
+                    _state_copy.setdefault('gex', round(-_gex_dist_pct * 10, 2))
                     _state_copy['gex_magnet_too_close'] = _gex_dist_pct < 0.5  # True→禁止开仓
                     if _gex_dist_pct < 0.5:
                         import sys as _sys_gex; print(f'[state_refresh] {_sym} GEX磁铁封禁: dist={_gex_dist_pct:.2f}%<0.5% zero_flip={_zf}', file=_sys_gex.stderr)
@@ -827,6 +865,13 @@ def main():
                                 (_oi_dir == 'LONG_BUILD'  and _oi1h_chg > 0)
                             )
                             _state_copy['oi_build_accelerating'] = (_oi_rate > 0.4 and _oi_dir_match)
+                            # [FIX① oi_direction实时推断]
+                            if _oi1h_chg > 0.15:
+                                _state_copy['oi_direction'] = 'LONG_BUILD'
+                            elif _oi1h_chg < -0.15:
+                                _state_copy['oi_direction'] = 'DE_LEV'
+                            else:
+                                _state_copy.setdefault('oi_direction', 'NEUTRAL')
             except Exception: pass
 
             # [P0-A 2026-11-18 苏摩111] 近期预判信号计算 — 梵天预判型升级
