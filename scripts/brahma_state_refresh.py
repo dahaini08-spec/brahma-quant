@@ -1186,7 +1186,8 @@ def main():
             try:
                 import json as _j_ob
                 from pathlib import Path as _Path_ob
-                _ma_path = _Path_ob(f'data/brahma_state_{_sym.lower()}_ma.json')
+                _sym_base_ob = _sym.lower().replace('usdt','') if _sym.lower().endswith('usdt') else _sym.lower()
+                _ma_path = _Path_ob(f'data/brahma_state_{_sym_base_ob}_ma.json')
                 _ob_1h_lo = 0.0; _ob_1h_hi = 0.0; _ob_4h_lo = 0.0; _ob_4h_hi = 0.0
                 _ob_bull_cnt = 0; _ob_bear_cnt = 0
                 if _ma_path.exists():
@@ -1195,8 +1196,11 @@ def main():
                     _ob_1h_hi = float(_ma_d.get('ob_1h_hi', 0) or 0)
                     _ob_4h_lo = float(_ma_d.get('ob_4h_lo', 0) or 0)
                     _ob_4h_hi = float(_ma_d.get('ob_4h_hi', 0) or 0)
-                # 若_ma.json值为0，从ob_list计算
-                _ob_list = _state_copy.get('ob_list', [])
+                # 若_ma.json值为0，从ob_list计算（直接从_ma.json读，不依赖_state_copy）
+                try:
+                    _ma_d2 = _j_ob.loads(_ma_path.read_text()) if _ma_path.exists() else {}
+                except Exception: _ma_d2 = {}
+                _ob_list = _ma_d2.get('ob_list', [])
                 if isinstance(_ob_list, list):
                     _valid_obs = [o for o in _ob_list if o.get('valid', False)]
                     _ob_bull_cnt = sum(1 for o in _valid_obs if o.get('side','').upper()=='BULL')
@@ -1204,13 +1208,16 @@ def main():
                     if _ob_1h_lo == 0.0 or _ob_1h_hi == 0.0:
                         _obs_1h = [o for o in _valid_obs if o.get('tf','')=='1H']
                         if _obs_1h:
-                            _ob_1h_lo = min(o['lo'] for o in _obs_1h)
-                            _ob_1h_hi = max(o['hi'] for o in _obs_1h)
+                            # 取age最小（最近）的OB
+                            _best_1h = min(_obs_1h, key=lambda _o: _o.get('age',99))
+                            _ob_1h_lo = float(_best_1h['lo'])
+                            _ob_1h_hi = float(_best_1h['hi'])
                     if _ob_4h_lo == 0.0 or _ob_4h_hi == 0.0:
                         _obs_4h = [o for o in _valid_obs if o.get('tf','')=='4H']
                         if _obs_4h:
-                            _ob_4h_lo = min(o['lo'] for o in _obs_4h)
-                            _ob_4h_hi = max(o['hi'] for o in _obs_4h)
+                            _best_4h = min(_obs_4h, key=lambda _o: _o.get('age',99))
+                            _ob_4h_lo = float(_best_4h['lo'])
+                            _ob_4h_hi = float(_best_4h['hi'])
                 _state_copy['ob_1h_lo']     = round(_ob_1h_lo, 2)
                 _state_copy['ob_1h_hi']     = round(_ob_1h_hi, 2)
                 _state_copy['ob_4h_lo']     = round(_ob_4h_lo, 2)
