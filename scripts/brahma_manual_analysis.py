@@ -5603,14 +5603,14 @@ def main():
             try:
                 import os as _os3
                 _env_path3 = _P(__file__).parent.parent / 'alerts' / '.env'
-                _thread_id = '01a12e17-726c-78da-9857-4edab995522b'  # 当前正确ID
+                _thread_id = '01a1f316-6c4a-7df5-9074-149a328b0613'  # 当前正确ID
                 if _env_path3.exists():
                     for _el in _env_path3.read_text().splitlines():
                         if _el.startswith('JARVIS_THREAD_ID='):
                             _thread_id = _el.split('=',1)[1].strip().strip('"')
                             break
             except Exception:
-                _thread_id = '01a12e17-726c-78da-9857-4edab995522b'
+                _thread_id = '01a1f316-6c4a-7df5-9074-149a328b0613'
             _target    = f'73295708:thread:{_thread_id}'
             _caption   = (f'\U0001f3db\ufe0f \u68b5\u5929\u8bbe\u8ba1\u9662\u00b7\u4e09\u65b9\u8054\u5408\u5206\u6790 | '
                           + _t2.strftime('%m/%d %H:%M HKT'))
