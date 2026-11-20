@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""
+brahma_ctx_hub.py — 梵天感知中枢 v1.0
+[设计院封印 2026-11-20 苏摩111]
+
+核心思想：
+  所有推送任务在推送前先读 brahma_ctx.json，获得全局感知上下文。
+  state_refresh 每次运行后自动刷新 ctx，保持1min以内的感知新鲜度。
+
+感知中枢字段（brahma_ctx.json）：
+  - score_btc / score_eth        : 当前评分
+  - regime_btc / regime_eth      : 体制
+  - cf_action_btc / cf_action_eth: 决策方向
+  - gex_ok_btc / gex_ok_eth      : GEX是否解禁
+  - iron_n_btc / iron_n_eth      : 铁律满足数
+  - near_short_ready_btc/eth     : 近短信号是否就绪
+  - has_position                 : 是否有实盘持仓
+  - position_sym / position_dir  : 持仓标的/方向
+  - double_resonance             : BTC+ETH双标共振状态
+  - last_push_ts                 : 上次推送时间戳
+  - last_push_sym / dir          : 上次推送方向
+  - global_block                 : 全局拦截原因（非空=所有推送暂停）
+  - ctx_ts                       : ctx写入时间戳
+
+使用方式（各推送脚本）：
+  from brahma_ctx_hub import get_ctx, update_ctx, should_push
+
+接口：
+  get_ctx()           → dict  读取当前感知上下文
+  update_ctx(patch)   → None  原子更新ctx字段
+  should_push(sym, direction, source) → (bool, str)  是否允许推送+原因
+  refresh_ctx()       → None  从 state_btc/eth 重建完整ctx（state_refresh调用）
+"""
+import json, time, os
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent.parent
+CTX_FILE  = BASE / 'data' / 'brahma_ctx.json'
+LOCK_FILE = BASE / 'data' / '.brahma_ctx.lock'
+
+# ── 原子读写 ────────────────────────────────────────────────────────
+def _atomic_read() -> dict:
+    try:
+        return json.loads(CTX_FILE.read_text(encoding='utf-8'))
+    except Exception:
+        return {}
+
+def _atomic_write(obj: dict):
+    import tempfile
+    CTX_FILE.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(CTX_FILE.parent), suffix='.tmp')
+    try:
+        with os.fdopen(fd, 'w') as f:
+            json.dump(obj, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, str(CTX_FILE))
+    except Exception:
+        try: os.unlink(tmp)
+        except Exception: pass
+
+# ── 公共接口 ─────────────────────────────────────────────────────────
+def get_ctx() -> dict:
+    """读取感知上下文，不存在返回空dict（安全降级）"""
+    return _atomic_read()
+
+def update_ctx(patch: dict):
+    """原子更新ctx字段（合并，不覆盖整体）"""
+    ctx = _atomic_read()
+    ctx.update(patch)
+    ctx['ctx_ts'] = time.time()
+    _atomic_write(ctx)
+
+def refresh_ctx():
+    """
+    从 state_btc/eth + position_sl_state 重建完整感知上下文。
+    由 brahma_state_refresh.py 在写入state后调用。
+    """
+    import json as _j
+    ctx = _atomic_read()
+    now = time.time()
+
+    # ── BTC/ETH state ──
+    for sym in ['btc', 'eth']:
+        sf = BASE / 'data' / f'brahma_state_{sym}.json'
+        try:
+            st = _j.loads(sf.read_text())
+            score = float(st.get('score_final', 0) or st.get('score', 0) or 0)
+            regime = st.get('regime', 'CHOP_MID')
+            cf = st.get('cf_action', 'WAIT')
+            gex = float(st.get('gex_magnet_dist_pct', 0) or 0)
+            iron_l = int(st.get('iron_long_count', 0) or 0)
+            iron_s = int(st.get('iron_short_count', 0) or 0)
+            ns_ready = bool(st.get('near_short_ready', False))
+            ns_lo = float(st.get('near_short_entry_lo', 0) or 0)
+            ns_sl = float(st.get('near_short_sl', 0) or 0)
+            ns_rr = float(st.get('near_short_rr', 0) or 0)
+            price = float(st.get('price', 0) or 0)
+            rf = st.get('rf_signal', 'NEUTRAL')
+            stk1h = float(st.get('stochrsi_k_1h', 50) or 50)
+            ctx.update({
+                f'score_{sym}': score,
+                f'regime_{sym}': regime,
+                f'cf_action_{sym}': cf,
+                f'gex_ok_{sym}': gex >= 0.5,
+                f'gex_dist_{sym}': gex,
+                f'iron_long_{sym}': iron_l,
+                f'iron_short_{sym}': iron_s,
+                f'near_short_ready_{sym}': ns_ready,
+                f'near_short_lo_{sym}': ns_lo,
+                f'near_short_sl_{sym}': ns_sl,
+                f'near_short_rr_{sym}': ns_rr,
+                f'price_{sym}': price,
+                f'rf_{sym}': rf,
+                f'stk1h_{sym}': stk1h,
+            })
+        except Exception:
+            pass
+
+    # ── 持仓状态 ──
+    pos_file = BASE / 'data' / 'position_sl_state.json'
+    try:
+        pos = _j.loads(pos_file.read_text())
+        positions = [p for p in pos.values() if isinstance(p, dict) and float(p.get('size', 0) or 0) != 0]
+        ctx['has_position'] = len(positions) > 0
+        ctx['position_count'] = len(positions)
+        ctx['position_syms'] = [p.get('symbol', '') for p in positions]
+        ctx['position_dirs'] = [p.get('side', '') for p in positions]
+    except Exception:
+        ctx['has_position'] = False
+        ctx['position_count'] = 0
+
+    # ── 双标共振检测 ──
+    # 两标同方向 + 同级别 score ≥ 100 = 共振
+    cf_btc = ctx.get('cf_action_btc', 'WAIT')
+    cf_eth = ctx.get('cf_action_eth', 'WAIT')
+    score_btc = float(ctx.get('score_btc', 0) or 0)
+    score_eth = float(ctx.get('score_eth', 0) or 0)
+    gex_btc = ctx.get('gex_ok_btc', False)
+    gex_eth = ctx.get('gex_ok_eth', False)
+
+    resonance = 'NONE'
+    if cf_btc == cf_eth and 'ENTER' in cf_btc:
+        if score_btc >= 100 and score_eth >= 100:
+            resonance = 'STRONG'  # 双强共振
+        elif score_btc >= 80 and score_eth >= 80:
+            resonance = 'MODERATE'  # 双中共振
+        else:
+            resonance = 'WEAK'
+    elif ('ENTER' in cf_btc) != ('ENTER' in cf_eth):
+        resonance = 'SPLIT'  # 分裂信号
+
+    ctx['double_resonance'] = resonance
+    ctx['resonance_direction'] = 'SHORT' if 'SHORT' in cf_btc else ('LONG' if 'LONG' in cf_btc else 'WAIT')
+
+    # ── 全局拦截条件 ──
+    block_reason = ''
+    if ctx.get('has_position') and ctx.get('position_count', 0) >= 2:
+        block_reason = f'持仓已满({ctx["position_count"]}笔)'
+    # GEX双封禁时降低推送优先级（不完全拦截，但附加警示）
+    ctx['gex_double_block'] = not gex_btc and not gex_eth
+    ctx['global_block'] = block_reason
+    ctx['ctx_ts'] = now
+    ctx['ctx_age_min'] = 0  # 刚刷新
+
+    _atomic_write(ctx)
+    print(f'[brahma_ctx] 感知中枢刷新: BTC={cf_btc}({score_btc:.0f}) ETH={cf_eth}({score_eth:.0f}) 共振={resonance} 持仓={ctx.get("has_position")} GEX_BTC={gex_btc} GEX_ETH={gex_eth}')
+
+def should_push(sym: str, direction: str, source: str) -> tuple:
+    """
+    全局感知判断：是否允许该任务推送。
+    返回 (allow: bool, reason: str)
+
+    规则（按优先级）：
+    1. 全局拦截(持仓满) → 拦截
+    2. 方向与当前cf_action反向 → 警示
+    3. GEX封禁时推送 → 附加封禁警示
+    4. 双标共振时优先推送 → 提升
+    5. 否则允许
+    """
+    ctx = get_ctx()
+    if not ctx:
+        return True, 'ctx不可用，安全放行'  # 安全降级
+
+    # ctx新鲜度检查（>30min = 过期，降级放行）
+    ctx_age = (time.time() - float(ctx.get('ctx_ts', 0) or 0)) / 60
+    if ctx_age > 30:
+        return True, f'ctx过期{ctx_age:.0f}min，安全放行'
+
+    # 1. 全局拦截
+    block = ctx.get('global_block', '')
+    if block:
+        return False, f'全局拦截: {block}'
+
+    sym_key = sym.upper().replace('USDT', '').lower()
+
+    # 2. GEX封禁检查
+    gex_ok = ctx.get(f'gex_ok_{sym_key}', True)
+    gex_note = '' if gex_ok else f' ⚠️GEX封禁{ctx.get(f"gex_dist_{sym_key}",0):.2f}%'
+
+    # 3. 方向一致性
+    cf = ctx.get(f'cf_action_{sym_key}', 'WAIT')
+    if direction and direction.upper() == 'LONG' and 'SHORT' in cf:
+        return False, f'{sym} cf_action={cf}，拒绝LONG方向推送'
+    if direction and direction.upper() == 'SHORT' and 'LONG' in cf:
+        return False, f'{sym} cf_action={cf}，拒绝SHORT方向推送'
+
+    # 4. 允许，附加上下文注释
+    score = ctx.get(f'score_{sym_key}', 0)
+    resonance = ctx.get('double_resonance', 'NONE')
+    res_note = f' 双标共振={resonance}' if resonance != 'NONE' else ''
+    return True, f'允许 score={score:.0f} gex_ok={gex_ok}{gex_note}{res_note}'
+
+def get_push_context(sym: str) -> str:
+    """
+    返回一行给推送消息附加的感知上下文摘要。
+    供各推送脚本在推送末尾附加，让苏摩看到全局状态。
+    """
+    ctx = get_ctx()
+    if not ctx:
+        return ''
+
+    ctx_age = (time.time() - float(ctx.get('ctx_ts', 0) or 0)) / 60
+    if ctx_age > 30:
+        return ''
+
+    sym_key = sym.upper().replace('USDT', '').lower()
+    score = ctx.get(f'score_{sym_key}', 0)
+    gex_ok = ctx.get(f'gex_ok_{sym_key}', True)
+    cf = ctx.get(f'cf_action_{sym_key}', 'WAIT')
+    iron_s = ctx.get(f'iron_short_{sym_key}', 0)
+    ns_ready = ctx.get(f'near_short_ready_{sym_key}', False)
+    resonance = ctx.get('double_resonance', 'NONE')
+    has_pos = ctx.get('has_position', False)
+
+    parts = [f'score={score:.0f}', f'cf={cf}',
+             f'GEX{"✅" if gex_ok else "⛔"}',
+             f'铁律空{iron_s}/4']
+    if resonance not in ('NONE', 'SPLIT'):
+        parts.append(f'双标{resonance}共振')
+    if has_pos:
+        parts.append(f'持仓中')
+    if ns_ready and gex_ok:
+        ns_lo = ctx.get(f'near_short_lo_{sym_key}', 0)
+        parts.append(f'入场区${ns_lo:,.0f}就绪')
+
+    return '📊 梵天感知: ' + ' | '.join(parts)
+
+
+if __name__ == '__main__':
+    # 直接运行 = 刷新ctx
+    refresh_ctx()
+    ctx = get_ctx()
+    print(f'\n当前感知中枢:')
+    for k, v in ctx.items():
+        if 'ts' not in k and 'age' not in k:
+            print(f'  {k}: {v}')

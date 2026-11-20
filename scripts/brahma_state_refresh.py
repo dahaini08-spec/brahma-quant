@@ -1569,6 +1569,13 @@ def main():
                 _state_copy['cvd_signal'] = 'SELL_DOM' if _csd_fin<-50 else ('BUY_DOM' if _csd_fin>50 else 'NEUTRAL')
             _atomic_write(_sym_file, _state_copy)
         print(f'[state_refresh] 已写入独立state: {list(all_states.keys())}')
+        # [感知中枢 2026-11-20 苏摩111] state写入后自动刷新 brahma_ctx
+        try:
+            import sys as _sys_ctx; _sys_ctx.path.insert(0, str(BASE / 'scripts'))
+            from brahma_ctx_hub import refresh_ctx as _refresh_ctx
+            _refresh_ctx()
+        except Exception as _ctx_e:
+            print(f'[state_refresh] ctx刷新跳过: {_ctx_e}', file=__import__('sys').stderr)
     except Exception as e:
         print(f'[state_refresh] ⚠️  brahma_state.json写入失败: {e}')
 

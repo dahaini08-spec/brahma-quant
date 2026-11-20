@@ -122,7 +122,17 @@ def main():
                 alerts.append(f"🚨 {sym} {px_s} 铁律{d['n']}/4 ENTER — 梵天预判系统")
 
     if alerts:
-        msg = f"梵天铁律监控 | {now}\n" + "\n".join(alerts)
+        # [感知中枢 2026-11-20 苏摩111] 附加全局感知摘要
+        try:
+            import sys as _sys_ic; _sys_ic.path.insert(0, str(BASE / 'scripts'))
+            from brahma_ctx_hub import get_push_context as _gpc
+            _ctx_line_b = _gpc('BTC')
+            _ctx_line_e = _gpc('ETH')
+            _ctx_summary = ''
+            if _ctx_line_b or _ctx_line_e:
+                _ctx_summary = f"\n{_ctx_line_b}" + (f"\n{_ctx_line_e}" if _ctx_line_e != _ctx_line_b else '')
+        except Exception: _ctx_summary = ''
+        msg = f"梵天铁律监控 | {now}\n" + "\n".join(alerts) + _ctx_summary
         # [BugFix 2026-11-20 苏摩111] ENTER级别加去重（30min窗口）防刷屏
         # 旧逻辑：n≥2时每次运行都append ENTER告警 → 15min×24h=96条
         # 新逻辑：n≥2 ENTER使用dedup_key，30min内不重复推送

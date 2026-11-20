@@ -729,12 +729,21 @@ def write_trigger(sym, events, data):
                         f"→ {_action_hint}\n"
                         f"{'━'*40}"
                     )
-                    # [v3.0 2026-10-29 苏摩111] 改走push_hub，经signal_govern仲裁
+                    # [感知中枢 2026-11-20 苏摩111] 推送前全局感知判断
                     try:
                         import sys as _sys2
                         _sys2.path.insert(0, str(BASE / 'scripts'))
+                        from brahma_ctx_hub import should_push as _sp_ctx, get_push_context as _gpc_ctx
+                        _allow, _reason = _sp_ctx(sym.replace('USDT',''), 'neutral', 'rsi_watcher')
+                        if not _allow:
+                            print(f'[rsi_watcher] ctx拦截 {sym}: {_reason}')
+                        else:
+                            _ctx_note = _gpc_ctx(sym.replace('USDT',''))
+                            if _ctx_note:
+                                msg = msg + f'\n{_ctx_note}'
                         from push_hub import push_jarvis as _pj
-                        _pj(msg, priority='P1', source='rsi_watcher', sym=sym, direction='neutral')
+                        if _allow:
+                            _pj(msg, priority='P1', source='rsi_watcher', sym=sym, direction='neutral')
                     except Exception as _pe:
                         _sp.Popen(  # 降级
                             ['openclaw', 'message', 'send', '--to', JARVIS_TARGET, '--channel', 'jarvis', '--message', msg],
