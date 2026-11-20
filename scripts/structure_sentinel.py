@@ -634,7 +634,11 @@ def _push_alert(trigger: dict) -> None:
         import importlib.util as _ilu
         _spec = _ilu.spec_from_file_location('push_hub', _ph_path)
         _ph = _ilu.module_from_spec(_spec); _spec.loader.exec_module(_ph)
-        _ph.push_jarvis(msg, priority='P1' if priority=='CRITICAL' else 'P2')
+        # [Fix 2026-11-20 苏摩111] 加 dedup_key 防 */5min 重复推同一猎杀信号
+        _dedup_dim = trigger.get('dim','?').replace(' ','_')
+        _dedup_k = f'sentinel_{sym}_{_dedup_dim}_{int(__import__("time").time()//3600)}'
+        _ph.push_jarvis(msg, priority='P1' if priority=='CRITICAL' else 'P2',
+                       dedup_key=_dedup_k, dedup_ttl=3600)
         print(f'[sentinel] 推送成功: {sym} {trigger["dim"]} {priority}', flush=True)
     except Exception as e:
         print(f'[sentinel] 推送失败: {e}', file=sys.stderr)

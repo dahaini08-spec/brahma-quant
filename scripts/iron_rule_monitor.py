@@ -122,15 +122,27 @@ def main():
                 alerts.append(f"🚨 {sym} {px_s} 铁律{d['n']}/4 ENTER — 梵天预判系统")
 
     if alerts:
-        # [感知中枢 2026-11-20 苏摩111] 附加全局感知摘要
+        # [Fix 2026-11-20 苏摩111] 感知摘要改为实时读 state（比ctx更新鲜）
+        # 旧方案：ctx可能1h前的快照 → 铁律3/4但感知说0/4，矛盾
+        # 新方案：从state直接读实时铁律数，合并BTC+ETH为一行
         try:
-            import sys as _sys_ic; _sys_ic.path.insert(0, str(BASE / 'scripts'))
-            from brahma_ctx_hub import get_push_context as _gpc
-            _ctx_line_b = _gpc('BTC')
-            _ctx_line_e = _gpc('ETH')
-            _ctx_summary = ''
-            if _ctx_line_b or _ctx_line_e:
-                _ctx_summary = f"\n{_ctx_line_b}" + (f"\n{_ctx_line_e}" if _ctx_line_e != _ctx_line_b else '')
+            import json as _jic
+            _sm = {}
+            for _sn in ['btc','eth']:
+                _sf = BASE / 'data' / f'brahma_state_{_sn}.json'
+                if _sf.exists():
+                    _ss = _jic.loads(_sf.read_text())
+                    _sm[_sn.upper()] = {
+                        'score': float(_ss.get('score_final',0) or 0),
+                        'cf': _ss.get('cf_action','?'),
+                        'gex': float(_ss.get('gex_magnet_dist_pct',0) or 0),
+                        'iron_s': int(cur.get(_sn.upper(),{}).get('n',0)),  # 实时铁律数
+                    }
+            _parts = []
+            for _sn, _sv in _sm.items():
+                _gx = '✅' if _sv['gex'] >= 0.5 else f'⛔{_sv["gex"]:.2f}%'
+                _parts.append(f'{_sn} score={_sv["score"]:.0f} cf={_sv["cf"]} GEX{_gx} 铁律{_sv["iron_s"]}/4')
+            _ctx_summary = '\n📊 梵天感知: ' + ' | '.join(_parts) if _parts else ''
         except Exception: _ctx_summary = ''
         msg = f"梵天铁律监控 | {now}\n" + "\n".join(alerts) + _ctx_summary
         # [BugFix 2026-11-20 苏摩111] ENTER级别加去重（30min窗口）防刷屏

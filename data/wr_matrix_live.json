@@ -1,61 +1,24 @@
 {
-  "last_updated": "2026-11-16T07:33Z",
-  "total_settled": 866,
+  "updated_at": "2026-11-20T12:52:01.670073+00:00",
+  "total_settled": 125,
   "matrix": {
-    "BEAR_EARLY:SHORT": {
-      "wr": 0.701,
-      "n": 77,
-      "wins": 54
-    },
-    "BEAR_RECOVERY:LONG": {
-      "wr": 0.889,
-      "n": 9,
-      "wins": 8
-    },
-    "BEAR_RECOVERY:SHORT": {
-      "wr": 0.094,
-      "n": 32,
-      "wins": 3
-    },
-    "BULL_EARLY:LONG": {
-      "wr": 0.042,
-      "n": 118,
-      "wins": 5
-    },
-    "BULL_EARLY:SHORT": {
-      "wr": 0.133,
-      "n": 15,
-      "wins": 2
-    },
-    "BULL_TREND:LONG": {
-      "wr": 0.098,
-      "n": 441,
-      "wins": 43
-    },
-    "BULL_TREND:SHORT": {
-      "wr": 0.3,
-      "n": 10,
-      "wins": 3
-    },
-    "CHOP_LOW:SHORT": {
-      "wr": 0.615,
-      "n": 13,
-      "wins": 8
+    "CHOP_MID:SHORT": {
+      "total": 40,
+      "win": 11,
+      "loss": 0,
+      "expired": 29,
+      "wr": 0.275,
+      "ev_avg": 0.9695,
+      "avg_score": 0.0
     },
     "CHOP_MID:LONG": {
-      "wr": 0.926,
-      "n": 27,
-      "wins": 25
-    },
-    "CHOP_MID:SHORT": {
-      "wr": 0.6,
-      "n": 15,
-      "wins": 9
-    },
-    "TEST:SHORT": {
-      "wr": 0.0,
-      "n": 10,
-      "wins": 0
+      "total": 85,
+      "win": 15,
+      "loss": 42,
+      "expired": 28,
+      "wr": 0.1765,
+      "ev_avg": -0.6863,
+      "avg_score": 0.0
     }
   }
 }

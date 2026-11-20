@@ -128,6 +128,18 @@ def refresh_ctx():
         ctx['has_position'] = False
         ctx['position_count'] = 0
 
+    # ── 铁律实时补充（iron_rule_state比state_btc更新鲜）──
+    iron_state_f = BASE / 'data' / 'iron_rule_state.json'
+    try:
+        iron_state = json.loads(iron_state_f.read_text()) if iron_state_f.exists() else {}
+        for sym in ['btc','eth']:
+            sym_up = sym.upper()
+            iron_d = iron_state.get(sym_up, {})
+            if iron_d:
+                ctx[f'iron_short_{sym}'] = int(iron_d.get('n', ctx.get(f'iron_short_{sym}', 0)) or 0)
+                ctx[f'iron_long_{sym}'] = 0  # 铁律只跟踪空方
+    except Exception: pass
+
     # ── 双标共振检测 ──
     # 两标同方向 + 同级别 score ≥ 100 = 共振
     cf_btc = ctx.get('cf_action_btc', 'WAIT')

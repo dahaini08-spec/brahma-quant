@@ -392,11 +392,30 @@ def _push_alerts(alerts: list, now_str: str):
                 sig_lines.append(f"{'⚡'*severity} {name}: {desc}")
 
             lsr_div = round(lsr_big - lsr_val, 1)
+            # [Fix 2026-11-20 苏摩111] 附加入场信息 + 过滤$0无效猎杀目标
+            try:
+                import json as _jh; _sf = Path(__file__).parent.parent/'data'/f'brahma_state_{sym.lower()}.json'
+                _st = _jh.loads(_sf.read_text()) if _sf.exists() else {}
+                _ns_lo = float(_st.get('near_short_entry_lo',0) or 0)
+                _ns_sl = float(_st.get('near_short_sl',0) or 0)
+                _ns_rr = float(_st.get('near_short_rr',0) or 0)
+                _gex_d = float(_st.get('gex_magnet_dist_pct',0) or 0)
+                _gex_s = "GEX✅" if _gex_d >= 0.5 else f"GEX⛔{_gex_d:.2f}%"
+                if _ns_lo > 0:
+                    _entry_line = f"\n📍 入场区 ${_ns_lo:,.0f}  SL ${_ns_sl:,.0f}  RR{_ns_rr:.1f}  {_gex_s}"
+                else:
+                    _entry_line = "\n📍 等梵天完整分析获取入场区"
+            except Exception: _entry_line = ""
+            # 过滤 $0 猎杀目标
+            if hunt_desc.strip() == '$0（散户' + f'{lsr_val:.0f}' + '%多头止损聚集地）' or '\$0' in hunt_desc:
+                hunt_desc = f'下方多头止损池（散户{lsr_val:.0f}%，清算图待刷新）'
+            lsr_div = round(lsr_big - lsr_val, 1)
             msg = (
                 f"📡 梵天先行信号 | {sym} ${px:,.2f} | {now_str}\n"
                 f"{'─'*40}\n"
                 + "\n".join(sig_lines) +
                 f"\n\n🎯 猎杀目标：{hunt_desc}"
+                + _entry_line +
                 f"\n   逻辑：散户{lsr_val:.0f}%做多|大户{lsr_big:.0f}%|分歧{lsr_div:+.1f}pt"
                 f"|OI{oi_rate:+.3f}%|Taker{tak_val:.3f}"
                 + op_line +
@@ -440,8 +459,8 @@ def _push_alerts(alerts: list, now_str: str):
                     msg += f"\n\n【B级信号】需等确认: OI企稳+Taker持续{'>1.1' if lv>sv else '<0.9'}+1H收{'阳' if lv>sv else '阴'}后入场"
                 ph.push_jarvis(
                     msg, priority=priority,
-                    dedup_key=f'early_{sym}_{int(time.time()//900)}',
-                    dedup_ttl=900,
+                    dedup_key=f'early_{sym}_{int(time.time()//3600)}',  # [Fix 2026-11-20] 60min窗口防重复推送
+                    dedup_ttl=3600,
                     source='early_alert', sym=sym,
                     direction=direction.lower())
                 print(f'[early_alert] {priority} 推送 {sym} {grade}级 {direction} {dir_icon} ✅')
