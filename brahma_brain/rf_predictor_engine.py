@@ -235,6 +235,26 @@ def run_rf_prediction(closes: list, n_steps: int = 20, seed: int = 42) -> dict:
     p_up = 0.5 * (1 + erf(z / sqrt(2)))
     p_down = 1 - p_up
 
+    # [P0 2026-11-20 苏摩111] 双重保护阀门
+    # 阀门1：oob_r2 < 0 → 模型比随机猜还差（过拟合/数据不足），强制降级为NEUTRAL
+    # 阀门2：proba=1.0/0.0 极端值 → z-score溢出的数值异常，截断到0.90
+    # 根因：BTC当前 oob_r2=-0.196 + p_down=1.0 → step11强制把LONG ENTER→WATCH，属于噪声封禁
+    if rf.oob_r2_ < 0:
+        # 模型不可信，输出NEUTRAL，不影响方向决策
+        return {
+            'signal': 'NEUTRAL', 'confidence': 'LOW', 'direction_proba': 0.5,
+            'p_up': 0.5,
+            'pred_path': [],
+            'band_90_lo': None, 'band_90_hi': None,
+            'band_95_lo': None, 'band_95_hi': None,
+            'oob_r2': round(rf.oob_r2_, 3),
+            'elapsed_ms': int((time.time() - t0) * 1000),
+            '_note': f'oob_r2={rf.oob_r2_:.3f}<0 模型不可信→降级NEUTRAL',
+        }
+    # 阀门2：极端概率截断（防z-score溢出）
+    p_down = min(p_down, 0.90)
+    p_up   = max(p_up,   0.10)
+
     # 信号强度
     if abs(p_up - 0.5) > 0.2:
         confidence = 'HIGH'

@@ -161,13 +161,62 @@ def main():
 
     for sym in SYMBOLS:
         try:
-            # [2026-10-04 防卡死封印] analyze()独立90s超时，超时降级读已有state
-            import concurrent.futures as _cf, json as _jf
+            # [方案C Step1 P1-B 2026-11-20 苏摩111] score路径统一
+            # 若 auto_analysis_latest < 2h 且含有效score，直接用其结果，跳过 brahma_core 老路径
+            # 根因：brahma_core.analyze() 返回score=8.8，而 manual_analysis 返回133+
+            # 阈值60补丁掩盖根因，此处彻底根治：新鲜数据优先，老路径降级
+            import concurrent.futures as _cf, json as _jf, time as _t_ssot, os as _os_ssot
             _fb_file = BASE / 'data' / f'brahma_state_{sym.replace("USDT","").lower()}.json'
+            _latest_f = BASE / 'data' / 'auto_analysis_latest.json'
+            _skip_brahma_core = False
+            r = {}
+            if _latest_f.exists():
+                _latest_age = _t_ssot.time() - float(_os_ssot.path.getmtime(str(_latest_f)))
+                if _latest_age < 7200:  # 2h内有效
+                    try:
+                        _latest_d = _jf.loads(_latest_f.read_text())
+                        # 从 ssot_signals 或 full_reports 找当前标的
+                        _sym_key = sym.replace('USDT','').upper()
+                        _fr = _latest_d.get('full_reports', {})
+                        _ss = _latest_d.get('ssot_signals', [])
+                        _ma_score = 0
+                        _ma_regime = ''
+                        # ssot_signals 优先
+                        if isinstance(_ss, list):
+                            for _s in _ss:
+                                if isinstance(_s, dict) and _s.get('symbol','').upper().startswith(_sym_key):
+                                    _ma_score = float(_s.get('score',0) or 0)
+                                    _ma_regime = _s.get('regime','')
+                                    break
+                        # state_btc 回填字段（Step1已写入）
+                        if _fb_file.exists():
+                            _st_now = _jf.loads(_fb_file.read_text())
+                            _st_score = float(_st_now.get('score_final',0) or _st_now.get('score',0) or 0)
+                            _st_regime = _st_now.get('regime','')
+                            if _st_score >= 80:
+                                _ma_score = _st_score
+                                _ma_regime = _st_regime or _ma_regime
+                        if _ma_score >= 80:
+                            # 构造最小 r 结构，brahma_core只补充r没有的字段
+                            r = {'score_final': _ma_score, 'score': _ma_score,
+                                 'regime': _ma_regime or 'CHOP_MID'}
+                            _skip_brahma_core = False  # 仍跑brahma_core补充smc/hurst等字段，但score不覆盖
+                            import sys as _sys_ssot
+                            print(f'[state_refresh] {sym} SSOT快速通道: score={_ma_score:.0f} regime={_ma_regime}', file=_sys_ssot.stderr)
+                    except Exception as _ssot_e:
+                        pass  # 失败则走原始路径
             try:
                 with _cf.ThreadPoolExecutor(max_workers=1) as _exe:
                     _fut = _exe.submit(analyze, sym)
-                    r = _fut.result(timeout=90)
+                    r_core = _fut.result(timeout=90)
+                # 若有SSOT快速通道结果，只用brahma_core的非score字段补充
+                if r.get('score_final',0) >= 80:
+                    _core_score = float(r_core.get('score_final', r_core.get('score',0)) or 0)
+                    r_core['score_final'] = r['score_final']  # 保留SSOT score
+                    r_core['score'] = r['score_final']
+                    if r.get('regime'):
+                        r_core['regime'] = r['regime']
+                r = r_core
                 # [FIX 2026-11-18 苏摩111] analyze()跳过AttributeError后返回低score视为无效
                 # 根因: brahma_core是冻结老路径，final12算出8.8，覆盖brahma_manual_analysis的133
                 # 修复: score<20时用山已有state的score+regime补丁（只更新价格/时间戳）
