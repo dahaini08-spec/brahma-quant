@@ -5321,7 +5321,7 @@ def main():
                     _eng  = _ilu.module_from_spec(_spec); _spec.loader.exec_module(_eng)
                 _cycles = {}
                 for _s in symbols:
-                    try: _cycles[_s] = _eng.analyze(_s, d=d if '_s' in dir() and _s==sym else None)
+                    try: _cycles[_s] = _eng.analyze(_s, d=None)  # [BugFix 2026-11-20 苏摩111] 并行ETH线程无d变量，统一传None
                     except Exception as _ce:
                         _cycles[_s] = {'error': str(_ce)[:60]}
                         print(f'[94d_engine] ❌ {_s}分析失败: {_ce}', file=__import__('sys').stderr)
