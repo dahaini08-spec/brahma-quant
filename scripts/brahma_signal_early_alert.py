@@ -131,8 +131,21 @@ def get_signal_snapshot(sym: str) -> dict:
     if sf.exists():
         try: sd = json.load(open(sf))
         except: pass
-    liq_up = sd.get('liq_short', 0)
-    liq_dn = sd.get('liq_long', 0)
+    liq_up = float(sd.get('liq_short', 0) or 0)
+    liq_dn = float(sd.get('liq_long', 0) or 0)
+    # [P0-B Fix 2026-11-20 苏摩111] liq=0时从liq_heatmap补充（防猎杀目标=$0）
+    if liq_up <= 0 or liq_dn <= 0:
+        try:
+            import json as _lhj
+            _lh_f = BASE / 'data' / f'liq_heatmap_{sym.lower()}usdt.json'
+            if _lh_f.exists():
+                _lh = _lhj.loads(_lh_f.read_text())
+                if liq_up <= 0: liq_up = float(_lh.get('nearest_short_liq', 0) or 0)
+                if liq_dn <= 0: liq_dn = float(_lh.get('nearest_long_liq', 0) or 0)
+        except Exception: pass
+    # 最终兜底：用价格估算
+    if liq_up <= 0 and px > 0: liq_up = round(px * 1.015, 1)
+    if liq_dn <= 0 and px > 0: liq_dn = round(px * 0.985, 1)
     liq_up_pct = round((liq_up - px) / px * 100, 2) if liq_up > px > 0 else 99
     liq_dn_pct = round((px - liq_dn) / px * 100, 2) if 0 < liq_dn < px else 99
 

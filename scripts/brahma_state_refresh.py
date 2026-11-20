@@ -391,25 +391,50 @@ def main():
             # [FIX 2026-11-18 苏摩111 v2] auto_analysis_latest score注入（cycles.meta路径）
             # 根因: brahma_core老路径final12只给CHOP_MID:SHORT=8.8分
             # 修复: score<20时从cycles.BTC.meta.score读brahma_manual_analysis的真实评分
+            # [P0-A Fix 2026-11-20 苏摩111] 保护 s11 真实分不被 brahma_core 老分覆盖
+            # 旧逻辑：score_patch 只在 score<20 时触发，score=50 不触发 → 永远用 brahma_core 分
+            # 新逻辑：last_analysis_ts<4h 且 last_analysis_score>0 → 强制保留 s11 分
+            import time as _tw_score, sys as _sys_aa
             _cur_score_f = float(cleaned.get('score_final', 0) or 0)
-            if _cur_score_f < 20:
+            _la_ts = float(cleaned.get('last_analysis_ts', 0) or 0)
+            _la_score = float(cleaned.get('last_analysis_score', 0) or 0)
+            _la_cf = str(cleaned.get('cf_action', '') or '')
+            _la_age_h = (_tw_score.time() - _la_ts) / 3600 if _la_ts > 0 else 99
+            if _la_score > 0 and _la_age_h < 4:
+                # s11 真实分在4h内有效，优先保留
+                if _la_score != _cur_score_f:
+                    print(f'[state_refresh] {sym} score保护: brahma_core={_cur_score_f:.0f}→s11={_la_score:.0f} age={_la_age_h:.1f}h', file=_sys_aa.stderr)
+                    cleaned['score_final'] = _la_score
+                    cleaned['score'] = _la_score
+                # cf_action 也一并保护（ENTER_SHORT 不被 ENTER 覆盖）
+                _la_dir = str(cleaned.get('last_analysis_direction', '') or '')
+                if _la_dir in ('SHORT','LONG') and 'SHORT' not in _la_cf and 'LONG' not in _la_cf:
+                    cleaned['cf_action'] = 'ENTER_' + _la_dir
+            elif _cur_score_f < 20:
                 try:
                     import json as _jj_aa
                     _aa_path = BASE / 'data' / 'auto_analysis_latest.json'
                     if _aa_path.exists():
                         _aa = _jj_aa.loads(_aa_path.read_text())
                         _sym_bare = sym.replace('USDT','').upper()
-                        _aa_meta = _aa.get('cycles', {}).get(_sym_bare, {}).get('meta', {})
-                        _aa_score = float(_aa_meta.get('score', 0) or 0)
+                        # 优先读 s11 实际评分
+                        _cyc = _aa.get('cycles', {}).get(_sym_bare, {})
+                        _s11 = _cyc.get('steps', {}).get('s11', {})
+                        _s11_total = int(_s11.get('total', 0) or 0)
+                        _s11_bear = int(_s11.get('bear', 0) or 0)
+                        if _s11_total > 0:
+                            _aa_score = round(max(_s11_bear, _s11_total - _s11_bear) / _s11_total * 100)
+                        else:
+                            _aa_meta = _cyc.get('meta', {})
+                            _aa_score = float(_aa_meta.get('score', 0) or 0)
                         if _aa_score >= 20:
                             cleaned['score_final'] = _aa_score
                             cleaned['raw_score'] = _aa_score
                             cleaned['confluence_score'] = _aa_score
-                            # 同步 regime（meta里也有）
-                            _aa_regime = _aa_meta.get('regime', '')
+                            _aa_regime = _cyc.get('meta', {}).get('regime', '')
                             if _aa_regime and not cleaned.get('regime'):
                                 cleaned['regime'] = _aa_regime
-                            import sys as _sys_aa; print(f'[state_refresh] {sym} score_patch: final12={_cur_score_f:.1f}→manual_analysis={_aa_score:.0f}', file=_sys_aa.stderr)
+                            print(f'[state_refresh] {sym} score_patch: brahma_core={_cur_score_f:.1f}→s11={_aa_score:.0f}', file=_sys_aa.stderr)
                 except Exception as _aa_e:
                     pass
             score     = float(cleaned.get('score_final') or cleaned.get('score') or 0)
