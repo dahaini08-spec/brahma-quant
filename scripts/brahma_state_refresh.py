@@ -217,40 +217,12 @@ def main():
                     if r.get('regime'):
                         r_core['regime'] = r['regime']
                 r = r_core
-                # [FIX 2026-11-18 苏摩111] analyze()跳过AttributeError后返回低score视为无效
-                # 根因: brahma_core是冻结老路径，final12算出8.8，覆盖brahma_manual_analysis的133
-                # 修复: score<20时用山已有state的score+regime补丁（只更新价格/时间戳）
+                # [修复3 2026-11-20 苏摩111] score链路收口：删除三层补丁，只保留SSOT快速通道
+                # 根因：三层补丁互相依赖，可读性差，任一失效导致score崩溃
+                # 正确逻辑：SSOT快速通道已在L185-220保护score≥80；走到这里说明无有效SSOT
+                # 结论：brahma_core真实score（可能低），如实使用，不再层层覆盖
                 _r_score = float(r.get('score_final', r.get('score', 0)) or 0)
-                # [FIX2 2026-11-18 苏摩111] 阈值60：brahma_core老路径最高8.8，manual_analysis 100+
-                # 若_ma.json存在且有效，优先用_ma.json的score（防manual_analysis中途污染）
-                _ma_file_sp = _fb_file.parent / (_fb_file.stem + '_ma.json')
-                if _r_score < 60 and _ma_file_sp.exists():
-                    import json as _jj_low, time as _t_sp
-                    _ma_data_sp = _jj_low.loads(_ma_file_sp.read_text(encoding='utf-8'))
-                    _ma_score_sp = float(_ma_data_sp.get('score_final', _ma_data_sp.get('score', 0)) or 0)
-                    _ma_age_sp = _t_sp.time() - float(_ma_data_sp.get('price_ts', 0) or 0)
-                    if _ma_score_sp >= 80 and _ma_age_sp < 14400:  # 4h内有效
-                        r['score_final'] = _ma_score_sp
-                        r['regime'] = _ma_data_sp.get('regime', r.get('regime', 'CHOP_MID'))
-                        import sys as _sys_ma2; print(f'[state_refresh] {sym} _ma.json score_patch: {_r_score:.0f}→{_ma_score_sp:.0f}', file=_sys_ma2.stderr)
-                        _r_score = _ma_score_sp
-                if _r_score < 20 and _fb_file.exists():
-                    import json as _jj_low
-                    _existing_low = _jj_low.loads(_fb_file.read_text(encoding='utf-8'))
-                    _existing_score = float(_existing_low.get('score_final', _existing_low.get('score', 0)) or 0)
-                    if _existing_score >= 20:
-                        # 用存量regime/score，只打补价格+时间戳
-                        import urllib.request as _ur2, ssl as _ssl2, time as _t2
-                        try:
-                            _ctx3 = _ssl2.create_default_context()
-                            _price_url2 = f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={sym}'
-                            _price2 = float(_jj_low.loads(_ur2.urlopen(_price_url2, timeout=3, context=_ctx3).read())['price'])
-                            _existing_low['price'] = _price2
-                            _existing_low['price_ts'] = _t2.time()
-                            _existing_low['_low_score_patch'] = True
-                        except Exception: pass
-                        r = _existing_low
-                        import sys as _sys_lsp; print(f'[state_refresh] {sym} low_score_patch: brahma_core score={_r_score:.0f}<20, 用存量score={_existing_score:.0f}', file=_sys_lsp.stderr)
+                # SSOT快速通道已在前述代码中设置 r['score_final']；此处只读取
             except (_cf.TimeoutError, Exception) as _ae:
                 print(f'[state_refresh] ⚠️ {sym} analyze超时({_ae.__class__.__name__}), fallback已有state', file=__import__('sys').stderr)
                 # fallback: 读已有state + touch更新mtime（sentinel靠mtime判过期）
@@ -274,7 +246,7 @@ def main():
                                 if _vk in _existing and _vk not in r:
                                     r[_vk] = _existing[_vk]
                     except Exception: pass
-                    _fb_file.write_text(_jj.dumps(r, ensure_ascii=False, indent=2), encoding='utf-8')
+                    _atomic_write(_fb_file, r)  # [修复2 2026-11-20 苏摩111] 改为原子写，防并发读到半截文件
                     print(f'[state_refresh] {sym} fallback price patch: ${_price:,.0f}', file=__import__('sys').stderr)
                 except Exception as _pe:
                     _fb_file.touch()  # 至少更新mtime防过期告警

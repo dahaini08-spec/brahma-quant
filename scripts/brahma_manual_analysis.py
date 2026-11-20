@@ -5308,7 +5308,10 @@ def main():
         except Exception as _94e:
             print(f'[94d_engine] 注入失败(不影响主流程): {_94e}', file=sys.stderr)
         _out_path = _P(__file__).parent.parent / 'data' / 'auto_analysis_latest.json'
-        _out_path.write_text(_json.dumps(_summary, ensure_ascii=False))
+        # [修复1 2026-11-20 苏摩111] 原子写：tmp+rename，防并发读到半截 JSON
+        _out_tmp = _out_path.with_suffix('.tmp')
+        _out_tmp.write_text(_json.dumps(_summary, ensure_ascii=False))
+        import os as _os_aw; _os_aw.replace(str(_out_tmp), str(_out_path))
         print(f'[auto_analysis_latest] 已写入 {_out_path.name} ({len(symbols)}标的, SSOT信号{len(_structured)}条)', file=sys.stderr)
 
         # [方案C Step1 2026-11-19 苏摩111] 写入auto_analysis后同步回填 brahma_state_btc/eth.json
