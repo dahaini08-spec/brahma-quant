@@ -2332,6 +2332,34 @@ def _inject_realtime_fields_to_state():
                     pass  # 非致命，不阻断写入
             # 原子写入
             state['ts'] = _t.time()
+            # [CoinGlass增强层 2026-11-20 苏摩111] OI多周期变化注入（降级兼容：无key时跳过）
+            # 解决: Binance fapi只有31天历史1D数据无法90D
+            # 设置: python3 scripts/coinglass_setup.py --key <YOUR_KEY>
+            if not state.get('cg_oi_30d'):  # 每次刷新一次，避免重复调用
+                try:
+                    import sys as _sys_cg, pathlib as _pl_cg
+                    _cg_path = str(_pl_cg.Path(__file__).parent.parent / 'brahma_brain')
+                    if _cg_path not in _sys_cg.path: _sys_cg.path.insert(0, _cg_path)
+                    from coinglass_client import CoinGlassClient as _CGC
+                    _cg = _CGC()
+                    if _cg.api_key:  # 有key才调用
+                        _cg_res = _cg.get_oi_changes(
+                            [sym_usdt],
+                            exchange='Binance',
+                            intervals=['4h','1d','7d','15d','30d','90d']
+                        )
+                        _sym_base = sym_usdt.replace('USDT','')
+                        if _sym_base in _cg_res:
+                            _cg_v = _cg_res[_sym_base]
+                            state['cg_oi_4h']  = _cg_v.get('4h')
+                            state['cg_oi_1d']  = _cg_v.get('1d')
+                            state['cg_oi_7d']  = _cg_v.get('7d')
+                            state['cg_oi_15d'] = _cg_v.get('15d')
+                            state['cg_oi_30d'] = _cg_v.get('30d')
+                            state['cg_oi_90d'] = _cg_v.get('90d')
+                            print(f'[rt_inject] {sym_key} CG-OI: 30d={_cg_v.get("30d","N/A")}% 90d={_cg_v.get("90d","N/A")}%')
+                except Exception as _cg_e:
+                    pass  # CoinGlass非必需，降级到Binance原生
             tmp = state_f.with_suffix('.tmp')
             tmp.write_text(_j.dumps(state, ensure_ascii=False))
             tmp.replace(state_f)
