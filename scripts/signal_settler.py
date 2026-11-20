@@ -653,12 +653,29 @@ def main():
             wr    = wins / total if total else 0
             lines_out = [f'📊 梵天结算简报 | 新增 {total} 条']
             for s in settled_new[:5]:
-                emoji = '✅' if s['outcome'] in ('TP1','TP2') else '❌'
+                # [Fix 2026-11-20 苏摩111] EXPIRED=挂单未触及到期，不算❌
+                # TP1/TP2=盈利✅  SL=亏损❌  EXPIRED=⏰未触达
+                _oc = s['outcome']
+                if _oc in ('TP1','TP2'):
+                    emoji = '✅'
+                elif _oc == 'SL':
+                    emoji = '❌'
+                elif 'EXPIRED' in _oc:
+                    _pnl = float(s.get('pnl_pct',0) or 0)
+                    emoji = '⏰' if abs(_pnl) < 0.1 else ('🟡+' if _pnl > 0 else '🟡')
+                else:
+                    emoji = '⚪'
                 lines_out.append(
                     f"  {emoji} {s['symbol']} {s.get('direction')} "
-                    f"{s['outcome']} pnl={s.get('pnl_pct',0):+.2f}%"
+                    f"{_oc} pnl={s.get('pnl_pct',0):+.2f}%"
                 )
-            lines_out.append(f'  本批WR={wr:.1%} ({wins}/{total})')
+            # WR 只统计已明确盈亏（TP/SL），EXPIRED不入WR
+            _wr_wins = sum(1 for s in settled_new if s['outcome'] in ('TP1','TP2'))
+            _wr_losses = sum(1 for s in settled_new if s['outcome'] == 'SL')
+            _wr_total = _wr_wins + _wr_losses
+            _wr_real = _wr_wins / _wr_total if _wr_total else 0
+            _expired_cnt = sum(1 for s in settled_new if 'EXPIRED' in s.get('outcome',''))
+            lines_out.append(f'  本批WR={_wr_real:.1%} ({_wr_wins}W/{_wr_losses}L) | 未触达⏰{_expired_cnt}条')
             try:
                 sys.path.insert(0, str(BASE))
                 from push_hub import _jarvis

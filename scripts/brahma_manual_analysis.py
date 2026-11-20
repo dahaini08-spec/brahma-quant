@@ -5365,12 +5365,33 @@ def main():
                     # full_reports 是字符串（原始output），从 ssot_signals 读
                     _sig_list = _summary.get('ssot_signals', [])
                     _fr_sym = next((s for s in _sig_list if isinstance(s, dict) and s.get('symbol', '').upper().startswith(_sym_up)), {})
+                # [Fix 2026-11-20 苏摩111] 从 cycles.s11 提取真实信号评分
+                # 旧方案：从full_reports(字符串)读score→None；brahma_core路径score=8.8/60误导
+                # 新方案：cycles.s11.bear/total = 真实空方信号强度；s12.mid_dir = 中期方向
+                _cyc_sym = _summary.get('cycles',{}).get(_sym_up,{})
+                _s11 = _cyc_sym.get('steps',{}).get('s11',{})
+                _s12 = _cyc_sym.get('steps',{}).get('s12',{})
+                _s11_total = int(_s11.get('total',0) or 0)
+                _s11_bear = int(_s11.get('bear',0) or 0)
+                _s11_bull = int(_s11.get('bull',0) or 0)
+                # 信号强度分（0-100）：空方优势
+                if _s11_total > 0:
+                    _real_score = round(max(_s11_bear, _s11_bull) / _s11_total * 100)
+                    _real_direction = 'SHORT' if _s11_bear > _s11_bull else 'LONG'
+                else:
+                    _real_score = float(_fr_sym.get('score',0) or 0)
+                    _real_direction = _fr_sym.get('cf_action','') or _fr_sym.get('action','')
+                # 中期方向更可靠
+                _mid_dir = _s12.get('mid_dir','') or _real_direction
                 # 只回填 near_short / near_long 相关字段（不覆盖 state_refresh 的实时字段）
                 _sync_fields = {
                     'last_analysis_ts': _sync_time.time(),
-                    'last_analysis_direction': _fr_sym.get('cf_action') or _fr_sym.get('action', ''),
-                    'last_analysis_regime': _fr_sym.get('regime', ''),
-                    'last_analysis_score': _fr_sym.get('score', 0),
+                    'last_analysis_direction': _mid_dir,
+                    'last_analysis_regime': _fr_sym.get('regime','') or _cyc_sym.get('meta',{}).get('regime',''),
+                    'last_analysis_score': _real_score,
+                    'score_final': _real_score,  # 覆盖brahma_core老分
+                    'score': _real_score,
+                    'cf_action': 'ENTER_' + _mid_dir if _mid_dir in ('SHORT','LONG') else 'ENTER_WATCH',
                 }
                 # 若 full_reports 包含 near_short 字段则一并回填
                 for _fk in ['near_short_entry_lo', 'near_short_entry_hi', 'near_short_sl', 'near_short_rr',
