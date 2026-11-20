@@ -2360,6 +2360,45 @@ def _inject_realtime_fields_to_state():
                             print(f'[rt_inject] {sym_key} CG-OI: 30d={_cg_v.get("30d","N/A")}% 90d={_cg_v.get("90d","N/A")}%')
                 except Exception as _cg_e:
                     pass  # CoinGlass非必需，降级到Binance原生
+
+            # [三方联合增强层 2026-11-20 苏摩111] Bybit+OKX免费数据源
+            # 解决: OI只有31天→199天(Bybit) / LSR只有103个→828个(Bybit)
+            # 无需配置key，完全免费，自动降级
+            if not state.get('by_oi_30D'):  # 每次刷新一次
+                try:
+                    import sys as _sys_mx, pathlib as _pl_mx
+                    _mx_path = str(_pl_mx.Path(__file__).parent.parent / 'brahma_brain')
+                    if _mx_path not in _sys_mx.path: _sys_mx.path.insert(0, _mx_path)
+                    from multi_exchange_client import get_multi_client as _get_mx
+                    _mx = _get_mx()
+                    _sym_base_mx = sym_usdt.replace('USDT', '')
+                    # OI多周期（Bybit 199天）
+                    _oi_mx = _mx.get_oi_full(_sym_base_mx)
+                    if _oi_mx.get('source') != 'failed':
+                        for _k_mx in ['4h','1d','7d','15d','30d','90d']:
+                            _v_mx = _oi_mx.get(_k_mx)
+                            if _v_mx is not None:
+                                state[f'by_oi_{_k_mx.replace("h","H").replace("d","D")}'] = _v_mx
+                        print(f'[rt_inject] {sym_key} Bybit-OI: '
+                              f'30d={_oi_mx.get("30d","N/A")}% '
+                              f'90d={_oi_mx.get("90d","N/A")}% '
+                              f'(src={_oi_mx.get("source","?")})')
+                    # 期权PCR（OKX独有）
+                    _pcr_mx = _mx.get_option_pcr(_sym_base_mx)
+                    if _pcr_mx is not None:
+                        state['okx_pcr'] = _pcr_mx
+                        state['pcr_signal'] = (
+                            'FEAR' if _pcr_mx > 1.2 else
+                            'NEUTRAL' if _pcr_mx > 0.8 else
+                            'GREED' if _pcr_mx > 0.5 else 'EXTREME_GREED'
+                        )
+                        print(f'[rt_inject] {sym_key} OKX-PCR={_pcr_mx:.3f} signal={state["pcr_signal"]}')
+                    # OKX大户LSR
+                    _big_mx = _mx.okx.get_lsr_big(_sym_base_mx)
+                    if _big_mx:
+                        state['lsr_big_okx'] = _big_mx['long_pct']
+                except Exception as _mx_e:
+                    pass  # 非致命，降级到Binance原生
             tmp = state_f.with_suffix('.tmp')
             tmp.write_text(_j.dumps(state, ensure_ascii=False))
             tmp.replace(state_f)
