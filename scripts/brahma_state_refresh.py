@@ -2250,6 +2250,17 @@ def _inject_realtime_fields_to_state():
                 state['lsr'] = float(state['lsr_retail'])
             if not state.get('fvg_magnet') and state.get('fvg_1h_magnet'):
                 state['fvg_magnet'] = float(state['fvg_1h_magnet'])
+            # [P0-B最终修复 2026-11-20 苏摩111] 写入前强制截断Hurst>1
+            # 根因: cleaned层截断但state是独立变量，写入时未同步截断
+            _h_final = state.get('hurst')
+            if _h_final is not None:
+                try:
+                    _h_f = float(_h_final)
+                    if _h_f > 1.0 or _h_f < 0.0:
+                        state['hurst'] = round(max(0.0, min(1.0, _h_f)), 3)
+                        print(f'[rt_inject] {sym_key} Hurst截断: {_h_f:.3f}→{state["hurst"]}')
+                except (ValueError, TypeError):
+                    pass
             # 原子写入
             state['ts'] = _t.time()
             tmp = state_f.with_suffix('.tmp')
