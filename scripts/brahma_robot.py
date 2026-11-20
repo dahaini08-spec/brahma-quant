@@ -26,10 +26,20 @@ sys.path.insert(0, str(BASE / 'brahma_brain'))
 STATE_PATH = BASE / 'data' / 'robot_state.json'
 
 # ── 推送 ─────────────────────────────────────────────────────────────────────
-def _push(msg: str, priority: str = 'P2') -> bool:
+def _push(msg: str, priority: str = 'P2', sym: str = None, direction: str = 'neutral') -> bool:
+    # [感知中枢 2026-11-20 苏摩111] P1级附加ctx感知摘要
+    if priority == 'P1' and sym and direction not in ('neutral','NEUTRAL'):
+        try:
+            import sys as _sys_rb; _sys_rb.path.insert(0, str(BASE / 'scripts'))
+            from brahma_ctx_hub import get_push_context as _gpc_rb
+            _ctx_rb = _gpc_rb(sym)
+            if _ctx_rb and _ctx_rb not in msg:
+                msg = msg + f'\n{_ctx_rb}'
+        except Exception: pass
     try:
         from push_hub import push_jarvis
-        return push_jarvis(msg, priority=priority, source='robot', direction='neutral')
+        return push_jarvis(msg, priority=priority, source='robot',
+                          direction=direction, sym=sym)
     except Exception as e:
         print(f"[robot] 推送失败: {e}")
         return False

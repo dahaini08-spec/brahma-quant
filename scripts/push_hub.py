@@ -133,6 +133,18 @@ def push_jarvis(msg: str, timeout: int = 8, retries: int = 3, priority: str = 'P
             print(f'[push_hub] dedup检查异常(不阻塞推送): {_e}', file=sys.stderr)
 
 
+    # [感知中枢 2026-11-20 苏摩111] P1方向性推送统一注入ctx感知摘要
+    # 只在有明确sym+direction时附加，避免所有消息都加上ctx行
+    if priority in ('P0','P1') and sym and direction and direction not in ('neutral','NEUTRAL','none',''):
+        try:
+            import sys as _sys_ctx2; _sys_ctx2.path.insert(0, str(Path(__file__).parent))
+            from brahma_ctx_hub import get_push_context as _gpc_hub, should_push as _sp_hub
+            # 方向门控：已经有govern做了，这里只做感知摘要
+            _ctx_line_hub = _gpc_hub(sym)
+            if _ctx_line_hub and _ctx_line_hub not in msg:
+                msg = msg + f'\n{_ctx_line_hub}'
+        except Exception: pass
+
     # P4=静默，不推送
     if priority == 'P4':
         return True

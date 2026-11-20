@@ -168,6 +168,23 @@ def _post_to_square(content: str, sig_data=None, pos_data=None) -> dict:
     """发帖到Binance Square（含🛡️决策门控）"""
     import hashlib, re as _re
 
+    # [感知中枢 2026-11-20 苏摩111] ctx共振方向校验 — 发帖方向与当前梵天方向一致性
+    try:
+        import sys as _sys_tl; _sys_tl.path.insert(0, str(Path(__file__).parent))
+        from brahma_ctx_hub import get_ctx as _gc_tl
+        _ctx_tl = _gc_tl()
+        _res_tl = _ctx_tl.get('double_resonance','NONE')
+        _res_dir_tl = _ctx_tl.get('resonance_direction','WAIT')
+        # 双空共振 + 帖子明确提多 → 附加警示但不拦截（叙事锁已做拦截）
+        if _res_tl in ('STRONG','MODERATE') and _res_dir_tl == 'SHORT':
+            if '做多' in content and '做空' not in content:
+                content = '⚠️ [注意：当前双空共振，以下内容仅供参考]\n\n' + content
+                _log(f'[ctx] 双空共振，帖子含多方观点，已加警示')
+        elif _res_tl == 'SPLIT':
+            if '双方向分歧' not in content:
+                content += '\n\n注：当前BTC/ETH方向分歧，以上分析请结合实时梵天信号综合判断。'
+    except Exception: pass
+
     # 🛡️ [P0 2026-11-17 苏摩111] 叙事一致性检查（防BTC/ETH方向同日矛盾）
     if _check_narrative_consistency:
         try:

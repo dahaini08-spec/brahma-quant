@@ -424,6 +424,17 @@ def _push_alerts(alerts: list, now_str: str):
             print(f'[early_alert] {grade}级 {sym} {max_severity}信号 {direction} {dir_icon} push={should_push}')
 
             if should_push:
+                # [感知中枢 2026-11-20 苏摩111] 推送前方向门控
+                try:
+                    import sys as _sys_ea; _sys_ea.path.insert(0, str(Path(__file__).parent))
+                    from brahma_ctx_hub import should_push as _sp_ea
+                    _ea_allow, _ea_reason = _sp_ea(sym, direction, 'early_alert')
+                    if not _ea_allow:
+                        print(f'[early_alert] ctx方向拦截 {sym} {direction}: {_ea_reason}')
+                        should_push = False
+                except Exception: pass
+
+            if should_push:
                 # A级附加完整参数，B级附加等待条件
                 if grade == 'B' and direction != 'WAIT':
                     msg += f"\n\n【B级信号】需等确认: OI企稳+Taker持续{'>1.1' if lv>sv else '<0.9'}+1H收{'阳' if lv>sv else '阴'}后入场"
