@@ -241,16 +241,15 @@ class OKXClient:
         return result
 
     def get_lsr_big(self, ccy: str = "BTC", period: str = "1H") -> Optional[Dict]:
-        """大户账户LSR（OKX独有）"""
-        url = (f"{self.BASE}/rubik/stat/contracts"
-               f"/long-short-account-ratio-contract-top-trader"
+        """OKX LSR（大户接口400已下线，降级到普通LSR）"""
+        url = (f"{self.BASE}/rubik/stat/contracts/long-short-account-ratio"
                f"?ccy={ccy}&period={period}&limit=1")
         d = _get(url)
         data = d.get('data', [])
         if data:
             ls = float(data[0][1])
             long_pct = round(ls / (1 + ls) * 100, 2)
-            return {'long_pct': long_pct, 'source': 'okx_big'}
+            return {'long_pct': long_pct, 'source': 'okx_lsr'}
         return None
 
     def get_oi_history(self, ccy: str = "BTC",

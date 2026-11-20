@@ -81,26 +81,26 @@ def check_and_alert(state):
 
         key_levels = {}
         if sym == 'BTC':
+            # [Fix 2026-11-20 苏摩111] BTC动态SL/TP，消除硬编码历史价位
+            _btc_sl_short = round(liq_s * 1.012, 0)
+            _btc_sl_long  = round(liq_l * 0.988, 0)
             key_levels = {
-                'liq_short_83493': (liq_s, 'SHORT_LIQ',
-                    f'🔴 BTC止损墙触及！\n入场空单 ${liq_s:,.0f}\n止损 $84,900 | 目标 $80,219\n条件：1H收阴+CVD转负'),
-                'liq_long_80219': (liq_l, 'LONG_LIQ',
-                    f'🟢 BTC支撑池触及！\n入场多单 ${liq_l:,.0f}~${liq_l+300:,.0f}\n止损 $78,800 | 目标 $83,493\nGEX-30.4M托底机械支撑'),
-                'gex_80000': (80000.0, 'GEX_SUPPORT',
-                    f'🟢 BTC GEX-30.4M强支撑区！\n${p:,.0f}进入做市商被迫买入区\n多单入场 $79,700~$80,200\n止损 $78,800'),
-                'break_83000': (83000.0, 'BREAK_UP',
-                    f'⚡ BTC突破$83,000！\n向止损墙$83,493冲击\n空单准备区 $83,200~$83,493'),
+                'liq_short': (liq_s, 'SHORT_LIQ',
+                    f'🔴 BTC止损墙触及！\n入场空单 ${liq_s:,.0f}\n止损 ${_btc_sl_short:,.0f} | 目标 ${liq_l:,.0f}\n条件：1H收阴+CVD转负'),
+                'liq_long': (liq_l, 'LONG_LIQ',
+                    f'🟢 BTC支撑池触及！\n入场多单 ${liq_l:,.0f}~${liq_l+300:,.0f}\n止损 ${_btc_sl_long:,.0f} | 目标 ${liq_s:,.0f}'),
             }
         else:  # ETH
+            # [Fix 2026-11-20 苏摩111] 动态计算SL/TP，不用硬编码历史价位
+            # 旧方案：止损$2,368固定，当ETH=$1,679时止损比入场高41% → 严重错误
+            # 新方案：SL=入场×1.015(空)/×0.985(多)，TP=对面清算位
+            _eth_sl_short = round(liq_s * 1.015, 0)  # 空单SL=清算位上方1.5%
+            _eth_sl_long  = round(liq_l * 0.985, 0)  # 多单SL=支撑池下方1.5%
             key_levels = {
-                'liq_short_2526': (liq_s, 'SHORT_LIQ',
-                    f'🔴 ETH止损墙触及！\n入场空单 ${liq_s:,.0f}\n止损 $2,560 | 目标 $2,427→$2,405\n散户77%猎杀区'),
-                'liq_long_2427': (liq_l, 'LONG_LIQ',
-                    f'🟢 ETH支撑池触及！\n入场多单 ${liq_l:,.0f}~${liq_l+20:,.0f}\n止损 $2,368 | 目标 $2,526'),
-                # [2026-10-09 苏摩111] gex_2500已废弃 - 方向由conflict_check统一裁决
-                # 原问题：无论OI/CVD如何都发送「突破看多|未破看空」两可信号
-                # 与ETH_signal_conflict（禁止做多）形成矛盾推送
-                # 'gex_2500': (2500.0, 'GEX_KEY', ''),  # 已停用
+                'liq_short': (liq_s, 'SHORT_LIQ',
+                    f'🔴 ETH止损墙触及！\n入场空单 ${liq_s:,.0f}\n止损 ${_eth_sl_short:,.0f} | 目标 ${liq_l:,.0f}\n散户猎杀区'),
+                'liq_long': (liq_l, 'LONG_LIQ',
+                    f'🟢 ETH支撑池触及！\n入场多单 ${liq_l:,.0f}~${liq_l+20:,.0f}\n止损 ${_eth_sl_long:,.0f} | 目标 ${liq_s:,.0f}'),
                 'lsr_extreme': (0, 'LSR_CHECK', ''),  # 特殊处理
             }
 
