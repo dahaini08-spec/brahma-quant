@@ -945,8 +945,43 @@ def main():
                             _state_copy['tp1'] = round(_elo7 - _risk7 * 1.5, 4)
                         elif 'LONG' in _sig7:
                             _state_copy['tp1'] = round(_elo7 + _risk7 * 1.5, 4)
+                # ev_pct 兜底计算（最终守卫）
+                if not _state_copy.get('ev_pct') and _state_copy.get('tp1') and _state_copy.get('sl') and _state_copy.get('entry_hi'):
+                    _ehi7 = float(_state_copy.get('entry_hi') or _px7)
+                    _tp1_7 = float(_state_copy.get('tp1') or _px7)
+                    _sl7b  = float(_state_copy.get('sl') or _px7)
+                    _reward7 = abs(_tp1_7 - _ehi7)
+                    _risk7b  = abs(_sl7b  - _ehi7)
+                    if _ehi7 > 0 and _risk7b > 0:
+                        # 实盘WR=0.52平均（CHOP_MID场景）
+                        _ev7 = round((_reward7 * 0.52 - _risk7b * 0.48) / _ehi7 * 100, 3)
+                        _state_copy['ev_pct'] = _ev7
             except Exception as _e7:
                 print(f'[state_refresh] WARN ⑦v5补全: {_e7}', file=sys.stderr)
+
+            # ⑧ [P2修复 2026-11-20 苏摩111] HAR-RV直连注入
+            # 根因: harv_lo/harv_hi只在manual_analysis Step7计算，state_refresh单独运行时始终为0
+            # 修复: state_refresh主路径直接调get_har_rv()计算并写入
+            if not _state_copy.get('harv_lo') or float(_state_copy.get('harv_lo') or 0) == 0:
+                try:
+                    import math as _m8
+                    _br8_path = str(__import__('pathlib').Path(__file__).parent.parent / 'brahma_brain')
+                    import sys as _sys8c
+                    if _br8_path not in _sys8c.path: _sys8c.path.insert(0, _br8_path)
+                    from har_rv_engine import get_har_rv as _get_har_rv8
+                    _sym8 = _sym if _sym.endswith('USDT') else _sym + 'USDT'
+                    _hrv8 = _get_har_rv8(_sym8)
+                    _rv8 = float(_hrv8.get('rv_forecast', 0.0) or 0)
+                    _px8 = float(_state_copy.get('price', 0) or 0)
+                    if _rv8 > 0 and _px8 > 0:
+                        _d8 = _rv8 / (_m8.sqrt(252))
+                        _h8 = _d8 / (_m8.sqrt(6))
+                        _state_copy['harv_lo'] = round(_px8 * (1 - _h8 * 1.645), 2)
+                        _state_copy['harv_hi'] = round(_px8 * (1 + _h8 * 1.645), 2)
+                        _state_copy['har_rv']  = round(_rv8, 6)
+                        print(f'[state_refresh] {_sym} HAR-RV注入: rv={_rv8:.4f} harv_lo={_state_copy["harv_lo"]} harv_hi={_state_copy["harv_hi"]}')
+                except Exception as _e8:
+                    print(f'[state_refresh] WARN ⑦HAR-RV注入({_sym}): {_e8}', file=__import__("sys").stderr)
 
                         # [P1-② 2026-11-18 苏摩111] GEX磁铁距离预警
             # 价格在zero_flip附近(<0.5%)=Gamma中性区=禁止开仓，避免反复止损
@@ -2261,6 +2296,26 @@ def _inject_realtime_fields_to_state():
                         print(f'[rt_inject] {sym_key} Hurst截断: {_h_f:.3f}→{state["hurst"]}')
                 except (ValueError, TypeError):
                     pass
+            # [P2修复 2026-11-20 苏摩111] HAR-RV在rt_inject层注入（最可靠写入点）
+            if not state.get('harv_lo') or float(state.get('harv_lo') or 0) == 0 or not state.get('har_rv'):
+                try:
+                    import math as _m_harv, pathlib as _pl_harv
+                    _harv_brain = str(_pl_harv.Path(__file__).parent.parent / 'brahma_brain')
+                    import sys as _sys_harv
+                    if _harv_brain not in _sys_harv.path: _sys_harv.path.insert(0, _harv_brain)
+                    from har_rv_engine import get_har_rv as _fn_harv
+                    _hrv_res = _fn_harv(sym_usdt)
+                    _rv_val  = float(_hrv_res.get('rv_forecast', 0.0) or 0)
+                    _px_val  = float(state.get('price', 0) or 0)
+                    if _rv_val > 0 and _px_val > 0:
+                        _dv = _rv_val / _m_harv.sqrt(252)
+                        _hv = _dv / _m_harv.sqrt(6)
+                        state['harv_lo'] = round(_px_val * (1 - _hv * 1.645), 2)
+                        state['harv_hi'] = round(_px_val * (1 + _hv * 1.645), 2)
+                        state['har_rv']  = round(_rv_val, 6)
+                        print(f'[rt_inject] {sym_key} HAR-RV: {state["harv_lo"]}~{state["harv_hi"]}')
+                except Exception as _harv_e:
+                    pass  # 非致命，不阻断写入
             # 原子写入
             state['ts'] = _t.time()
             tmp = state_f.with_suffix('.tmp')
