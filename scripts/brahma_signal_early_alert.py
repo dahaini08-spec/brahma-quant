@@ -143,6 +143,9 @@ def get_signal_snapshot(sym: str) -> dict:
                'ASIA_LATE' if 0<=utc_h<4 else
                'US_CLOSE' if 21<=utc_h<24 else 'NORMAL')
 
+    # [Fix 2026-11-20 苏摩111] 加入 liq_pool / liq_wall，猎杀目标不再是$0
+    liq_pool = float(sd.get('liq_long', 0) or 0)   # 多头止损池（空单目标）
+    liq_wall = float(sd.get('liq_short', 0) or 0)  # 空头止损墙（多单目标）
     return {
         'ts': time.time(), 'sym': sym.upper(), 'px': px,
         'bb_width': bb_width, 'rsi_15m': rsi_15m, 'atr1h': round(atr1h, 1),
@@ -152,6 +155,8 @@ def get_signal_snapshot(sym: str) -> dict:
         'lsr_big': round(float(raw.get('lsr_big', [{}])[-1].get('longAccount', 0.5)) * 100, 1) if isinstance(raw.get('lsr_big'), list) and raw['lsr_big'] else lsr_now,
         'ba': ba, 'session': session,
         'liq_up_pct': liq_up_pct, 'liq_dn_pct': liq_dn_pct,
+        'liq_pool': liq_pool,   # 空单猎杀目标（多头止损池）
+        'liq_wall': liq_wall,   # 多单猎杀目标（空头止损墙）
     }
 
 
