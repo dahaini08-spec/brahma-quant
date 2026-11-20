@@ -114,6 +114,20 @@ def run():
             msg += f'{_gex_note}\n'
         msg += f'分析时效：{age_min:.0f}min前{_age_warn}\n\n🌿 姓赵不宣 | 不是建议'
 
+        # [感知中枢 2026-11-20 苏摩111] 附加全局感知摘要 + 共振优先级
+        try:
+            from brahma_ctx_hub import get_push_context as _gpc_v, get_ctx as _gc_v
+            _ctx_v = _gc_v()
+            _ctx_line = _gpc_v(sym)
+            if _ctx_line:
+                msg += f'\n{_ctx_line}'
+            # 共振时提升优先级标识
+            _res_v = _ctx_v.get('double_resonance', 'NONE')
+            _iron_v = _ctx_v.get(f'iron_short_{sym.lower()}', 0) or 0
+            if _res_v in ('STRONG', 'MODERATE') and int(_iron_v) >= 2:
+                msg = msg.replace('⚡ VIP入场区触达', '🔥 VIP入场区触达 [双标共振+铁律ENTER]')
+        except Exception: pass
+
         alerts.append((key, msg, sym, px, direction))
 
     if not alerts:

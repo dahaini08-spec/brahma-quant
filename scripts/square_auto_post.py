@@ -296,6 +296,34 @@ def run(syms: list, dry_run: bool = False) -> None:
 
         content = build_battlefield_report_combined(analysis_by_sym)
 
+        # [感知中枢 2026-11-20 苏摩111] 发帖前用ctx验证观点方向一致���
+        # 根因：content可能因分析过期而包含与当前cf_action反向的观点
+        try:
+            import sys as _sys_sq; _sys_sq.path.insert(0, str(Path(__file__).parent))
+            from brahma_ctx_hub import get_ctx as _gc_sq
+            _ctx_sq = _gc_sq()
+            _res_sq = _ctx_sq.get('double_resonance', 'NONE')
+            _res_dir_sq = _ctx_sq.get('resonance_direction', 'WAIT')
+            _cf_btc = _ctx_sq.get('cf_action_btc', 'WAIT')
+            _cf_eth = _ctx_sq.get('cf_action_eth', 'WAIT')
+            # 双空共振时确保帖子有空方观点
+            if _res_sq in ('STRONG','MODERATE') and _res_dir_sq == 'SHORT':
+                if '做空' not in content and '空单' not in content and '下破' not in content:
+                    content = '【今日双空共振 BTC+ETH同步做空信号】\n\n' + content
+                    print(f'[ctx] 双空共振({_res_sq}) → 自动在帖首注入方向标注')
+            # 双多共振
+            elif _res_sq in ('STRONG','MODERATE') and _res_dir_sq == 'LONG':
+                if '做多' not in content and '多单' not in content and '上破' not in content:
+                    content = '【今日双多共振 BTC+ETH同步做多信号】\n\n' + content
+                    print(f'[ctx] 双多共振({_res_sq}) → 自动在帖首注入方向标注')
+            # 方向分裂时加提示
+            elif _res_sq == 'SPLIT':
+                content += '\n\n⚠️ BTC/ETH方向分歧，观望为主。'
+                print(f'[ctx] 方向分裂 → 末尾追加观望提示')
+            print(f'[ctx] 发帖方向校验: 共振={_res_sq} 方向={_res_dir_sq} BTC_cf={_cf_btc} ETH_cf={_cf_eth}')
+        except Exception as _sq_ctx_e:
+            print(f'[ctx] 方向校验跳过: {_sq_ctx_e}')
+
         # [设计院 2026-11-18 苏摩111] 三重防护层接入
         # ①实时价格核验（3%） ②梵天术语拦截 ③姓赵不宣口味强制校验
         try:

@@ -315,9 +315,29 @@ def run_monitor(mode: str = 'quick') -> str:
     if (s_list or a_list) and mode == 'signal':
         try:
             sys.path.insert(0, str(BASE/'scripts'))
+            # [感知中枢 2026-11-20 苏摩111] S级推送附加BTC/ETH共振背景
+            try:
+                from brahma_ctx_hub import get_ctx as _gc42, get_push_context as _gpc42
+                _ctx42 = _gc42()
+                _res42 = _ctx42.get('double_resonance', 'NONE')
+                _res_dir42 = _ctx42.get('resonance_direction', 'WAIT')
+                _btc_ctx = _gpc42('BTC')
+                _eth_ctx = _gpc42('ETH')
+                _bg = ''
+                if _res42 in ('STRONG','MODERATE'):
+                    _bg = f'\n【大背景】双标{_res42}共振 方向={_res_dir42}'
+                elif _res42 == 'SPLIT':
+                    _bg = f'\n【大背景】BTC/ETH方向分裂，山寨信号谨慎'
+                if _btc_ctx:
+                    _bg += f'\n{_btc_ctx}'
+                if _eth_ctx and _eth_ctx != _btc_ctx:
+                    _bg += f'\n{_eth_ctx}'
+                if _bg:
+                    result_str = result_str + _bg
+            except Exception: pass
             from push_hub import push_jarvis
             push_jarvis(result_str, priority='P1',
-                       dedup_key=f'monitor42_{int(time.time()//1800)}',  # [修复 2026-10-21] 30min去重
+                       dedup_key=f'monitor42_{int(time.time()//1800)}',
                        dedup_ttl=1800)
         except Exception as e:
             pass
