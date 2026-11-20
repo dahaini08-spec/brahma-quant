@@ -418,6 +418,11 @@ def step0_fetch_all(sym: str) -> dict:
                     _sym_state.write_text(_json_save.dumps(_merged, ensure_ascii=False))
             except Exception as _e:
                 print(f'[WARN] brahma_manual_analysis: analyze重跑失败: {_e}', file=sys.stderr)
+                # [死结3修复 2026-11-20 苏摩111] analyze失败计数+P2告警（原只打stderr，无可见告警）
+                try:
+                    import push_hub as _ph_w1
+                    _ph_w1.push_jarvis(f'⚠️ [P2] {sym} brahma_core重跑失败: {str(_e)[:80]}', priority='P2')
+                except Exception: pass
                 bs = _candidate
     elif _candidate and _state_price > 0 and (_price_dev >= 0.005 or _state_stale):
         # 缓存过期或价格偏差过大 → 实时重算
@@ -446,6 +451,11 @@ def step0_fetch_all(sym: str) -> dict:
         except Exception as _e:
             # [2026-10-05 P0-A fix] _sys_warn已清除
             print(f'[WARN] brahma_manual_analysis: brahma_core.analyze({sym}USDT) 失败: {_e}', file=sys.stderr)
+            # [死结3修复 2026-11-20 苏摩111] analyze失败推送P2告警
+            try:
+                import push_hub as _ph_w2
+                _ph_w2.push_jarvis(f'⚠️ [P2] {sym} brahma_core.analyze失败: {str(_e)[:80]}', priority='P2')
+            except Exception: pass
             bs = _candidate  # 重算失败→退回缓存（过期总比没有好）
     else:
         # state文件不存在 → 实时调用brahma_core
@@ -3364,13 +3374,15 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
     d['zsc'] = zsc  # Z-Score注入主数据字典，供后续输出消费
     _step_gc()
 
-    # [恢复 2026-10-10 苏摩111] council_three_way Groq真实三方投票
-    # Groq 14400次/日免费额度充足，重新启用LLM议会作为参考层
-    council = {'bias':'N/A','reason':'Groq初始化中','action':'WAIT','confidence':'LOW','source':'groq'}
-    # [2026-11-18 苏摩111] council整体超时保护（最多15s，防止LLM阻塞主链）
-    import concurrent.futures as _cf_council
-    def _run_council():
-        from free_llm_client import council_three_way as _c3w
+    # [死结2修复 2026-11-20 苏摩111] council超时15s→加9s，加BRAHMA_NO_LLM开关
+    # 根因：council不影响 final_action（已被 trader_brain 接管），但最多阻塞15s
+    # 修复：9s超时就fallback，节约分析时间；环境变量BRAHMA_NO_LLM=1可全退
+    _council_enabled = not (os.environ.get('BRAHMA_NO_LLM') == '1')
+    council = {'bias':'N/A','reason':'规则兆底','action':'WAIT','confidence':'LOW','source':'rule_fallback'}
+    if _council_enabled:
+        import concurrent.futures as _cf_council
+        def _run_council():
+            from free_llm_client import council_three_way as _c3w
         return _c3w(
             sym=sym, price=d['bs'].get('price', 0),
             regime=d['bs'].get('regime','CHOP_MID'),
@@ -3390,20 +3402,21 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
             macro_bias=str(d['bs'].get('macro_bias','NEUTRAL')),
             fear_greed=int(d['bs'].get('fear_greed',50) or 50),
         )
-    try:
-        with _cf_council.ThreadPoolExecutor(max_workers=1) as _ex_c:
-            _fut_c = _ex_c.submit(_run_council)
-            try:
-                _c3_r = _fut_c.result(timeout=15)  # [2026-11-18 苏摩111] 整体15s硬超时
-                if _c3_r and _c3_r.get('bias'):
-                    council = _c3_r
-                    print(f'[council] ✅ AI议会完成 bias={council.get("bias")}', flush=True)
-            except _cf_council.TimeoutError:
-                print(f'[council] ⚠️ LLM超时15s,规则兖底', flush=True)
-                council = {'bias': str(d['bs'].get('signal_dir','WAIT')), 'reason':'council_timeout_rule_fallback',
-                           'action':'WAIT','confidence':'LOW','source':'timeout_fallback'}
-    except Exception as _ce:
-        council = {'bias':'N/A','reason':f'council_err:{str(_ce)[:30]}','action':'WAIT','confidence':'LOW','source':'err'}
+    if _council_enabled:
+        try:
+            with _cf_council.ThreadPoolExecutor(max_workers=1) as _ex_c:
+                _fut_c = _ex_c.submit(_run_council)
+                try:
+                    _c3_r = _fut_c.result(timeout=9)  # [死结2修复 2026-11-20 苏摩111] 15s→9s
+                    if _c3_r and _c3_r.get('bias'):
+                        council = _c3_r
+                        print(f'[council] ✅ AI议会完成 bias={council.get("bias")}', flush=True)
+                except _cf_council.TimeoutError:
+                    print(f'[council] ⚠️ LLM超时9s,规则兖底', flush=True)
+                    council = {'bias': str(d['bs'].get('signal_dir','WAIT')), 'reason':'council_timeout_rule_fallback',
+                               'action':'WAIT','confidence':'LOW','source':'timeout_fallback'}
+        except Exception as _ce:
+            council = {'bias':'N/A','reason':f'council_err:{str(_ce)[:30]}','action':'WAIT','confidence':'LOW','source':'err'}
 
     # ── trader_brain 6层确定性决策引擎（2026-09-11 苏摩111封印）──
     tb_result = {}
