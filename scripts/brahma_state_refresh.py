@@ -318,10 +318,16 @@ def main():
                         _lags = range(2, 20)
                         _tau = [_np.std(_np.subtract(_prices[lag:], _prices[:-lag])) for lag in _lags]
                         _poly = _np.polyfit(_np.log(_lags), _np.log(_tau), 1)
-                        cleaned['hurst'] = round(float(_poly[0]), 3)
+                        _h_raw = float(_poly[0])
+                        # [P0-B修复 2026-11-20 苏摩111] Hurst截断到0~1有效区间
+                        # 根因: polyfit断甸对高波动市场返回>1，超过正常Hurst范围
+                        cleaned['hurst'] = round(max(0.0, min(1.0, _h_raw)), 3)
                 except Exception as _he:
                     # [BRAHMA-A02 2026-11-09 苏摩111] Hurst计算失败，记录warning但不阻断流程
                     print(f'[state_refresh] WARN hurst calc for {sym}: {_he}', file=sys.stderr)
+            # [P0-B补充 2026-11-20] 旧state缓存的Hurst>1一并截断
+            if cleaned.get('hurst') and float(cleaned.get('hurst') or 0) > 1.0:
+                cleaned['hurst'] = round(min(1.0, float(cleaned['hurst'])), 3)
             # liq_long / liq_short (从liq_density或coinglass获取)
             if not cleaned.get('liq_long'):
                 _liq_cg = (cleaned.get('extra',{}) or {}).get('coinglass',{}) or {}
@@ -694,6 +700,10 @@ def main():
             'near_short_entry_lo','near_short_entry_hi','near_short_sl','near_short_tp',
             'near_short_rr','near_short_source','near_short_condition_score','near_short_ready',
             'bb_1h_lo','bb_1h_mid','bb_1h_hi',
+            # [P0-C修复 2026-11-20 苏摩111] swing/taker/dir字段正式纳入保护列表
+            'swing_high','swing_low','high_24h','low_24h',
+            'taker_1h','taker_4h','taker_15m','dir_1h','dir_4h',
+            'entry_hi','tp1','tp2','tp3',
         }
         for _sym, _state in all_states.items():
             _sym_lower = _sym.replace('USDT', '').lower()
@@ -867,6 +877,55 @@ def main():
                                   ('sl','near_short_sl'),('tp1','near_short_tp'),('rr','near_short_rr')]:
                     _state_copy.setdefault(_fk, _state_copy.get(_nk))
                 _state_copy.setdefault('signal_dir', 'SHORT')
+
+            # ⑦ [P0修复 2026-11-20 苏摩111] v5字段实时补全
+            # 根因: swing_high/swing_low/taker_1h/dir_1h在state_refresh主路径从未写入
+            # 只靠FC_PRESERVE保护(manual_analysis运行后才有)，导致state_refresh单独运行时KEY_MISSING
+            try:
+                _sym7 = _sym if _sym.endswith('USDT') else _sym + 'USDT'
+                import urllib.request as _ur7, ssl as _ssl7, json as _j7
+                _ctx7 = _ssl7.create_default_context(); _ctx7.check_hostname=False; _ctx7.verify_mode=_ssl7.CERT_NONE
+                def _fapi7(url):
+                    return _j7.loads(_ur7.urlopen(url, timeout=5, context=_ctx7).read())
+                _px7 = float(_state_copy.get('price') or 0)
+                # swing_high / swing_low：从1H K线近24根计算
+                if not _state_copy.get('swing_high') or not _state_copy.get('swing_low'):
+                    _kl7 = _fapi7(f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym7}&interval=1h&limit=24')
+                    if _kl7:
+                        _swh7 = max(float(k[2]) for k in _kl7)
+                        _swl7 = min(float(k[3]) for k in _kl7)
+                        _state_copy.setdefault('swing_high', round(_swh7, 4))
+                        _state_copy.setdefault('swing_low',  round(_swl7, 4))
+                        _state_copy.setdefault('high_24h',   round(_swh7, 4))
+                        _state_copy.setdefault('low_24h',    round(_swl7, 4))
+                # taker_1h / dir_1h：从fapi takerlongshortRatio
+                if not _state_copy.get('taker_1h') or not _state_copy.get('dir_1h'):
+                    _tk7 = _fapi7(f'https://fapi.binance.com/futures/data/takerlongshortRatio?symbol={_sym7}&period=5m&limit=12')
+                    if isinstance(_tk7, list) and _tk7:
+                        _tkavg7 = sum(float(x.get('buySellRatio',1)) for x in _tk7) / len(_tk7)
+                        _state_copy.setdefault('taker_1h', round(_tkavg7, 4))
+                        _dir7 = 'BUY_DOMINANT' if _tkavg7 >= 1.0 else 'SELL_DOMINANT'
+                        _state_copy.setdefault('dir_1h', _dir7)
+                # entry_hi / tp1 兜底
+                if not _state_copy.get('entry_hi') and _state_copy.get('entry_lo') and _px7:
+                    _elo7 = float(_state_copy.get('entry_lo') or _px7)
+                    _sig7 = str(_state_copy.get('signal_dir',''))
+                    if 'SHORT' in _sig7:
+                        _state_copy['entry_hi'] = round(_elo7 * 1.005, 4)
+                    elif 'LONG' in _sig7:
+                        _state_copy['entry_hi'] = round(_elo7 * 0.995, 4)
+                if not _state_copy.get('tp1') and _state_copy.get('sl') and _state_copy.get('entry_lo') and _px7:
+                    _elo7 = float(_state_copy.get('entry_lo') or _px7)
+                    _sl7  = float(_state_copy.get('sl') or _px7)
+                    _risk7 = abs(_elo7 - _sl7)
+                    _sig7  = str(_state_copy.get('signal_dir',''))
+                    if _risk7 > 0:
+                        if 'SHORT' in _sig7:
+                            _state_copy['tp1'] = round(_elo7 - _risk7 * 1.5, 4)
+                        elif 'LONG' in _sig7:
+                            _state_copy['tp1'] = round(_elo7 + _risk7 * 1.5, 4)
+            except Exception as _e7:
+                print(f'[state_refresh] WARN ⑦v5补全: {_e7}', file=sys.stderr)
 
                         # [P1-② 2026-11-18 苏摩111] GEX磁铁距离预警
             # 价格在zero_flip附近(<0.5%)=Gamma中性区=禁止开仓，避免反复止损
