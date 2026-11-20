@@ -3377,31 +3377,32 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
     # [死结2修复 2026-11-20 苏摩111] council超时15s→加9s，加BRAHMA_NO_LLM开关
     # 根因：council不影响 final_action（已被 trader_brain 接管），但最多阻塞15s
     # 修复：9s超时就fallback，节约分析时间；环境变量BRAHMA_NO_LLM=1可全退
-    _council_enabled = not (os.environ.get('BRAHMA_NO_LLM') == '1')
+    import os as _os_council
+    _council_enabled = not (_os_council.environ.get('BRAHMA_NO_LLM') == '1')
     council = {'bias':'N/A','reason':'规则兆底','action':'WAIT','confidence':'LOW','source':'rule_fallback'}
     if _council_enabled:
         import concurrent.futures as _cf_council
         def _run_council():
             from free_llm_client import council_three_way as _c3w
-        return _c3w(
-            sym=sym, price=d['bs'].get('price', 0),
-            regime=d['bs'].get('regime','CHOP_MID'),
-            score=float(d['bs'].get('score_final', d['bs'].get('score',0)) or 0),
-            fvg_dir=str(d['bs'].get('fvg_direction','NONE')),
-            fvg_magnet=float(d['bs'].get('fvg_magnet',0) or 0),
-            oi_signal=str(d['bs'].get('oi_direction','NEUTRAL')),
-            sm_signal=str(d['bs'].get('smart_money','NEUTRAL')),
-            big_long=float(d['bs'].get('lsr_big',50) or 50),
-            hurst=float(d['bs'].get('hurst',0.5) or 0.5),
-            kappa=float(d['bs'].get('kappa',0) or 0),
-            harv=float(d['bs'].get('har_rv',0) or 0),
-            entry_lo=float(d['bs'].get('entry_lo',0) or 0),
-            entry_hi=float(d['bs'].get('entry_hi',0) or 0),
-            liq_up=float(d['bs'].get('liq_short',0) or 0),
-            liq_dn=float(d['bs'].get('liq_long',0) or 0),
-            macro_bias=str(d['bs'].get('macro_bias','NEUTRAL')),
-            fear_greed=int(d['bs'].get('fear_greed',50) or 50),
-        )
+            return _c3w(
+                sym=sym, price=d['bs'].get('price', 0),
+                regime=d['bs'].get('regime','CHOP_MID'),
+                score=float(d['bs'].get('score_final', d['bs'].get('score',0)) or 0),
+                fvg_dir=str(d['bs'].get('fvg_direction','NONE')),
+                fvg_magnet=float(d['bs'].get('fvg_magnet',0) or 0),
+                oi_signal=str(d['bs'].get('oi_direction','NEUTRAL')),
+                sm_signal=str(d['bs'].get('smart_money','NEUTRAL')),
+                big_long=float(d['bs'].get('lsr_big',50) or 50),
+                hurst=float(d['bs'].get('hurst',0.5) or 0.5),
+                kappa=float(d['bs'].get('kappa',0) or 0),
+                harv=float(d['bs'].get('har_rv',0) or 0),
+                entry_lo=float(d['bs'].get('entry_lo',0) or 0),
+                entry_hi=float(d['bs'].get('entry_hi',0) or 0),
+                liq_up=float(d['bs'].get('liq_short',0) or 0),
+                liq_dn=float(d['bs'].get('liq_long',0) or 0),
+                macro_bias=str(d['bs'].get('macro_bias','NEUTRAL')),
+                fear_greed=int(d['bs'].get('fear_greed',50) or 50),
+            )
     if _council_enabled:
         try:
             with _cf_council.ThreadPoolExecutor(max_workers=1) as _ex_c:
@@ -4905,7 +4906,25 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
                 'near_short_sl','near_short_tp','near_short_rr','near_short_condition_score',
                 'rf_signal','rf_direction_proba','cvd_signal','gex_magnet_dist_pct',
                 'gex_magnet_too_close','oi_direction','oi_build_rate','align_count',
-                'cf_action','step11_verdict']
+                'cf_action','step11_verdict',
+                # [P1修复 2026-11-20 苏摩111] 补全50个state_refresh计算的P3技术指标字段
+                # 根因: Fix-C写入时setdefault忽略了这些字段，导致macd_1h/ema_xxx等在_ma版本为None
+                'score','valid_signal','scoring_version',
+                '_oi_quadrant','ob_1h_bull','ob_1h_bear','ob_4h_bull','ob_4h_bear',
+                'dir_1h','dir_4h','taker_1h','taker_4h','taker_signal',
+                'swing_high','swing_low','high_24h','low_24h',
+                'lsr_big_pos','lsr_big_chg','lsr_big',
+                'oi_build_rate','oi_build_accelerating','oi_trend','oi_shock_count_4h',
+                'ema_8_1h','ema_21_1h','bb_width',
+                'macd_line_4h','macd_hist_4h','macd_signal_4h',
+                'fangcang_rsi_adj','fangcang_rsi_note','fangcang_trap',
+                'htf_score_addon','timing_badge',
+                'liq_wall','liq_pool','fr_now','fc_signal',
+                'taker_signal','cvd_4h','cvd_dir_4h',
+                'rsi_divergence_type','rsi_divergence_flag','rsi_divergence_note',
+                'rf_oob_r2','rf_band_90_lo','rf_band_90_hi','rf_confidence','rf_direction_proba',
+                'trend_day_score','lsr_signal','oi_signal',
+                ]
                 for _p3k in _p3_preserve:
                     if _p3k in _prev_state and _prev_state[_p3k] not in (None, 0, 0.0, ''):
                         _sync_state.setdefault(_p3k, _prev_state[_p3k])

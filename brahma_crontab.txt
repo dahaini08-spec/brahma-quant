@@ -424,3 +424,6 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 */5 * * * * pgrep -x fcc-server > /dev/null || (export PATH="$PATH:/root/.local/bin" && fcc-server >> /tmp/fcc-server.log 2>&1 &)
 
 */30 * * * * cd /root/.openclaw/workspace/trading-system && timeout 20 python3 scripts/data_freshness_guard.py >> logs/freshness_guard.log 2>&1  # [2026-11-17 苏摩111] 数据过期告警
+
+# [P0修复 2026-11-20 苏摩111] CVD/liq实时刷新 — 每20分钟，错峰:02/:22/:42
+2,22,42 * * * * cd /root/.openclaw/workspace/trading-system && timeout 25 python3 scripts/gex_cvd_refresh.py --symbols BTC ETH >> logs/gex_cvd_refresh.log 2>&1
