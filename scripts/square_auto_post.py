@@ -276,7 +276,7 @@ def run(syms: list, dry_run: bool = False) -> None:
                 print(f'[{sym}] 信号包SSOT命中(≤2h新鲜)，跳过重复分析', flush=True)
                 # [2026-09-30 苏摩111 价格串币bug根修] SSOT包=全文，必须切出单币段再parse
                 # 根因：直接parse全文→两sym共用同一dict（正则全文first-match=ETH数字覆盖BTC）→BTC用ETH价位发布
-                seg = _extract_sym_segment(_fresh_out, sym) if _fresh_out else ''
+                seg = _extract_sym_segment(globals().get('_fresh_out', ''), sym) if globals().get('_fresh_out') else ''
                 if seg:
                     analysis_by_sym[sym] = parse_analysis_output(seg)
                 else:

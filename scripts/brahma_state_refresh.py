@@ -170,41 +170,45 @@ def main():
             _latest_f = BASE / 'data' / 'auto_analysis_latest.json'
             _skip_brahma_core = False
             r = {}
-            if _latest_f.exists():
-                _latest_age = _t_ssot.time() - float(_os_ssot.path.getmtime(str(_latest_f)))
-                if _latest_age < 7200:  # 2h内有效
-                    try:
-                        _latest_d = _jf.loads(_latest_f.read_text())
-                        # 从 ssot_signals 或 full_reports 找当前标的
-                        _sym_key = sym.replace('USDT','').upper()
-                        _fr = _latest_d.get('full_reports', {})
-                        _ss = _latest_d.get('ssot_signals', [])
-                        _ma_score = 0
-                        _ma_regime = ''
-                        # ssot_signals 优先
-                        if isinstance(_ss, list):
-                            for _s in _ss:
-                                if isinstance(_s, dict) and _s.get('symbol','').upper().startswith(_sym_key):
-                                    _ma_score = float(_s.get('score',0) or 0)
-                                    _ma_regime = _s.get('regime','')
-                                    break
-                        # state_btc 回填字段（Step1已写入）
-                        if _fb_file.exists():
-                            _st_now = _jf.loads(_fb_file.read_text())
-                            _st_score = float(_st_now.get('score_final',0) or _st_now.get('score',0) or 0)
-                            _st_regime = _st_now.get('regime','')
-                            if _st_score >= 80:
-                                _ma_score = _st_score
-                                _ma_regime = _st_regime or _ma_regime
-                        if _ma_score >= 80:
-                            # 构造最小 r 结构，brahma_core只补充r没有的字段
-                            r = {'score_final': _ma_score, 'score': _ma_score,
-                                 'regime': _ma_regime or 'CHOP_MID'}
-                            _skip_brahma_core = False  # 仍跑brahma_core补充smc/hurst等字段，但score不覆盖
-                            import sys as _sys_ssot
-                            print(f'[state_refresh] {sym} SSOT快速通道: score={_ma_score:.0f} regime={_ma_regime}', file=_sys_ssot.stderr)
-                    except Exception as _ssot_e:
-                        pass  # 失败则走原始路径
+            # [P1-A BugFix 2026-11-20 苏摩111] SSOT保护扩展：不再依赖auto_analysis新鲜度
+            # 根因：SSOT通道只在auto_analysis<2h时生效，过期后score=8.8进来→骤降133→60
+            # 修复：先读state_btc已有高分（方案C Step1回填），只要state有>=80分就保护
+            #       auto_analysis新鲜时额外补充regime；无论如何state高分优先
+            try:
+                _ma_score = 0
+                _ma_regime = ''
+                # 优先1: state_btc 回填字段（方案C Step1写入，最实时）
+                if _fb_file.exists():
+                    _st_now = _jf.loads(_fb_file.read_text())
+                    _st_score = float(_st_now.get('score_final',0) or _st_now.get('score',0) or 0)
+                    _st_regime = _st_now.get('regime','')
+                    if _st_score >= 80:
+                        _ma_score = _st_score
+                        _ma_regime = _st_regime
+                # 优先2: auto_analysis_latest < 4h 时额外验证（允许更长窗口）
+                if _latest_f.exists():
+                    _latest_age = _t_ssot.time() - float(_os_ssot.path.getmtime(str(_latest_f)))
+                    if _latest_age < 14400:  # 4h内有效（原2h太严格）
+                        try:
+                            _latest_d = _jf.loads(_latest_f.read_text())
+                            _sym_key = sym.replace('USDT','').upper()
+                            _ss = _latest_d.get('ssot_signals', [])
+                            if isinstance(_ss, list):
+                                for _s in _ss:
+                                    if isinstance(_s, dict) and _s.get('symbol','').upper().startswith(_sym_key):
+                                        _la_score = float(_s.get('score',0) or 0)
+                                        if _la_score > _ma_score:  # 取更高分
+                                            _ma_score = _la_score
+                                            _ma_regime = _s.get('regime','') or _ma_regime
+                                        break
+                        except Exception: pass
+                if _ma_score >= 80:
+                    r = {'score_final': _ma_score, 'score': _ma_score,
+                         'regime': _ma_regime or 'CHOP_MID'}
+                    import sys as _sys_ssot
+                    print(f'[state_refresh] {sym} SSOT保护: score={_ma_score:.0f} regime={_ma_regime}', file=_sys_ssot.stderr)
+            except Exception as _ssot_e:
+                pass  # 失败则走原始路径
             try:
                 with _cf.ThreadPoolExecutor(max_workers=1) as _exe:
                     _fut = _exe.submit(analyze, sym)
@@ -1121,12 +1125,22 @@ def main():
                             _near_sl       = round(_best[2], 1)
                             _near_tp       = round(_best[3], 1)
                             _near_rr       = round(abs(_near_entry_lo - _near_tp) / (abs(_near_sl - _near_entry_lo) + 1e-9), 2)
-                            _state_copy['near_short_entry_lo']   = _near_entry_lo
-                            _state_copy['near_short_entry_hi']   = _near_entry_hi
-                            _state_copy['near_short_sl']         = _near_sl
-                            _state_copy['near_short_tp']         = _near_tp
-                            _state_copy['near_short_rr']         = _near_rr
-                            _state_copy['near_short_source']     = _best[0]
+                            # [P1-B BugFix 2026-11-20 苏摩111] 挂单区稳定性保护
+                            # 根因：每次state_refresh重算near_short，价格微波动导致挂单区漂移$1,719
+                            # 修复：新值与旧值偏差<1.5%时保留旧值，防止连续推送矛盾信号
+                            _old_ns_lo = float(_state_copy.get('near_short_entry_lo') or 0)
+                            _ns_changed = True
+                            if _old_ns_lo > 0 and _near_entry_lo > 0:
+                                _ns_drift = abs(_near_entry_lo - _old_ns_lo) / _old_ns_lo
+                                if _ns_drift < 0.015:  # 偏差<1.5%保留旧值
+                                    _ns_changed = False
+                            if _ns_changed:
+                                _state_copy['near_short_entry_lo']   = _near_entry_lo
+                                _state_copy['near_short_entry_hi']   = _near_entry_hi
+                                _state_copy['near_short_sl']         = _near_sl
+                                _state_copy['near_short_tp']         = _near_tp
+                                _state_copy['near_short_rr']         = _near_rr
+                                _state_copy['near_short_source']     = _best[0]
                             # 触发条件评分（0-100）[FIX3 2026-11-18] 实时读取关键指标
                             _cond_score = 0
                             # LSR: 实时从fapi拿ratio（state.lsr是retail%不是ratio）
