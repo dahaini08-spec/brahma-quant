@@ -484,45 +484,58 @@ def sense_btc_eth() -> list[dict]:
 
 
 def _read_latest_vip(sym: str) -> str:
-    """从 liq_heatmap + brahma_state 读精确VIP关键点位
-    [Fix 2026-10-01] auto_analysis_latest只存文本，改读结构化state文件
+    """从 state_btc/eth（near_short优先）+ liq_heatmap 读精确VIP关键点位
+    [Fix 2026-11-20 苏摩111] 优先读 state.near_short，不再依赖 liq_heatmap 更新
+    根因：ETH near_short=None时 liq_heatmap 格式变化导致永远返回fallback文字
     """
     try:
         sym_lower = sym.lower()
-        price_now, regime, liq_short, liq_long = 0.0, 'CHOP_MID', 0.0, 0.0
+        price_now = 0.0
         state_file = DATA / f'brahma_state_{sym_lower}.json'
+        bs = {}
         if state_file.exists():
             bs = json.loads(state_file.read_text())
-            price_now = float(bs.get('price', 0))
-            regime    = bs.get('regime', 'CHOP_MID')
+            price_now = float(bs.get('price', 0) or 0)
+
+        # 优先1：state.near_short（最准确）
+        ns_lo = float(bs.get('near_short_entry_lo', 0) or 0)
+        ns_sl = float(bs.get('near_short_sl', 0) or 0)
+        ns_rr = float(bs.get('near_short_rr', 0) or 0)
+        ns_tp = float(bs.get('near_short_tp', 0) or 0)
+        gex = float(bs.get('gex_magnet_dist_pct', 0) or 0)
+        gex_s = 'GEX✅' if gex >= 0.5 else f'GEX⛔{gex:.2f}%'
+        if ns_lo > 0:
+            tp_s = f'TP ${ns_tp:,.0f}' if ns_tp > 0 else ''
+            return (
+                f'🔴 空单区 ${ns_lo:,.0f}  SL ${ns_sl:,.0f}  RR{ns_rr:.1f}  {tp_s}\n'
+                f'现价=${price_now:,.0f} | {gex_s}'
+            )
+
+        # 优先2：liq_heatmap 计算（state无near_short时）
+        liq_short, liq_long = 0.0, 0.0
         liq_file = DATA / f'liq_heatmap_{sym_lower}usdt.json'
         if liq_file.exists():
             ld = json.loads(liq_file.read_text())
             if not price_now:
-                price_now = float(ld.get('price', 0))
+                price_now = float(ld.get('price', 0) or 0)
             liq_short = float(ld.get('nearest_short_liq', 0) or 0)
             liq_long  = float(ld.get('nearest_long_liq', 0) or 0)
+
+        # 兜底：用价格估算
         if liq_short <= 0 and price_now > 0:
             liq_short = round(price_now * 1.02, 1)
             liq_long  = round(price_now * 0.98, 1)
+
         if liq_short > 0:
             entry_s_lo = round(liq_short * 0.995, 1)
-            entry_l_hi = round(liq_long  * 1.005, 1)
-            sl_s = round(liq_short * 1.02, 1)
-            sl_l = round(liq_long  * 0.98, 1)
-            # TP: 空单TP=支撑池 / 多单TP=止损墙
-            tp_short = liq_long   # 空单目标 = 下方支撑池（多头止损集中区）
-            tp_long  = liq_short  # 多单目标 = 上方止损墙（空头止损集中区）
+            sl_s = round(liq_short * 1.012, 1)
             return (
-                f'🔴 空单区 ${entry_s_lo:,.1f}~${liq_short:,.1f}'
-                f'  SL ${sl_s:,.1f} | TP ${tp_short:,.1f}\n'
-                f'🟢 多单区 ${liq_long:,.1f}~${entry_l_hi:,.1f}'
-                f'  SL ${sl_l:,.1f} | TP ${tp_long:,.1f}\n'
-                f'现价=${price_now:,.1f} | H={hurst:.3f}'
+                f'🔴 空单区 ${entry_s_lo:,.0f}~${liq_short:,.0f}  SL ${sl_s:,.0f}\n'
+                f'🟢 多单区 ${liq_long:,.0f}  现价=${price_now:,.0f} | {gex_s}'
             )
     except Exception:
-        pass  # [WARN] structure_sentinel: silent
-    return '（state待刷新，发 `分析BTC` 获取最新）'
+        pass
+    return '（waiting for state_refresh）'
 
 
 def _quick_three_party(sym: str, dim: str, price: float) -> str:
