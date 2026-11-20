@@ -62,6 +62,79 @@ def get_ctx() -> dict:
     """读取感知上下文，不存在返回空dict（安全降级）"""
     return _atomic_read()
 
+def quick_refresh():
+    """
+    轻量实时刷新（<50ms）— 只更新高频变动字段：iron/gex/score/price/cf_action
+    由 should_push / get_push_context 在推送前自动调用（代替依赖state_refresh周期）
+    根治：ctx永远落后于state的根因 — ctx只在state_refresh(1h)时刷新
+    """
+    ctx = _atomic_read()
+    if not ctx:
+        return  # ctx不存在，等 refresh_ctx 完整初始化
+
+    # 检查上次quick_refresh时间（≥1min才重新读state，防止每次push都读文件）
+    last_qr = float(ctx.get('_quick_refresh_ts', 0) or 0)
+    if time.time() - last_qr < 60:  # 60s内不重复
+        return
+
+    patch = {'_quick_refresh_ts': time.time()}
+    try:
+        import json as _j
+        # 读 iron_rule_state（最新铁律）
+        iron_f = BASE / 'data' / 'iron_rule_state.json'
+        if iron_f.exists():
+            iron = _j.loads(iron_f.read_text())
+            for sym in ['btc', 'eth']:
+                iron_d = iron.get(sym.upper(), {})
+                if iron_d:
+                    patch[f'iron_short_{sym}'] = int(iron_d.get('n', 0) or 0)
+
+        # 读 state_btc/eth（最新score/gex/cf/price）
+        for sym in ['btc', 'eth']:
+            sf = BASE / 'data' / f'brahma_state_{sym}.json'
+            if sf.exists():
+                st = _j.loads(sf.read_text())
+                score = float(st.get('score_final', 0) or st.get('score', 0) or 0)
+                if score > 0:
+                    patch[f'score_{sym}'] = score
+                gex = float(st.get('gex_magnet_dist_pct', 0) or 0)
+                patch[f'gex_ok_{sym}'] = gex >= 0.5
+                patch[f'gex_dist_{sym}'] = gex
+                cf = st.get('cf_action', '')
+                if cf:
+                    patch[f'cf_action_{sym}'] = cf
+                px = float(st.get('price', 0) or 0)
+                if px > 0:
+                    patch[f'price_{sym}'] = px
+                ns = float(st.get('near_short_entry_lo', 0) or 0)
+                if ns > 0:
+                    patch[f'near_short_lo_{sym}'] = ns
+                    patch[f'near_short_ready_{sym}'] = bool(st.get('near_short_ready', False))
+
+        # 重新计算双标共振
+        cf_btc = patch.get('cf_action_btc', ctx.get('cf_action_btc', 'WAIT'))
+        cf_eth = patch.get('cf_action_eth', ctx.get('cf_action_eth', 'WAIT'))
+        score_btc = patch.get('score_btc', ctx.get('score_btc', 0))
+        score_eth = patch.get('score_eth', ctx.get('score_eth', 0))
+        if cf_btc == cf_eth and 'ENTER' in str(cf_btc):
+            if score_btc >= 100 and score_eth >= 100:
+                patch['double_resonance'] = 'STRONG'
+            elif score_btc >= 80 and score_eth >= 80:
+                patch['double_resonance'] = 'MODERATE'
+            else:
+                patch['double_resonance'] = 'WEAK'
+        elif 'ENTER' in str(cf_btc) or 'ENTER' in str(cf_eth):
+            patch['double_resonance'] = 'SPLIT'
+        else:
+            patch['double_resonance'] = 'NONE'
+        patch['resonance_direction'] = 'SHORT' if 'SHORT' in str(cf_btc) else ('LONG' if 'LONG' in str(cf_btc) else 'WAIT')
+
+    except Exception:
+        pass  # quick_refresh失败不阻塞推送
+
+    ctx.update(patch)
+    _atomic_write(ctx)
+
 def update_ctx(patch: dict):
     """原子更新ctx字段（合并，不覆盖整体）"""
     ctx = _atomic_read()
@@ -177,6 +250,7 @@ def refresh_ctx():
     print(f'[brahma_ctx] 感知中枢刷新: BTC={cf_btc}({score_btc:.0f}) ETH={cf_eth}({score_eth:.0f}) 共振={resonance} 持仓={ctx.get("has_position")} GEX_BTC={gex_btc} GEX_ETH={gex_eth}')
 
 def should_push(sym: str, direction: str, source: str) -> tuple:
+    quick_refresh()  # 推送前实时刷新ctx（60s内幂等）
     """
     全局感知判断：是否允许该任务推送。
     返回 (allow: bool, reason: str)
@@ -222,6 +296,7 @@ def should_push(sym: str, direction: str, source: str) -> tuple:
     return True, f'允许 score={score:.0f} gex_ok={gex_ok}{gex_note}{res_note}'
 
 def get_push_context(sym: str) -> str:
+    quick_refresh()  # 推送前实时刷新ctx
     """
     返回一行给推送消息附加的感知上下文摘要。
     供各推送脚本在推送末尾附加，让苏摩看到全局状态。

@@ -1863,6 +1863,31 @@ def _inject_gex_to_state():
             if ng:
                 state['gex_net'] = float(ng)
                 changed = True
+            # [根治2 2026-11-20 苏摩111] ETH near_short=None时用liq_short兜底
+            # 根因：P0-A BB收窄条件不满足→near_short=None→所有推送无法给入场价
+            # 修复：liq_short有值且near_short=None时，自动从liq生成合理入场区
+            try:
+                _ns_lo = float(state.get('near_short_entry_lo', 0) or 0)
+                _liq_s = float(state.get('liq_short', 0) or 0)
+                _px_fb = float(state.get('price', 0) or 0)
+                if _ns_lo <= 0 and _liq_s > 0 and _px_fb > 0:
+                    # 从清算位反推入场区（清算位×0.995~1.0）
+                    _fb_lo = round(_liq_s * 0.998, 1)
+                    _fb_hi = round(_liq_s * 1.002, 1)
+                    _fb_sl = round(_liq_s * 1.015, 1)  # SL=清算位上方1.5%
+                    _liq_l = float(state.get('liq_long', 0) or 0)
+                    _fb_tp = round(_liq_l, 1) if _liq_l > 0 else round(_px_fb * 0.97, 1)
+                    _fb_rr = round(abs(_fb_lo - _fb_tp) / max(abs(_fb_sl - _fb_lo), 1), 2)
+                    state.setdefault('near_short_entry_lo', _fb_lo)
+                    state.setdefault('near_short_entry_hi', _fb_hi)
+                    state.setdefault('near_short_sl', _fb_sl)
+                    state.setdefault('near_short_tp', _fb_tp)
+                    state.setdefault('near_short_rr', _fb_rr)
+                    state.setdefault('near_short_source', 'liq_fallback')
+                    changed = True
+                    print(f'[gex_inject] near_short兜底: lo={_fb_lo} sl={_fb_sl} rr={_fb_rr}', file=__import__('sys').stderr)
+            except Exception: pass
+
             if changed:
                 # [P0-C v3 2026-10-27 苏摩111] 写入前确保score_final=confluence.score
                 _cs = float(state.get('confluence',{}).get('score',0) if isinstance(state.get('confluence'),dict) else 0)
