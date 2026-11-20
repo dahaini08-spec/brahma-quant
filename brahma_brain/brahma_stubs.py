@@ -30,3 +30,19 @@ class VeteranRulesEngine(_Stub): pass       # 老兵规则引擎
 def analyze(*a, **kw): return {}
 def decide(*a, **kw): return {}
 def run(*a, **kw): return {}
+
+# [BugFix 2026-11-20 苏摩111] 消除模块级函数WARN
+# 根因：brahma_core_*_inject.py 用 from module import func_name 导入，
+# 存根模块只有类没有模块级函数 → ImportError WARN
+# 修复：添加所有被 import 的函数名为存根
+def query_similar_memory(*a, **kw): return {}   # loss_memory_engine
+def compute_ssi(*a, **kw): return {}            # ssi_engine
+def get_gate(*a, **kw): return {}               # cross_asset_gate
+def get_extreme_risk_note(*a, **kw): return {}  # brahma_experience_engine
+def should_ambuscade(*a, **kw): return {}       # ambuscade_engine
+def emit_analysis_done(*a, **kw): return {}     # nerve_bus_writer
+def get_ensemble_score(*a, **kw): return {}     # ensemble_engine
+def generate_trade_narrative(*a, **kw): return {}  # trade_narrative_engine
+def trace_dim(*a, **kw): return {}              # dim_trace_writer
+def apply_asset_routing(*a, **kw): return {}   # universal_asset_router
+def query_similar(*a, **kw): return {}          # exp_payloads_query

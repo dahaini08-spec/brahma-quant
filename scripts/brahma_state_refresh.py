@@ -1791,6 +1791,13 @@ def _inject_gex_to_state():
                 state['gex_zero_flip'] = zf
                 state['zero_flip']     = zf
                 state['gex_zf']        = zf  # [修复 2026-10-29 苏摩111] 统一字段名
+                # [BugFix 2026-11-20 苏摩111] 同步计算 gex_magnet_dist_pct
+                # 根因：P1-③块在_state_copy路径计算但state写入后没有回填
+                _px_gex = float(state.get('price', 0) or 0)
+                if _px_gex > 0:
+                    _dist_gex = abs(_px_gex - zf) / _px_gex * 100
+                    state['gex_magnet_dist_pct'] = round(_dist_gex, 3)
+                    state['gex_magnet_too_close'] = _dist_gex < 0.5
                 changed = True
             ts = gs.get('top_strikes', {})
             if ts:
@@ -1976,6 +1983,7 @@ def _inject_realtime_fields_to_state():
                 _data = _j.loads(_ur.urlopen(_url, timeout=5, context=_ctx).read())
                 _vals = [float(x['longAccount']) * 100 for x in _data]
                 state['lsr_big'] = round(_vals[-1], 2)
+                state['lsr_big_pos'] = round(_vals[-1], 2)  # [BugFix 2026-11-20 苏摩111] 别名：event_trigger读 lsr_big_pos
                 state['lsr_big_seq'] = [round(v, 2) for v in _vals]
                 state['lsr_big_chg'] = round(_vals[-1] - _vals[0], 2)
             except Exception: pass
