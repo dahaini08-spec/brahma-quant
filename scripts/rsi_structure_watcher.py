@@ -698,12 +698,36 @@ def write_trigger(sym, events, data):
                         print(f"[rsi_watcher] 去重跳过 {_key} (剩余{_remain}min)")
 
                 if _new_events:
-                    ev_lines = '\n'.join([f"  [{e['priority']}] {e['event']}: {e['desc']}" for e in _new_events])
+                    # [优化 2026-11-20 苏摩111] 技术代码→交易员语言，苏摩直接明白操作方向
+                    _EV_LABEL = {
+                        'E1': '动能转空⬇️ RSI从低位反弹至高位后下穿',
+                        'E2': '超买回落⬇️ RSI从高位跌落，空单窗口',
+                        'E3': '上方突破⬆️ 价格突破48H高点，注意假突破',
+                        'E4': '下方破位⬇️ 价格跌破48H低点，空头加速',
+                        'E5': 'BB扩张⚡ 波动率释放，趋势即将选择方向',
+                        'E6': '异常量⚡ 1H成交量>2倍均值，主力介入',
+                        'E7': 'OI剧变⚡ 大额资金进出，警惕方向变化',
+                    }
+                    ev_lines = '\n'.join([f"  🔔 {_EV_LABEL.get(e['event'], e['event'])}" for e in _new_events])
+                    # 附加可操作信息
+                    try:
+                        import json as _jj2
+                        _sf2 = BASE / 'data' / f'brahma_state_{sym.replace("USDT","").lower()}.json'
+                        _st2 = _jj2.loads(_sf2.read_text()) if _sf2.exists() else {}
+                        _ns2 = float(_st2.get('near_short_entry_lo', 0) or 0)
+                        _gx2 = float(_st2.get('gex_magnet_dist_pct', 0) or 0)
+                        _sc2 = float(_st2.get('score_final', 0) or 0)
+                        _action_hint = f"空单区 ${_ns2:,.0f} | GEX{'✅' if _gx2>=0.5 else '⛔'} score={_sc2:.0f}" if _ns2 > 0 else "等待梵天计算入场区"
+                    except Exception:
+                        _action_hint = "见梵天VIP信号"
                     msg = (
-                        f"🔔 RSI结构事件 · {sym}\n"
-                        f"价格: ${data['px']:,.2f} | RSI_1H={data['rsi_1h']:.1f} | BB={data['bb_width']:.2f}%\n"
+                        f"⚡ 梵天信号  {time.strftime('%H:%M UTC')}\n"
+                        f"{'━'*40}\n"
+                        f"【{sym} ${data['px']:,.0f}】\n"
                         f"{ev_lines}\n"
-                        f"→ 梵天扫描链已启动"
+                        f"RSI_1H={data['rsi_1h']:.0f}  BB={data['bb_width']:.1f}%\n"
+                        f"→ {_action_hint}\n"
+                        f"{'━'*40}"
                     )
                     # [v3.0 2026-10-29 苏摩111] 改走push_hub，经signal_govern仲裁
                     try:

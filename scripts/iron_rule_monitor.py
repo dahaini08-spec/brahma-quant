@@ -55,9 +55,18 @@ def push_alert(msg):
         from push_hub import push_jarvis
         push_jarvis(msg, priority='P1')
     except Exception as _pe:
-        # fallback: openclaw CLI
         safe = msg[:300].replace('"', "'")
         os.system(f'openclaw message send --channel jarvis --target 73295708:thread:01a1f316-6c4a-7df5-9074-149a328b0613 --message "{safe}"')
+
+def push_alert_dedup(msg, dedup_key=None):
+    """推送到Jarvis，支持去重key（防ENTER级别刷屏）"""
+    try:
+        sys.path.insert(0, str(BASE / 'scripts'))
+        from push_hub import push_jarvis
+        push_jarvis(msg, priority='P1',
+                    dedup_key=dedup_key, dedup_ttl=1800)  # 30min去重
+    except Exception as _pe:
+        push_alert(msg)
 
 def main():
     now = time.strftime('%H:%M UTC')
@@ -88,15 +97,39 @@ def main():
                 alerts.append(f"  ✅ 铁律4触发: 大户分歧={d['div']:+.1f}pt < -8pt")
             if not p.get('r1') and d['r1']:
                 alerts.append(f"  ✅ 铁律1触发: OI去杠杆 1H={d['oi1h']:+.3f}%")
-        # ENTER级别直接推
+        # ENTER级别直接推（附加入场信息）
         if d['n'] >= 2:
             px_s = f"${d['px']:,.0f}" if sym=='BTC' else f"${d['px']:,.2f}"
-            alerts.append(f"🚨 {sym} {px_s} 铁律{d['n']}/4 ENTER — 梵天预判系统")
+            # [优化 2026-11-20 苏摩111] 附加近短入场区，苏摩直接可操作
+            try:
+                import json as _jj
+                _sf = BASE / 'data' / f'brahma_state_{sym.lower()}.json'
+                _st = _jj.loads(_sf.read_text()) if _sf.exists() else {}
+                _ns_lo = float(_st.get('near_short_entry_lo', 0) or 0)
+                _ns_sl = float(_st.get('near_short_sl', 0) or 0)
+                _ns_rr = float(_st.get('near_short_rr', 0) or 0)
+                _gex = float(_st.get('gex_magnet_dist_pct', 0) or 0)
+                _gex_s = "GEX✅" if _gex >= 0.5 else "GEX⛔"
+                if _ns_lo > 0 and _gex >= 0.5:
+                    alerts.append(f"🚨 {sym} {px_s} 铁律{d['n']}/4 ENTER — 梵天预判系统")
+                    alerts.append(f"   📍 空单区 ${_ns_lo:,.0f}  SL ${_ns_sl:,.0f}  RR{_ns_rr:.1f}  {_gex_s}")
+                elif _ns_lo > 0:
+                    alerts.append(f"🚨 {sym} {px_s} 铁律{d['n']}/4 ENTER — 梵天预判系统")
+                    alerts.append(f"   📍 空单区 ${_ns_lo:,.0f}  {_gex_s}封禁，等解禁入场")
+                else:
+                    alerts.append(f"🚨 {sym} {px_s} 铁律{d['n']}/4 ENTER — 等待near_short信号")
+            except Exception:
+                alerts.append(f"🚨 {sym} {px_s} 铁律{d['n']}/4 ENTER — 梵天预判系统")
 
     if alerts:
         msg = f"梵天铁律监控 | {now}\n" + "\n".join(alerts)
+        # [BugFix 2026-11-20 苏摩111] ENTER级别加去重（30min窗口）防刷屏
+        # 旧逻辑：n≥2时每次运行都append ENTER告警 → 15min×24h=96条
+        # 新逻辑：n≥2 ENTER使用dedup_key，30min内不重复推送
+        _enter_syms = [s for s in cur if cur[s].get('n', 0) >= 2]
+        _dedup_key = f"iron_enter_{'_'.join(sorted(_enter_syms))}_{int(time.time()//1800)}" if _enter_syms else None
         print(msg)
-        push_alert(msg)
+        push_alert_dedup(msg, dedup_key=_dedup_key)
     else:
         print(f"[铁律监控] {now} BTC铁律{cur.get('BTC',{}).get('n',0)}/4  ETH铁律{cur.get('ETH',{}).get('n',0)}/4  无变化")
 

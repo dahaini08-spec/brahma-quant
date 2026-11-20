@@ -85,16 +85,34 @@ def run():
         sl_str  = f'止损 ${sl:,.0f}' if sl > 0 else ''
         tp_str  = f'目标 ${tp1:,.0f}' if tp1 > 0 else ''
 
+        # [优化 2026-11-20 苏摩111] 时效过期警示 + GEX状态
+        try:
+            import json as _jj3
+            _sf3 = BASE / 'data' / f'brahma_state_{sym.lower()}.json'
+            _st3 = _jj3.loads(_sf3.read_text()) if _sf3 and Path(_sf3).exists() else {}
+            _gx3 = float(_st3.get('gex_magnet_dist_pct', 0) or 0)
+            _gex_note = "GEX✅ 可入场" if _gx3 >= 0.5 else f"GEX⛔ 封禁 dist={_gx3:.2f}% 暂勿入场"
+        except Exception:
+            _gex_note = ""
+
+        _age_warn = ""
+        if age_min > 60:
+            _age_warn = f"\n⚠️ 分析时效 {age_min:.0f}min，信号可能过期"
+        elif age_min > 30:
+            _age_warn = f"\n⚠️ 分析 {age_min:.0f}min前，建议确认最新信号"
+
+        _sep = '=' * 36
         msg = (
-            f'⚡ VIP入场区触达 | {sym}\n\n'
+            f'⚡ VIP入场区触达 | {sym}\n'
+            f'{_sep}\n'
             f'{sym} ${px:,.2f} {status}\n'
-            f'入场区 ${entry_lo:,}~${entry_hi:,}\n\n'
-            f'📌 {dir_emoji} {dir_txt}立即准备：\n'
-            f'入场 ${entry_lo:,}~${entry_hi:,}\n'
+            f'入场区 ${entry_lo:,}~${entry_hi:,}\n'
         )
         if sl_str or tp_str:
             msg += f'{sl_str}  {tp_str}\n'
-        msg += f'分析时效：{age_min:.0f}min前\n\n🌿 姓赵不宣 | 不是建议'
+        if _gex_note:
+            msg += f'{_gex_note}\n'
+        msg += f'分析时效：{age_min:.0f}min前{_age_warn}\n\n🌿 姓赵不宣 | 不是建议'
 
         alerts.append((key, msg, sym, px, direction))
 

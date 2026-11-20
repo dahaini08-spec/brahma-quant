@@ -1,8 +1,6 @@
 {
-  "last_health_check": 1795164000.2566783,
-  "last_health_alerts": [
-    "🔧 self_heal触发3项修复"
-  ],
+  "last_health_check": 1795165200.4894094,
+  "last_health_alerts": [],
   "last_btc_eth_corr": 0.94,
   "macro_BTC": "BEAR_DEEP",
   "macro_ETH": "BEAR_DEEP",
@@ -15,18 +13,19 @@
   "near_wsupp_ETH": false,
   "last_macro_check": 1795164016.672771,
   "last_smart_check": 1795164016.3337386,
-  "last_weekly_check": 1795164016.6725495,
+  "last_weekly_check": 1795165200.5150144,
   "_test_write": 1793086601.7767353,
   "last_account_sense": 1795164000.2566783,
   "last_self_heal": 1795164000.2566783,
   "last_signal_push_btc": 1794300000.5790179,
   "last_pred_check": 1795164016.3106527,
-  "_heartbeat_count": 96,
+  "_heartbeat_count": 97,
   "last_heatmap": 1795164016.6729116,
   "last_deep_health": 1795164000.2566783,
   "last_signal_push_eth": 1794300000.5790179,
   "daily_report_20261029": true,
   "daily_report_20261030": true,
-  "_last_event_bus_ts": 1795164017.4169676,
-  "daily_report_20261110": true
+  "_last_event_bus_ts": 1795165201.390997,
+  "daily_report_20261110": true,
+  "daily_report_20261120": true
 }
