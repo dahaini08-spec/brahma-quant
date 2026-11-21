@@ -1,29 +1,32 @@
 #!/usr/bin/env python3
 """
-brahma_read_analysis.py — 梵天唯一分析读取路径
+brahma_read_analysis.py — 梵天唯一分析读取路径 v2.0
 [设计院封印 2026-11-21 苏摩111]
 
-职责：
-  1. 从 auto_analysis_latest.json + brahma_state_{sym}.json 读取主链结果
-  2. 格式化输出 VIP策略卡片（唯一输出格式）
-  3. 若缓存过期(>3h)，提示需要重跑主链
-
-禁止：
-  × 手写临时计算脚本分析BTC/ETH
-  × 直接调用fapi计算RSI/MACD等（应读state）
-  × 多条路径输出不同格式
+4种标准输出模式（AI一律调此函数，不即兴发挥）：
+  --vip       VIP策略卡片（默认）
+  --full      12步骤完整分析
+  --children  儿童画价格结构图
+  --audit     深度审核（数据一致性+铁律验证）
 
 用法:
-  python3 scripts/brahma_read_analysis.py              # 双标
-  python3 scripts/brahma_read_analysis.py --sym BTC    # 单标
-  python3 scripts/brahma_read_analysis.py --sym BTC ETH --vip  # 仅VIP格式
+  python3 scripts/brahma_read_analysis.py                    # VIP双标
+  python3 scripts/brahma_read_analysis.py --sym BTC --full   # BTC完整12步
+  python3 scripts/brahma_read_analysis.py --children         # 儿童画
+  python3 scripts/brahma_read_analysis.py --audit            # 深度审核
+
+禁止:
+  × 手写临时脚本计算RSI/MACD
+  × 多路径即兴输出
+  × 直接调fapi绕过主链缓存
 """
 import json, time, sys, argparse
 from pathlib import Path
 
-WORKDIR = Path(__file__).parent.parent
-MAX_AGE_H = 3.0  # 超过3h认为过期
+WORKDIR  = Path(__file__).parent.parent
+MAX_AGE_H = 3.0
 
+# ══ 数据加载 ══════════════════════════════════════════════
 def load_state(sym: str) -> dict:
     p = WORKDIR / f'data/brahma_state_{sym.lower()}.json'
     return json.loads(p.read_text()) if p.exists() else {}
@@ -32,207 +35,371 @@ def load_aa() -> dict:
     p = WORKDIR / 'data/auto_analysis_latest.json'
     return json.loads(p.read_text()) if p.exists() else {}
 
-def fmt_price(v, digits=0):
+def gf(st, *keys, default=None):
+    """get field，跳过None/空/0"""
+    for k in keys:
+        v = st.get(k)
+        if v not in (None, '', 0, 0.0, 'None', '?'):
+            return v
+    return default
+
+def fp(v, digits=0):
+    """format price"""
     if v is None or v == 0: return 'N/A'
     return f'${float(v):,.{digits}f}'
 
-def get_field(st, *keys, default=None):
-    for k in keys:
-        v = st.get(k)
-        if v not in (None, '', 0, 0.0, 'None'): return v
-    return default
-
-def analyze_sym(sym: str, st: dict, aa: dict, aa_age_h: float) -> dict:
-    """从state+aa提取结构化信号，不做任何计算"""
+# ══ 核心数据提取 ══════════════════════════════════════════
+def extract(sym: str, st: dict, steps: dict, aa_age_h: float) -> dict:
     sym = sym.upper()
-    steps = aa.get('cycles', {}).get(sym, {}).get('steps', {})
-    fr    = aa.get('full_reports', {}).get(sym, '')
-
-    # 核心信号
-    score   = get_field(st, 'score_final', 'score', default=0)
-    cf      = get_field(st, 'cf_action', default='WAIT')
-    s11     = get_field(st, 'step11_verdict', default='WAIT')
-    rf      = get_field(st, 'rf_signal', default='?')
-    rfp     = float(get_field(st, 'rf_direction_proba', default=0) or 0)
-    regime  = get_field(st, 'regime', default='?')
-    dharma  = st.get('dharma_nodes', {}) or {}
+    px      = float(gf(st,'price',default=0) or 0)
+    score   = gf(st,'score_final','score', default=0)
+    cf      = gf(st,'cf_action', default='WAIT')
+    s11v    = gf(st,'step11_verdict', default='WAIT')
+    rf      = gf(st,'rf_signal', default='?')
+    rfp     = float(gf(st,'rf_direction_proba',default=0) or 0)
+    regime  = gf(st,'regime', default='?')
+    dharma  = st.get('dharma_nodes',{}) or {}
     nodes   = dharma.get('nodes_pass', 0)
-    verdict = dharma.get('verdict', '?')
-
-    # 价格结构
-    price   = float(get_field(st, 'price', default=0) or 0)
-    gex     = float(get_field(st, 'gex_magnet_dist_pct', default=0) or 0)
-    zf      = float(get_field(st, 'zero_flip', default=0) or 0)
-    hurst   = float(get_field(st, 'hurst', default=0) or 0)
-    rsi_1h  = float(get_field(st, 'rsi_1h', default=0) or 0)
-    rsi_1d  = float(get_field(st, 'rsi_1d', default=0) or 0)
-    stk     = float(get_field(st, 'stochrsi_k_1h', default=0) or 0)
-    mh1     = float(get_field(st, 'macd_hist_1h', default=0) or 0)
-    mh4     = float(get_field(st, 'macd_hist_4h', default=0) or 0)
-    cvd     = get_field(st, 'cvd_signal', default='?')
-    cvd1    = float(get_field(st, 'cvd_1h', default=0) or 0)
-    oi_dir  = get_field(st, 'oi_direction', default='?')
-    atr_1h  = float(get_field(st, 'atr_1h', default=0) or 0)
-    fvg1    = get_field(st, 'fvg_1h', default='?')
-    fvg4    = get_field(st, 'fvg_4h', default='?')
-    fvgm    = float(get_field(st, 'fvg_1h_magnet', 'fvg_4h_magnet', default=0) or 0)
-
-    # 策略参数
-    ns_lo   = float(get_field(st, 'near_short_entry_lo', 'entry_lo', default=0) or 0)
-    ns_hi   = float(get_field(st, 'near_short_entry_hi', 'entry_hi', default=ns_lo*1.002) or ns_lo*1.002)
-    ns_sl   = float(get_field(st, 'near_short_sl', 'sl', default=0) or 0)
-    ns_tp   = float(get_field(st, 'near_short_tp', 'tp1', default=0) or 0)
-    ns_tp2  = float(get_field(st, 'near_short_tp2', default=0) or 0)
-    ns_rr   = float(get_field(st, 'near_short_rr', 'rr', default=0) or 0)
+    gex     = float(gf(st,'gex_magnet_dist_pct',default=0) or 0)
+    zf      = float(gf(st,'zero_flip',default=0) or 0)
+    hurst   = float(gf(st,'hurst',default=0) or 0)
+    rsi_1h  = float(gf(st,'rsi_1h',default=0) or 0)
+    rsi_1d  = float(gf(st,'rsi_1d',default=0) or 0)
+    stk     = float(gf(st,'stochrsi_k_1h',default=0) or 0)
+    mh1     = float(gf(st,'macd_hist_1h',default=0) or 0)
+    mh4     = float(gf(st,'macd_hist_4h',default=0) or 0)
+    cvd     = gf(st,'cvd_signal', default='?')
+    cvd1    = float(gf(st,'cvd_1h',default=0) or 0)
+    oi_dir  = gf(st,'oi_direction', default='?')
+    atr1h   = float(gf(st,'atr_1h',default=0) or 0)
+    fvg1    = gf(st,'fvg_1h', default='NONE')
+    fvg4    = gf(st,'fvg_4h', default='NONE')
+    fvgm    = float(gf(st,'fvg_1h_magnet','fvg_4h_magnet',default=0) or 0)
+    ns_lo   = float(gf(st,'near_short_entry_lo','entry_lo',default=0) or 0)
+    ns_hi   = float(gf(st,'near_short_entry_hi','entry_hi',default=ns_lo*1.002) or ns_lo*1.002)
+    ns_sl   = float(gf(st,'near_short_sl','sl',default=0) or 0)
+    ns_tp   = float(gf(st,'near_short_tp','tp1',default=0) or 0)
+    ns_tp2  = float(gf(st,'near_short_tp2',default=0) or 0)
+    ns_rr   = float(gf(st,'near_short_rr','rr',default=0) or 0)
     ready   = st.get('near_short_ready', False)
-    sl_atr  = round((ns_sl - ns_lo) / atr_1h, 2) if atr_1h > 0 and ns_sl > ns_lo else 0
-    dist    = (ns_lo - price) / price * 100 if ns_lo > 0 and price > 0 else 0
+    sl_atr  = round((ns_sl-ns_lo)/atr1h,2) if atr1h>0 and ns_sl>ns_lo else 0
+    dist    = (ns_lo-px)/px*100 if ns_lo>0 and px>0 else 0
+    rr_calc = round((ns_lo-ns_tp)/(ns_sl-ns_lo),2) if ns_sl>ns_lo and ns_tp>0 else 0
 
-    # 仓位建议（铁律）
-    if gex < 0.5 and nodes < 4:
-        pos_pct = '2%（GEX封禁+达摩不足）'
-        pos_flag = '⛔'
-    elif gex < 0.5:
-        pos_pct = '2.5%（GEX封禁）'
-        pos_flag = '⛔'
-    elif nodes < 4:
-        pos_pct = f'3%（达摩院{nodes}/8）'
-        pos_flag = '⚠️'
-    else:
-        pos_pct = '5%'
-        pos_flag = '✅'
+    # 仓位建议
+    if gex<0.5 and nodes<4:   pos,pflag = '2%（GEX封禁+达摩不足）','⛔'
+    elif gex<0.5:              pos,pflag = '2.5%（GEX封禁）','⛔'
+    elif nodes<4:              pos,pflag = f'3%（达摩院{nodes}/8）','⚠️'
+    else:                      pos,pflag = '5%','✅'
 
-    return {
-        'sym': sym, 'price': price, 'score': score, 'cf': cf, 's11': s11,
-        'rf': rf, 'rfp': rfp, 'regime': regime, 'nodes': nodes, 'verdict': verdict,
-        'gex': gex, 'zf': zf, 'hurst': hurst, 'rsi_1h': rsi_1h, 'rsi_1d': rsi_1d,
-        'stk': stk, 'mh1': mh1, 'mh4': mh4, 'cvd': cvd, 'cvd1': cvd1,
-        'oi_dir': oi_dir, 'atr_1h': atr_1h, 'fvg1': fvg1, 'fvg4': fvg4, 'fvgm': fvgm,
-        'ns_lo': ns_lo, 'ns_hi': ns_hi, 'ns_sl': ns_sl, 'ns_tp': ns_tp,
-        'ns_tp2': ns_tp2, 'ns_rr': ns_rr, 'sl_atr': sl_atr, 'dist': dist,
-        'ready': ready, 'pos_pct': pos_pct, 'pos_flag': pos_flag,
-        'steps_count': len(steps), 'aa_age_h': aa_age_h,
-        'full_report_lines': len(fr.split('\n')) if isinstance(fr, str) else 0,
-    }
+    return dict(
+        sym=sym, px=px, score=score, cf=cf, s11v=s11v, rf=rf, rfp=rfp,
+        regime=regime, nodes=nodes, gex=gex, zf=zf, hurst=hurst,
+        rsi_1h=rsi_1h, rsi_1d=rsi_1d, stk=stk, mh1=mh1, mh4=mh4,
+        cvd=cvd, cvd1=cvd1, oi_dir=oi_dir, atr1h=atr1h,
+        fvg1=fvg1, fvg4=fvg4, fvgm=fvgm,
+        ns_lo=ns_lo, ns_hi=ns_hi, ns_sl=ns_sl, ns_tp=ns_tp,
+        ns_tp2=ns_tp2, ns_rr=ns_rr, sl_atr=sl_atr, dist=dist,
+        rr_calc=rr_calc, ready=ready, pos=pos, pflag=pflag,
+        steps=steps, aa_age_h=aa_age_h,
+    )
 
-def print_full(r: dict, NOW: str):
-    sym   = r['sym']
-    px    = r['price']
-    score = r['score']
+# ══ 模式1: VIP卡片 ════════════════════════════════════════
+def mode_vip(results: list, NOW: str):
+    syms_str = '+'.join(r['sym'] for r in results)
+    print(f"🌿 姓赵不宣 | {syms_str}布局  {NOW}")
+    print("━"*42)
+    for r in results:
+        tp_str = fp(r['ns_tp'],0)
+        if r['ns_tp2']>0: tp_str += f"→{fp(r['ns_tp2'],0)}"
+        print(f"——— {r['sym']} {fp(r['px'],0)} ———")
+        if r['ns_lo']>0:
+            print(f"🔴 空单｜挂单区 {fp(r['ns_lo'],0)}~{fp(r['ns_hi'],0)}")
+            print(f"止损 {fp(r['ns_sl'],0)}｜目标 {tp_str}")
+            print(f"杠杆 5x｜仓位 {r['pos']}  RR={r['ns_rr']:.2f}")
+        else:
+            print(f"⏳ 暂无信号  cf={r['cf']}  score={r['score']}")
+    # 警告
+    warns = set()
+    for r in results:
+        if r['rsi_1d']<15: warns.add(f"RSI 1D={r['rsi_1d']}极度超卖，不追空")
+        if r['gex']<0.5:   warns.add(f"{r['sym']} GEX封禁(dist={r['gex']:.3f}%)")
+        if r['nodes']<4:   warns.add(f"达摩院{r['nodes']}/8，仓位控制")
+    for w in sorted(warns): print(f"⚠️ {w}")
+    sls = [f"{r['sym']}破{fp(r['ns_sl'],0)}" for r in results if r['ns_sl']>0]
+    if sls: print(f"🚫 {' / '.join(sls)} 作废")
+    print("🌿 姓赵不宣 | 不是建议")
 
-    # 超卖警告等级
-    rsi1d = r['rsi_1d']
-    if rsi1d < 15:
-        rsi_warn = f'🚨历史极端超卖({rsi1d})，大反弹风险！绝不追空'
-    elif rsi1d < 30:
-        rsi_warn = f'⚠️超卖({rsi1d})，谨慎追空'
-    else:
-        rsi_warn = f'RSI 1D={rsi1d} 中性区'
+# ══ 模式2: 12步骤完整分析 ═════════════════════════════════
+def mode_full(results: list, NOW: str):
+    for r in results:
+        sym   = r['sym']
+        steps = r['steps']
+        s11_data = steps.get('s11',{})
 
-    # MACD方向
-    if r['mh1'] > 0 and r['mh4'] > 0:
-        macd_desc = '双周期金叉，反弹进行中'
-    elif r['mh1'] > 0:
-        macd_desc = '1H金叉启动，4H仍下行'
-    elif r['mh1'] > -50:
-        macd_desc = '1H接近零轴，随时金叉'
-    else:
-        macd_desc = '双死叉下行，动能未止'
+        print(f"\n{'█'*58}")
+        print(f"  梵天 {sym} 12步骤完整分析  {NOW}  aa={r['aa_age_h']:.1f}h")
+        print(f"{'█'*58}")
 
-    gex_flag  = '✅可入场' if r['gex'] >= 0.5 else f'⛔封禁(ZF=${r["zf"]:,.0f})'
-    dist_desc = f'距离{r["dist"]:+.1f}%' if r['ns_lo'] > 0 else '无策略'
-    atr_flag  = f'{r["sl_atr"]:.2f}×ATR {"✅" if r["sl_atr"]>=1.5 else "⚠️偏小"}' if r['sl_atr'] > 0 else ''
+        # S1
+        s1 = steps.get('s1',{})
+        print(f"\n▌ S1 RSI全周期")
+        rsi_vals = []
+        for tf in ['15m','1h','4h','1d','1w']:
+            v = s1.get(tf,{})
+            rv = v.get('rsi',v.get('value',v)) if isinstance(v,dict) else v
+            rsi_vals.append(f"{tf}={rv}")
+        print(f"  {' | '.join(rsi_vals)}")
+        rsi1d = float(s1.get('1d',{}).get('rsi',r['rsi_1d']) if isinstance(s1.get('1d'),dict) else r['rsi_1d'])
+        if rsi1d<15:   print(f"  🚨 1D极端超卖({rsi1d})，大反弹随时，不追空市价")
+        elif rsi1d<30: print(f"  ⚠️ 1D超卖({rsi1d})，谨慎")
 
-    print(f"""
-{'━'*56}
-  {sym} {fmt_price(px,2)}  {NOW}
-  来源: 梵天主链(aa_age={r['aa_age_h']:.1f}h, steps={r['steps_count']}/12)
-{'━'*56}
-系统信号:
-  体制={r['regime']}  score={score}  Hurst={r['hurst']:.2f}
-  cf={r['cf']}  s11={r['s11']}  RF={r['rf']}({r['rfp']:.0%})
-  达摩院={r['nodes']}/8({r['verdict']})  GEX={r['gex']:.3f}% {gex_flag}
+        # S2 清算地图
+        s2 = steps.get('s2',{})
+        print(f"\n▌ S2 清算地图/主力路径")
+        wall = gf(s2,'wall','liq_wall'); pool = gf(s2,'pool','liq_pool')
+        path = gf(s2,'path','direction','story')
+        if wall: print(f"  清算墙: {fp(wall,0) if isinstance(wall,(int,float)) else wall}")
+        if pool: print(f"  清算池: {fp(pool,0) if isinstance(pool,(int,float)) else pool}")
+        if path: print(f"  主力路径: {str(path)[:80]}")
+        # 从state补充
+        lsr = float(s2.get('lsr_retail',0) or 0)
+        if lsr>0: print(f"  散户LSR={lsr:.2f}  {'极拥挤多头=做空燃料' if lsr>2 else ''}")
 
-动量:
-  RSI 1H={r['rsi_1h']}  1D={rsi1d}  → {rsi_warn}
-  MACD 1H={r['mh1']:+.1f}  4H={r['mh4']:+.1f}  → {macd_desc}
-  StochRSI={r['stk']}  ATR 1H={fmt_price(r['atr_1h'],0)}
+        # S3 OB/EMA
+        s3 = steps.get('s3',{})
+        print(f"\n▌ S3 EMA结构/OB")
+        for ek in ['e7_1h','e20_1h','e50_4h','e200_1d']:
+            v = s3.get(ek)
+            if v: print(f"  {ek}: {fp(v,0)}")
+        ob_bear = s3.get('bear',0); ob_bull = s3.get('bull',0)
+        if ob_bear or ob_bull: print(f"  OB: Bear={ob_bear}个 Bull={ob_bull}个")
 
-筹码:
-  CVD={r['cvd']}({r['cvd1']:+.0f})  OI={r['oi_dir']}
-  FVG 1H={r['fvg1']}  4H={r['fvg4']}  磁铁={fmt_price(r['fvgm'],0)}
+        # S4 MACD
+        s4 = steps.get('s4',{})
+        print(f"\n▌ S4 MACD多周期")
+        for tf in ['1h','4h','1d']:
+            v = s4.get(tf,{})
+            if isinstance(v,dict):
+                h = v.get('h',v.get('hist',v.get('histogram','?')))
+                print(f"  {tf}: hist={h:+.1f}" if isinstance(h,(int,float)) else f"  {tf}: hist={h}")
+        mh1=r['mh1']; mh4=r['mh4']
+        desc = '双金叉反弹' if mh1>0 and mh4>0 else '1H金叉启动' if mh1>0 else '1H接近零轴' if mh1>-20 else '双死叉下行'
+        print(f"  → {desc}")
 
-策略:
-  空单区 {fmt_price(r['ns_lo'],0)}~{fmt_price(r['ns_hi'],0)}
-  SL={fmt_price(r['ns_sl'],0)}  TP={fmt_price(r['ns_tp'],0)}{'→'+fmt_price(r['ns_tp2'],0) if r['ns_tp2']>0 else ''}
-  RR={r['ns_rr']:.2f}  SL={atr_flag}  {dist_desc}  ready={r['ready']}
-  仓位={r['pos_pct']}  {r['pos_flag']}""")
+        # S5 OI
+        s5 = steps.get('s5',{})
+        print(f"\n▌ S5 OI持仓量")
+        for k in ['direction','rate','oi_1h','oi_4h','signal','trend']:
+            v = s5.get(k)
+            if v not in (None,'',0): print(f"  {k}={v}")
+        if not any(s5.get(k) for k in ['direction','rate','oi_1h']):
+            print(f"  OI方向={r['oi_dir']} (来自state)")
 
-def print_vip(results: list, NOW: str):
-    """输出标准VIP格式"""
-    lines = [f"🌿 姓赵不宣 | BTC+ETH布局  {NOW}"]
-    lines.append("━"*40)
+        # S6 筹码/LSR
+        s6 = steps.get('s6',{})
+        print(f"\n▌ S6 筹码/聪明钱")
+        for k in ['lsr_retail','lsr_top','taker_ratio','taker_1h','cvd','signal']:
+            v = s6.get(k)
+            if v not in (None,'',0): print(f"  {k}={v}")
+        if not any(s6.get(k) for k in ['lsr_retail','cvd']):
+            print(f"  CVD={r['cvd']}({r['cvd1']:+.0f})  (来自state)")
+
+        # S7 FVG
+        s7 = steps.get('s7',{})
+        print(f"\n▌ S7 FVG/OB/EQL")
+        fvg_d = s7.get('fvg',{})
+        if isinstance(fvg_d, dict):
+            for k,v in fvg_d.items():
+                if v: print(f"  FVG {k}: {str(v)[:70]}")
+        eql1 = s7.get('eql_1h',{})
+        eql4 = s7.get('eql_4h',{})
+        if isinstance(eql1,dict) and eql1:
+            print(f"  EQL 1H: EQH={fp(eql1.get('eqh_level',0),0)} swept={eql1.get('eqh_swept')} | EQL={fp(eql1.get('eql_level',0),0)} swept={eql1.get('eql_swept')}")
+        choch1 = s7.get('choch_1h',{})
+        if isinstance(choch1,dict) and choch1.get('choch'):
+            print(f"  CHoCH 1H: {choch1.get('choch_type')} @ {fp(choch1.get('choch_level',0),0)}")
+        print(f"  FVG 1H={r['fvg1']}  4H={r['fvg4']}  磁铁={fp(r['fvgm'],0)}")
+
+        # S8 波动率
+        s8 = steps.get('s8',{})
+        print(f"\n▌ S8 波动率/HAR-RV")
+        for k in ['har_rv','rv_1h','rv_4h','hurst','regime_vol','signal']:
+            v = s8.get(k)
+            if v not in (None,'',0): print(f"  {k}={v}")
+        if not any(s8.get(k) for k in ['har_rv','hurst']):
+            print(f"  Hurst={r['hurst']:.2f}  ATR 1H={fp(r['atr1h'],0)}  (来自state)")
+
+        # S9 宏观
+        s9 = steps.get('s9',{})
+        print(f"\n▌ S9 宏观/资金费率")
+        for k in ['fr','fr_signal','macro_bias','btc_dom','signal','fear_greed']:
+            v = s9.get(k)
+            if v not in (None,'',0): print(f"  {k}={v}")
+        if not any(s9.get(k) for k in ['fr','macro_bias']):
+            print(f"  (宏观数据在state中)")
+
+        # S10 GEX
+        s10 = steps.get('s10',{})
+        print(f"\n▌ S10 GEX/期权结构")
+        for k in ['gex_dist','zero_flip','gex_signal','regime','wall','put_wall','call_wall']:
+            v = s10.get(k)
+            if v not in (None,'',0): print(f"  {k}={v}")
+        print(f"  GEX dist={r['gex']:.3f}%  {'✅可入' if r['gex']>=0.5 else '⛔封禁'}  ZeroFlip={fp(r['zf'],0)}")
+
+        # S11 裁判
+        print(f"\n▌ S11 达摩院多维裁判")
+        bear=s11_data.get('bear',0); bull=s11_data.get('bull',0)
+        total=s11_data.get('total',36); bp=s11_data.get('bear_pct',0)
+        bias=s11_data.get('bias','?')
+        print(f"  bear={bear}  bull={bull}  total={total}  bear_pct={bp}%  bias={bias}")
+        if bp>=60:   print(f"  → 强空头共识({bp}%)  ✅可做空")
+        elif bp>=50: print(f"  → 偏空({bp}%)  ⚠️信号偏弱")
+        else:        print(f"  → 多头更强({100-bp}%)  ⚠️不宜做空！")
+        print(f"  cf={r['cf']}  s11={r['s11v']}  score={r['score']}")
+
+        # S12 策略
+        s12 = steps.get('s12',{})
+        print(f"\n▌ S12 VIP策略输出")
+        for k in ['short_dir','short_trigger','short_logic','mid_dir','mid_logic','long_dir','long_logic']:
+            v = s12.get(k)
+            if v and v not in ('WAIT','?',''): print(f"  {k}: {str(v)[:80]}")
+        print(f"\n  ┌ 挂单区 {fp(r['ns_lo'],0)}~{fp(r['ns_hi'],0)}")
+        print(f"  │ SL     {fp(r['ns_sl'],0)}  ({r['sl_atr']:.2f}×ATR {'✅' if r['sl_atr']>=1.5 else '⚠️'})")
+        print(f"  │ TP     {fp(r['ns_tp'],0)}{'→'+fp(r['ns_tp2'],0) if r['ns_tp2']>0 else ''}")
+        print(f"  └ RR={r['ns_rr']:.2f}  仓位={r['pos']} {r['pflag']}  ready={r['ready']}")
+
+# ══ 模式3: 儿童画 ════════════════════════════════════════
+def mode_children(results: list, NOW: str):
+    for r in results:
+        sym = r['sym']
+        px  = r['px']
+        # 价格层级
+        levels = []
+        if r['ns_sl']>0:  levels.append((r['ns_sl'], f"⛔ 止损 {fp(r['ns_sl'],0)}"))
+        if r['ns_hi']>0:  levels.append((r['ns_hi'], f"┐ 挂单上沿 {fp(r['ns_hi'],0)}"))
+        if r['ns_lo']>0:  levels.append((r['ns_lo'], f"┘ 挂单下沿 {fp(r['ns_lo'],0)}"))
+        if px>0:          levels.append((px,          f"◆ 当前价 {fp(px,2)}  ← 在这里"))
+        if r['fvgm']>0:   levels.append((r['fvgm'],  f"▪ FVG磁铁 {fp(r['fvgm'],0)}"))
+        if r['ns_tp']>0:  levels.append((r['ns_tp'],  f"🎯 目标一 {fp(r['ns_tp'],0)}"))
+        if r['ns_tp2']>0: levels.append((r['ns_tp2'], f"🎯 目标二 {fp(r['ns_tp2'],0)}"))
+
+        print(f"\n📊 {sym} 价格结构  {NOW}")
+        print("─"*46)
+        for price, label in sorted(levels, key=lambda x: -x[0]):
+            cur = " ◀◀◀" if "当前价" in label else ""
+            print(f"  {fp(price,0):>10}  │  {label}{cur}")
+        print("─"*46)
+
+        dist_desc = f"⚡已进挂单区!" if r['dist']<=0.1 else f"距挂单区{r['dist']:+.1f}%"
+        print(f"\n  位置: {dist_desc}")
+        print(f"  RSI 1D={r['rsi_1d']} {'🚨极端超卖' if r['rsi_1d']<15 else '⚠️超卖' if r['rsi_1d']<30 else '中性'}")
+        print(f"  MACD 1H={r['mh1']:+.1f} {'📈金叉' if r['mh1']>0 else '📉死叉'}")
+        print(f"  GEX={r['gex']:.3f}% {'✅' if r['gex']>=0.5 else '⛔封禁，SL有被扫风险'}")
+        print(f"  仓位={r['pos']} {r['pflag']}")
+
+# ══ 模式4: 深度审核 ══════════════════════════════════════
+def mode_audit(results: list, NOW: str, aa: dict):
+    aa_ts  = float(aa.get('ts',0))
+    aa_age = (time.time()-aa_ts)/60
+
+    print(f"\n{'═'*58}")
+    print(f"梵天深度审核  {NOW}")
+    print(f"{'═'*58}")
 
     for r in results:
         sym = r['sym']
-        px  = r['price']
-        if r['ns_lo'] > 0:
-            tp_str = fmt_price(r['ns_tp'],0)
-            if r['ns_tp2'] > 0:
-                tp_str += f"→{fmt_price(r['ns_tp2'],0)}"
-            lines.append(f"——— {sym} {fmt_price(px,0)} ———")
-            lines.append(f"🔴 空单｜挂单区 {fmt_price(r['ns_lo'],0)}~{fmt_price(r['ns_hi'],0)}")
-            lines.append(f"止损 {fmt_price(r['ns_sl'],0)}｜目标 {tp_str}")
-            lines.append(f"杠杆 5x｜仓位 {r['pos_pct']}  RR={r['ns_rr']:.2f}")
-        else:
-            lines.append(f"——— {sym} {fmt_price(px,0)} ———")
-            lines.append(f"⏳ 暂无信号  cf={r['cf']}  score={r['score']}")
+        print(f"\n【{sym} 数据一致性】")
+        print(f"  aa_age={aa_age:.0f}min  {'✅新鲜' if aa_age<120 else '⚠️过期'}")
+        print(f"  Steps覆盖={len(r['steps'])}/12  {'✅' if len(r['steps'])==12 else '❌'}")
+        print(f"  cf={r['cf']}  s11={r['s11v']}  {'✅一致' if r['cf'] in ('ENTER','ENTER_SHORT','ENTER_WATCH') and r['s11v'] in ('ENTER','NEAR_ENTER','WATCH') else '⚠️不一致'}")
 
-    # 警告汇总
-    warns = []
-    for r in results:
-        if r['rsi_1d'] < 15:
-            warns.append(f"RSI 1D={r['rsi_1d']}极度超卖，不追空")
-        if r['gex'] < 0.5:
-            warns.append(f"{r['sym']} GEX封禁⛔")
-        if r['nodes'] < 4:
-            warns.append(f"达摩院{r['nodes']}/8，仓位控制")
-    for w in sorted(set(warns)):
-        lines.append(f"⚠️ {w}")
+        print(f"\n【{sym} 铁律验证】")
+        print(f"  SL/ATR={r['sl_atr']:.2f}× {'✅≥1.5×' if r['sl_atr']>=1.5 else '❌违反铁律！'}")
+        ev = round(r['ns_rr']*0.55-0.45,3) if r['ns_rr']>0 else 0
+        print(f"  RR={r['ns_rr']:.2f}  State/计算={r['ns_rr']:.2f}/{r['rr_calc']:.2f}  {'✅' if abs(r['ns_rr']-r['rr_calc'])<0.15 else '⚠️偏差'}")
+        print(f"  EV={ev*100:.1f}%  {'✅正EV' if ev>0 else '❌负EV'}")
 
-    # 作废线
-    sls = [f"{r['sym']}破{fmt_price(r['ns_sl'],0)}" for r in results if r['ns_sl'] > 0]
-    if sls:
-        lines.append(f"🚫 {' / '.join(sls)} 作废")
-    lines.append("🌿 姓赵不宣 | 不是建议")
-    print('\n'.join(lines))
+        print(f"\n【{sym} 高风险项】")
+        risks = []
+        if r['rsi_1d']<15:           risks.append(f"RSI 1D={r['rsi_1d']}极端超卖，大反弹随时")
+        if r['gex']<0.5:             risks.append(f"GEX封禁dist={r['gex']:.3f}%")
+        if r['zf']>0 and abs(r['px']-r['zf'])<200:
+            risks.append(f"价格距ZeroFlip仅${abs(r['px']-r['zf']):.0f}，SL极易被扫")
+        if r['nodes']<4:             risks.append(f"达摩院{r['nodes']}/8不足")
+        s11_data = r['steps'].get('s11',{})
+        bp = s11_data.get('bear_pct',50)
+        if int(bp)<50:               risks.append(f"s11多头更强({100-int(bp)}%)，不宜做空")
+        for i,risk in enumerate(risks,1):
+            print(f"  ⚠️ {i}. {risk}")
+        if not risks: print(f"  ✅ 无高风险项")
 
+        # 操作裁决
+        level = '⛔高风险' if len(risks)>=3 else '⚠️中风险' if risks else '✅低风险'
+        print(f"\n【{sym} 操作裁决】  {level}")
+        if r['ns_lo']>0:
+            pos_desc = f"挂单区 {fp(r['ns_lo'],0)}~{fp(r['ns_hi'],0)}"
+            dist_desc = f"已进区间⚡" if r['dist']<=0.1 else f"等反弹{r['dist']:+.1f}%触发"
+            print(f"  → {pos_desc}  {dist_desc}")
+        print(f"  → 仓位={r['pos']} {r['pflag']}（综合{len(risks)}项风险）")
+
+# ══ 主函数 ════════════════════════════════════════════════
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--sym', nargs='+', default=['BTC','ETH'])
-    parser.add_argument('--vip', action='store_true', help='仅输出VIP格式')
+    parser.add_argument('--sym',      nargs='+', default=['BTC','ETH'])
+    parser.add_argument('--vip',      action='store_true', help='VIP卡片（默认）')
+    parser.add_argument('--full',     action='store_true', help='12步骤完整分析')
+    parser.add_argument('--children', action='store_true', help='儿童画价格结构图')
+    parser.add_argument('--audit',    action='store_true', help='深度审核')
     args = parser.parse_args()
 
     aa     = load_aa()
-    aa_ts  = float(aa.get('ts', 0))
-    aa_age = (time.time() - aa_ts) / 3600
+    aa_ts  = float(aa.get('ts',0))
+    aa_age = (time.time()-aa_ts)/3600
     NOW    = time.strftime('%H:%M UTC', time.gmtime())
 
     if aa_age > MAX_AGE_H:
-        print(f"⚠️ 主链缓存过期({aa_age:.1f}h > {MAX_AGE_H}h)")
-        print(f"   运行: python3 scripts/brahma_state_refresh.py --symbols BTC ETH --no-push")
-        print(f"   或等待 auto-analysis-stale cron 自动刷新")
+        print(f"⚠️ 主链缓存过期({aa_age:.1f}h>{MAX_AGE_H}h)，等待auto-analysis-stale cron刷新")
 
     results = []
     for sym in [s.upper() for s in args.sym]:
-        st = load_state(sym)
-        r  = analyze_sym(sym, st, aa, aa_age)
+        st    = load_state(sym)
+        steps = aa.get('cycles',{}).get(sym,{}).get('steps',{})
+        r     = extract(sym, st, steps, aa_age)
         results.append(r)
-        if not args.vip:
-            print_full(r, NOW)
 
-    print()
-    print_vip(results, NOW)
+    # 确定输出模式
+    if args.full:
+        mode_full(results, NOW)
+        print()
+        mode_vip(results, NOW)
+    elif args.children:
+        mode_children(results, NOW)
+        print()
+        mode_vip(results, NOW)
+    elif args.audit:
+        mode_audit(results, NOW, aa)
+        print()
+        mode_vip(results, NOW)
+    else:
+        # 默认: 简洁核心信号 + VIP
+        for r in results:
+            rsi_warn = '🚨极端超卖' if r['rsi_1d']<15 else '⚠️超卖' if r['rsi_1d']<30 else '中性'
+            macd_desc = '双金叉反弹' if r['mh1']>0 and r['mh4']>0 else '1H金叉' if r['mh1']>0 else '1H零轴' if r['mh1']>-20 else '双死叉'
+            print(f"\n{'━'*52}")
+            print(f"  {r['sym']} {fp(r['px'],2)}  {NOW}  aa={r['aa_age_h']:.1f}h")
+            print(f"{'━'*52}")
+            print(f"体制={r['regime']}  score={r['score']}  Hurst={r['hurst']:.2f}")
+            print(f"cf={r['cf']}  s11={r['s11v']}  RF={r['rf']}({r['rfp']:.0%})")
+            print(f"达摩院={r['nodes']}/8  GEX={r['gex']:.3f}% {'✅' if r['gex']>=0.5 else '⛔'}")
+            print(f"RSI 1H={r['rsi_1h']}  1D={r['rsi_1d']} {rsi_warn}")
+            print(f"MACD 1H={r['mh1']:+.1f}  4H={r['mh4']:+.1f}  → {macd_desc}")
+            print(f"CVD={r['cvd']}({r['cvd1']:+.0f})  OI={r['oi_dir']}")
+            if r['ns_lo']>0:
+                print(f"策略: 空单区 {fp(r['ns_lo'],0)}~{fp(r['ns_hi'],0)}  SL={fp(r['ns_sl'],0)}")
+                print(f"      RR={r['ns_rr']:.2f}  SL={r['sl_atr']:.2f}×ATR {'✅' if r['sl_atr']>=1.5 else '⚠️'}  距离{r['dist']:+.1f}%")
+        print()
+        mode_vip(results, NOW)
 
 if __name__ == '__main__':
     main()
