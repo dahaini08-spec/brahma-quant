@@ -1596,6 +1596,34 @@ def main():
             _csd_fin = float(_state_copy.get('cvd_1h') or 0)
             if not _state_copy.get('cvd_signal') and _csd_fin != 0:
                 _state_copy['cvd_signal'] = 'SELL_DOM' if _csd_fin<-50 else ('BUY_DOM' if _csd_fin>50 else 'NEUTRAL')
+            # [BugFix7 2026-11-21 苏摩111] 达摩院直接计算注入
+            # 根因: brahma_core._eval_nodes调用时参数不匹配被静默pass→dharma=None
+            # 修复: state_refresh写入前直接调用evaluate_nodes注入结果
+            try:
+                import sys as _sys7; _sys7.path.insert(0, str(BASE/'brahma_brain'))
+                from brahma_brain.dharma_nodes import evaluate_nodes as _en7
+                _d7_ms = {
+                    'sym':      _sym.replace('USDT',''),
+                    'regime':   _state_copy.get('regime','CHOP_MID'),
+                    'score':    float(_state_copy.get('score_final',0) or 0),
+                    'rsi_1h':   float(_state_copy.get('rsi_1h',50) or 50),
+                    'rsi_1d':   float(_state_copy.get('rsi_1d',50) or 50),
+                    'gex_ok':   float(_state_copy.get('gex_magnet_dist_pct',0) or 0) >= 0.5,
+                    'macd_hist_1h': float(_state_copy.get('macd_hist_1h',0) or 0),
+                    'macd_hist_4h': float(_state_copy.get('macd_hist_4h',0) or 0),
+                    'cvd_signal':   str(_state_copy.get('cvd_signal','') or ''),
+                    'oi_direction': str(_state_copy.get('oi_direction','') or ''),
+                    'hurst':        float(_state_copy.get('hurst',0.5) or 0.5),
+                    'stochrsi_k_1h':float(_state_copy.get('stochrsi_k_1h',50) or 50),
+                }
+                _d7_dir = str(_state_copy.get('cf_action','SHORT') or 'SHORT')
+                _d7_dir = 'SHORT' if 'SHORT' in _d7_dir.upper() or 'ENTER' in _d7_dir.upper() else 'LONG'
+                _d7_result = _en7(_d7_ms, _d7_dir)
+                if isinstance(_d7_result, dict) and _d7_result.get('nodes_pass') is not None:
+                    _state_copy['dharma_nodes']  = _d7_result
+                    _state_copy['nodes_pass']    = _d7_result.get('nodes_pass', 0)
+                    _state_copy['nodes_verdict'] = _d7_result.get('verdict', 'UNKNOWN')
+            except Exception as _e7: pass
             # [BugFix6b 2026-11-21 苏摩111] near_short_ready vs S12 WAIT矛盾统一
             # 根因: near_short_ready=True(Step11b价格结构触发) 但S12 short_dir=WAIT(独立条件)
             # 修复: 两者都True→step11_verdict=NEAR_ENTRY，输出层统一展示
