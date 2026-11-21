@@ -133,6 +133,23 @@ def mode_vip(results: list, NOW: str):
             print(f"杠杆 5x｜仓位 {r['pos']}  RR={r['ns_rr']:.2f}")
         else:
             print(f"⏳ 暂无信号  cf={r['cf']}  score={r['score']}")
+        # [LiqPoolSweep 2026-11-21 苏摩111] 清算反转多单信号追加输出
+        try:
+            import sys as _sys_ra; import pathlib as _pl_ra
+            _ra_brain = _pl_ra.Path(__file__).parent.parent / 'brahma_brain'
+            if str(_ra_brain) not in _sys_ra.path: _sys_ra.path.insert(0, str(_ra_brain))
+            from brahma_liq_sweep import evaluate_liq_sweep as _ev_ra, format_sweep_vip as _fmt_ra
+            import json as _rj
+            _ra_st = _rj.loads((_pl_ra.Path(__file__).parent.parent/'data'/f'brahma_state_{r["sym"].lower()}.json').read_text())
+            _ra_res = _ev_ra(_ra_st, r['sym'])
+            if _ra_res.get('signal') == 'ENTER_LONG' and _ra_res.get('ready'):
+                print(f"")
+                print(f"⚡ LiqPoolSweep 清算反转信号")
+                print(_fmt_ra(_ra_res, r['sym'], r['px']))
+            elif _ra_res.get('phase', 0) >= 2:
+                print(f"⚡ LiqPoolSweep 阶段{_ra_res['phase']}: {_ra_res.get('note','')[:60]}")
+        except Exception:
+            pass
     # 警告
     warns = set()
     for r in results:

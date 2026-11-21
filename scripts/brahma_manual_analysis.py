@@ -2965,6 +2965,24 @@ def step10_vip(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk) -> str:
     if risk_note:
         lines.append(risk_note)
 
+    # [LiqPoolSweep 2026-11-21 苏摩111] 双向策略：清算反转多单追加输出
+    try:
+        import sys as _sys_lps2
+        import pathlib as _pl_lps2
+        _lps2_brain = _pl_lps2.Path(__file__).parent.parent / 'brahma_brain'
+        if str(_lps2_brain) not in _sys_lps2.path:
+            _sys_lps2.path.insert(0, str(_lps2_brain))
+        from brahma_liq_sweep import evaluate_liq_sweep as _eval_sw2, format_sweep_vip as _fmt_sw2
+        _sw2_res = _eval_sw2(d, sym)
+        if _sw2_res.get('signal') == 'ENTER_LONG' and _sw2_res.get('ready'):
+            lines.append('')
+            lines.append('⚡ ───── LiqPoolSweep 清算反转信号 ─────')
+            lines.append(_fmt_sw2(_sw2_res, sym, price))
+        elif _sw2_res.get('phase', 0) >= 2:
+            lines.append(f"\n⚡ LiqPoolSweep 阶段{_sw2_res['phase']}: {_sw2_res.get('note','')[:60]}")
+    except Exception as _e_lps2:
+        pass  # LiqPoolSweep失败不影响主输出
+
     return '\n'.join(lines)
 
 

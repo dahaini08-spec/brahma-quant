@@ -2513,6 +2513,30 @@ def _inject_realtime_fields_to_state():
                     state['liq_wall_breached'] = False  # 跌回清算墙0.3%以下=重置 [P0修复 2026-11-07 苏摩111]
                     state['liq_breach_ts'] = 0
 
+                # [LiqPoolSweep 2026-11-21 苏摩111] 清算猎杀反转信号（P0新模块）
+                # 接入位置: liq_breach_ts更新后，每次state_refresh计算一次
+                try:
+                    import sys as _sys_lps
+                    import pathlib as _pl_lps
+                    _lps_brain = _pl_lps.Path(__file__).parent.parent / 'brahma_brain'
+                    if str(_lps_brain) not in _sys_lps.path:
+                        _sys_lps.path.insert(0, str(_lps_brain))
+                    from brahma_liq_sweep import evaluate_liq_sweep as _eval_sweep
+                    _sweep_res = _eval_sweep(state, _sym_key.replace('USDT',''))
+                    state['liq_sweep'] = _sweep_res
+                    # 阶段3确认时推送告警（P1事件驱动）
+                    if _sweep_res.get('signal') == 'ENTER_LONG' and _sweep_res.get('ready'):
+                        _prev_signal = str(state.get('_liq_sweep_prev_signal',''))
+                        if _prev_signal != 'ENTER_LONG':
+                            # 新信号触发 → 写入推送标记
+                            state['_liq_sweep_alert_pending'] = True
+                            state['_liq_sweep_prev_signal'] = 'ENTER_LONG'
+                    elif _sweep_res.get('signal') != 'ENTER_LONG':
+                        state['_liq_sweep_prev_signal'] = _sweep_res.get('signal','WAIT')
+                        state['_liq_sweep_alert_pending'] = False
+                except Exception as _e_lps:
+                    state['liq_sweep'] = {'phase':0,'signal':'WAIT','note':f'err:{_e_lps}'}
+
                 # 字段④ wave_confidence：波浪置信度自动衰减
                 _wave_d = state.get('wave', {}) or {}
                 _snap_ts = float(state.get('_snapshot_written_epoch', 0) or 0)
