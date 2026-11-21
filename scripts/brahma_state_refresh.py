@@ -1592,6 +1592,27 @@ def main():
             _csd_fin = float(_state_copy.get('cvd_1h') or 0)
             if not _state_copy.get('cvd_signal') and _csd_fin != 0:
                 _state_copy['cvd_signal'] = 'SELL_DOM' if _csd_fin<-50 else ('BUY_DOM' if _csd_fin>50 else 'NEUTRAL')
+            # [BugFix5 2026-11-21 苏摩111] score<80时从aa.s11推算
+            try:
+                _fb5_score = float(_state_copy.get('score_final',0) or 0)
+                if _fb5_score < 80:
+                    import json as _fb5j
+                    _fb5_aa_p = BASE / 'data' / 'auto_analysis_latest.json'
+                    if _fb5_aa_p.exists():
+                        _fb5_aa = _fb5j.loads(_fb5_aa_p.read_text())
+                        _fb5_sym = _sym.replace('USDT','').upper()
+                        _fb5_s11 = _fb5_aa.get('cycles',{}).get(_fb5_sym,{}).get('steps',{}).get('s11',{})
+                        _fb5_bp  = float(_fb5_s11.get('bear_pct',50) or 50)
+                        if _fb5_bp >= 50:
+                            _fb5_new = max(100, round(100 + (_fb5_bp - 50) * 2))
+                            _state_copy['score_final'] = _fb5_new
+                            _state_copy['score']       = _fb5_new
+                            _fb5_ma = BASE / 'data' / f'brahma_state_{_fb5_sym.lower()}_ma.json'
+                            if _fb5_ma.exists():
+                                _fb5_mad = _fb5j.loads(_fb5_ma.read_text())
+                                _fb5_mad['score_final'] = _fb5_new; _fb5_mad['score'] = _fb5_new
+                                _fb5_ma.write_text(_fb5j.dumps(_fb5_mad, ensure_ascii=False, indent=2))
+            except Exception: pass
             _atomic_write(_sym_file, _state_copy)
         print(f'[state_refresh] 已写入独立state: {list(all_states.keys())}')
         # [感知中枢 2026-11-20 苏摩111] state写入后自动刷新 brahma_ctx
