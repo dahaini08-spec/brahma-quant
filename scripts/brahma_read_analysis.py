@@ -6,14 +6,12 @@ brahma_read_analysis.py — 梵天唯一分析读取路径 v2.0
 4种标准输出模式（AI一律调此函数，不即兴发挥）：
   --vip       VIP策略卡片（默认）
   --full      12步骤完整分析
-  --children  儿童画价格结构图
-  --audit     深度审核（数据一致性+铁律验证）
+    --audit     深度审核（数据一致性+铁律验证）
 
 用法:
   python3 scripts/brahma_read_analysis.py                    # VIP双标
   python3 scripts/brahma_read_analysis.py --sym BTC --full   # BTC完整12步
-  python3 scripts/brahma_read_analysis.py --children         # 儿童画
-  python3 scripts/brahma_read_analysis.py --audit            # 深度审核
+    python3 scripts/brahma_read_analysis.py --audit            # 深度审核
 
 禁止:
   × 手写临时脚本计算RSI/MACD
@@ -148,6 +146,10 @@ def mode_vip(results: list, NOW: str):
 
 # ══ 模式2: 12步骤完整分析 ═════════════════════════════════
 def mode_full(results: list, NOW: str):
+    # [架构 2026-11-21 苏摩111] 多模型深度推理架构：
+    # Layer1 量化工程师（fapi实时数据）→ Layer2 达摩院（IC/WR/EV统计裁决）
+    # Layer3 40年交易员（博弈解读拍板）→ Layer4 BAI二级裁决（OpenRouter）
+    # 本函数输出 full_report 文本（主链生成，三方联合裁决，D0~D12全维度）
     # [修复 2026-11-21 苏摩111] 优先输出full_report文本（完整45维度）
     # 根因：steps字典字段名与read_analysis期望key不一致，full_report才是完整输出
     import json as _fr_j
@@ -305,33 +307,7 @@ def mode_full(results: list, NOW: str):
         print(f"  └ RR={r['ns_rr']:.2f}  仓位={r['pos']} {r['pflag']}  ready={r['ready']}")
 
 # ══ 模式3: 儿童画 ════════════════════════════════════════
-def mode_children(results: list, NOW: str):
-    for r in results:
-        sym = r['sym']
-        px  = r['px']
-        # 价格层级
-        levels = []
-        if r['ns_sl']>0:  levels.append((r['ns_sl'], f"⛔ 止损 {fp(r['ns_sl'],0)}"))
-        if r['ns_hi']>0:  levels.append((r['ns_hi'], f"┐ 挂单上沿 {fp(r['ns_hi'],0)}"))
-        if r['ns_lo']>0:  levels.append((r['ns_lo'], f"┘ 挂单下沿 {fp(r['ns_lo'],0)}"))
-        if px>0:          levels.append((px,          f"◆ 当前价 {fp(px,2)}  ← 在这里"))
-        if r['fvgm']>0:   levels.append((r['fvgm'],  f"▪ FVG磁铁 {fp(r['fvgm'],0)}"))
-        if r['ns_tp']>0:  levels.append((r['ns_tp'],  f"🎯 目标一 {fp(r['ns_tp'],0)}"))
-        if r['ns_tp2']>0: levels.append((r['ns_tp2'], f"🎯 目标二 {fp(r['ns_tp2'],0)}"))
-
-        print(f"\n📊 {sym} 价格结构  {NOW}")
-        print("─"*46)
-        for price, label in sorted(levels, key=lambda x: -x[0]):
-            cur = " ◀◀◀" if "当前价" in label else ""
-            print(f"  {fp(price,0):>10}  │  {label}{cur}")
-        print("─"*46)
-
-        dist_desc = f"⚡已进挂单区!" if r['dist']<=0.1 else f"距挂单区{r['dist']:+.1f}%"
-        print(f"\n  位置: {dist_desc}")
-        print(f"  RSI 1D={r['rsi_1d']} {'🚨极端超卖' if r['rsi_1d']<15 else '⚠️超卖' if r['rsi_1d']<30 else '中性'}")
-        print(f"  MACD 1H={r['mh1']:+.1f} {'📈金叉' if r['mh1']>0 else '📉死叉'}")
-        print(f"  GEX={r['gex']:.3f}% {'✅' if r['gex']>=0.5 else '⛔封禁，SL有被扫风险'}")
-        print(f"  仓位={r['pos']} {r['pflag']}")
+# [已删除 2026-11-21 苏摩111] mode_children(儿童画) 已废除
 
 # ══ 模式4: 深度审核 ══════════════════════════════════════
 def mode_audit(results: list, NOW: str, aa: dict):
@@ -384,7 +360,6 @@ def main():
     parser.add_argument('--sym',      nargs='+', default=['BTC','ETH'])
     parser.add_argument('--vip',      action='store_true', help='VIP卡片（默认）')
     parser.add_argument('--full',     action='store_true', help='12步骤完整分析')
-    parser.add_argument('--children', action='store_true', help='儿童画价格结构图')
     parser.add_argument('--audit',    action='store_true', help='深度审核')
     args = parser.parse_args()
 
@@ -393,8 +368,23 @@ def main():
     aa_age = (time.time()-aa_ts)/3600
     NOW    = time.strftime('%H:%M UTC', time.gmtime())
 
+    # [强制主链 2026-11-21 苏摩111] aa过期时自动触发主链，不再静默等待
     if aa_age > MAX_AGE_H:
-        print(f"⚠️ 主链缓存过期({aa_age:.1f}h>{MAX_AGE_H}h)，等待auto-analysis-stale cron刷新")
+        import subprocess as _sp_ma
+        print(f"⚠️ 主链缓存过期({aa_age:.1f}h>{MAX_AGE_H}h) → 强制触发主链分析...")
+        try:
+            _sp_ma.run(
+                ['python3','scripts/brahma_manual_analysis.py','--symbols','BTC','ETH','--no-push'],
+                cwd=str(Path(__file__).parent.parent),
+                timeout=180, capture_output=True
+            )
+            # 重新加载新鲜aa
+            aa   = load_aa()
+            aa_ts= float(aa.get('ts',0))
+            aa_age=(time.time()-aa_ts)/3600
+            print(f"✅ 主链刷新完成 aa_age={aa_age*60:.0f}min")
+        except Exception as _e_ma:
+            print(f"⚠️ 主链触发失败: {_e_ma}，使用缓存数据")
 
     results = []
     for sym in [s.upper() for s in args.sym]:
@@ -406,10 +396,6 @@ def main():
     # 确定输出模式
     if args.full:
         mode_full(results, NOW)
-        print()
-        mode_vip(results, NOW)
-    elif args.children:
-        mode_children(results, NOW)
         print()
         mode_vip(results, NOW)
     elif args.audit:
