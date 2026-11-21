@@ -132,6 +132,14 @@ def mode_vip(results: list, NOW: str):
 
 # ══ 模式2: 12步骤完整分析 ═════════════════════════════════
 def mode_full(results: list, NOW: str):
+    # [修复 2026-11-21 苏摩111] 优先输出full_report文本（完整45维度）
+    # 根因：steps字典字段名与read_analysis期望key不一致，full_report才是完整输出
+    import json as _fr_j
+    from pathlib import Path as _fr_p
+    _aa_p = WORKDIR / 'data' / 'auto_analysis_latest.json'
+    _aa_d = _fr_j.loads(_aa_p.read_text()) if _aa_p.exists() else {}
+    _fr_map = _aa_d.get('full_reports', {})
+
     for r in results:
         sym   = r['sym']
         steps = r['steps']
@@ -140,6 +148,17 @@ def mode_full(results: list, NOW: str):
         print(f"\n{'█'*58}")
         print(f"  梵天 {sym} 12步骤完整分析  {NOW}  aa={r['aa_age_h']:.1f}h")
         print(f"{'█'*58}")
+
+        # 优先输出full_report（完整文本，含D0~D12全维度）
+        _fr_text = _fr_map.get(sym, '')
+        if _fr_text and len(_fr_text) > 500:
+            print(_fr_text)
+            print(f"\n{'─'*58}")
+            print(f"  以上为主链完整输出 | state核心字段:")
+            print(f"  score={r['score']} cf={r['cf']} s11={r['s11v']} RF={r['rf']}")
+            print(f"  GEX={r['gex']:.3f}% {'✅' if r['gex']>=0.5 else '⛔'}  达摩院={r['nodes']}/8")
+            print(f"  挂单区 {fp(r['ns_lo'],0)}~{fp(r['ns_hi'],0)}  SL={fp(r['ns_sl'],0)}  RR={r['ns_rr']:.2f}")
+            continue  # 有full_report就跳过steps字典格式化
 
         # S1
         s1 = steps.get('s1',{})
