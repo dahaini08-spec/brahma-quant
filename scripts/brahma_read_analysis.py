@@ -106,6 +106,22 @@ def extract(sym: str, st: dict, steps: dict, aa_age_h: float) -> dict:
 
 # ══ 模式1: VIP卡片 ════════════════════════════════════════
 def mode_vip(results: list, NOW: str):
+    # [修复 2026-11-21 苏摩111] 信号冲突检测 — 防止near_short与三方方向矛盾
+    import json as _vj
+    from pathlib import Path as _vp
+    _aa_v=_vj.loads((_vp(__file__).parent.parent/'data'/'auto_analysis_latest.json').read_text())
+    for _rv in results:
+        _s11_v=_aa_v.get('cycles',{}).get(_rv['sym'],{}).get('steps',{}).get('s11',{})
+        _bear_pct=int(_s11_v.get('bear_pct',50) or 50)
+        _bull_pct=100-_bear_pct
+        # 达摩院EV检测
+        _fr_v=_aa_v.get('full_reports',{}).get(_rv['sym'],'')
+        import re as _re
+        _ev_neg=bool(_re.search(r'EV负|EV.*?❌|EV=.*?-',_fr_v[:5000]))
+        if _ev_neg:
+            print(f"⚠️ [{_rv['sym']}] 达摩院EV为负 — 以达摩院裁决为准，本信号仅参考")
+        if _bull_pct>=55 and _rv['cf'] in ('ENTER_SHORT','ENTER'):
+            print(f"⚠️ [{_rv['sym']}] s11多头{_bull_pct}% vs near_short做空 — 方向分歧，仓位减半")
     syms_str = '+'.join(r['sym'] for r in results)
     print(f"🌿 姓赵不宣 | {syms_str}布局  {NOW}")
     print("━"*42)

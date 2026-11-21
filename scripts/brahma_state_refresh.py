@@ -177,6 +177,15 @@ def main():
             try:
                 _ma_score = 0
                 _ma_regime = ''
+                # [BugFix8 2026-11-21 苏摩111] 优先0: _ma.json备份（BugFix5推算高分）
+                _fb8_ma = BASE / 'data' / f'brahma_state_{sym.replace("USDT","").lower()}_ma.json'
+                if _fb8_ma.exists():
+                    import json as _fb8j
+                    _fb8_d = _fb8j.loads(_fb8_ma.read_text())
+                    _fb8_s = float(_fb8_d.get('score_final',0) or 0)
+                    if _fb8_s >= 100:
+                        _ma_score = _fb8_s
+                        _ma_regime = _fb8_d.get('regime','') or ''
                 # 优先1: state_btc 回填字段（方案C Step1写入，最实时）
                 if _fb_file.exists():
                     _st_now = _jf.loads(_fb_file.read_text())
@@ -1727,9 +1736,20 @@ def main():
                     if not _btc_s: _btc_s = _btc_disk
                 except Exception:
                     pass
-            _bs = float(_btc_s.get('score') or 0)
-            _lsr = float(_btc_s.get('lsr') or 0)
-            _oi30 = float(_btc_s.get('by_oi_30D') or 0)
+            # rt_inject已完成，重读磁盘取最新lsr/oi字段
+            try:
+                import json as _jlsr
+                _btc_fresh = _jlsr.load(open(str(BASE / 'data/brahma_state_btc.json')))
+                _eth_fresh = _jlsr.load(open(str(BASE / 'data/brahma_state_eth.json')))
+                _bs   = float(_btc_fresh.get('score') or _btc_s.get('score') or 0)
+                _lsr  = float(_btc_fresh.get('lsr') or 0)
+                _oi30 = float(_btc_fresh.get('by_oi_30D') or 0)
+                _bd   = (_btc_fresh.get('signal_dir') or _bd or 'WAIT').upper()
+                _ed   = (_eth_fresh.get('signal_dir') or _ed or 'WAIT').upper()
+            except Exception:
+                _bs = float(_btc_s.get('score') or 0)
+                _lsr = float(_btc_s.get('lsr') or 0)
+                _oi30 = float(_btc_s.get('by_oi_30D') or 0)
             _dir = _bd if _bd == _ed and _bd != 'WAIT' else 'WAIT'
             _conv = 'HIGH' if max(_bs, float(_eth_s.get('score') or 0) if _eth_s else 0) > 100 else 'MED' if _bs > 60 else 'LOW'
             _logic = f'BTC/ETH双{_dir}共识，散户{_lsr:.0f}%多，OI30D{_oi30:+.1f}%' if _dir != 'WAIT' else f'BTC={_bd} ETH={_ed}方向分歧，等待共识'
