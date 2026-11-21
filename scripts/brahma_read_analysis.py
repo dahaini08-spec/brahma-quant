@@ -178,8 +178,9 @@ def mode_full(results: list, NOW: str):
             print(f"  挂单区 {fp(r['ns_lo'],0)}~{fp(r['ns_hi'],0)}  SL={fp(r['ns_sl'],0)}  RR={r['ns_rr']:.2f}")
             # [Layer4 BAI二级裁决 2026-11-21 苏摩111]
             try:
-                import sys as _bai_sys
-                _bai_sys.path.insert(0, str(WORKDIR/'brahma_brain'))
+                import sys as _bai_sys, importlib as _bai_il
+                _bai_path = str(WORKDIR)
+                if _bai_path not in _bai_sys.path: _bai_sys.path.insert(0, _bai_path)
                 from brahma_brain.free_llm_client import chat as _bai_chat
                 _bai_prompt = (
                     f"你是梵天量化系统Layer4 BAI二级裁决AI。"
