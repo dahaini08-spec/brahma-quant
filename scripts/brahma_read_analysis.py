@@ -127,10 +127,35 @@ def mode_vip(results: list, NOW: str):
         tp_str = fp(r['ns_tp'],0)
         if r['ns_tp2']>0: tp_str += f"→{fp(r['ns_tp2'],0)}"
         print(f"——— {r['sym']} {fp(r['px'],0)} ———")
-        if r['ns_lo']>0:
+        # [P0修复 2026-11-21 苏摩111] 双重门控：①空单挂单区必须>现价 ②EV负→WAIT
+        _ns_valid = (
+            r['ns_lo'] > 0 and
+            r['ns_lo'] > r['px'] * 1.0005 and  # 空单entry必须>现价（价格需上涨触发，0.05%缓冲）
+            r['ns_rr'] >= 1.0                   # RR最低1.0
+        )
+        _ev_ok = True  # 默认通过，EV检测在下方
+        try:
+            import re as _re_ev
+            import json as _je; from pathlib import Path as _pe
+            _aa_ev=_je.loads((_pe(__file__).parent.parent/'data'/'auto_analysis_latest.json').read_text())
+            _fr_ev=_aa_ev.get('full_reports',{}).get(r['sym'],'')
+            _ev_neg=bool(_re_ev.search(r'EV负|EV.*?❌', _fr_ev[:6000]))
+            _wr_matrix=_je.loads((_pe(__file__).parent.parent/'data'/'wr_matrix_live.json').read_text()).get('matrix',{})
+            _regime_key=f"{r.get('regime','CHOP_MID')}:SHORT"
+            _wr_val=float((_wr_matrix.get(_regime_key) or {}).get('wr') or 0)
+            # WR=1.0时EV永远正（修复后），WR<0.4时才真正EV负
+            if _ev_neg and _wr_val < 0.4:
+                _ev_ok = False
+        except Exception:
+            pass
+        if _ns_valid and _ev_ok:
             print(f"🔴 空单｜挂单区 {fp(r['ns_lo'],0)}~{fp(r['ns_hi'],0)}")
             print(f"止损 {fp(r['ns_sl'],0)}｜目标 {tp_str}")
             print(f"杠杆 5x｜仓位 {r['pos']}  RR={r['ns_rr']:.2f}")
+        elif r['ns_lo'] > 0 and r['ns_lo'] <= r['px'] * 1.0005:
+            print(f"⏳ 挂单区${r['ns_lo']:,.0f}低于现价${r['px']:,.0f} → 等主链刷新")
+        elif not _ev_ok:
+            print(f"⏳ EV负门控拦截 → 等WR确认后入场")
         else:
             print(f"⏳ 暂无信号  cf={r['cf']}  score={r['score']}")
         # [LiqPoolSweep 2026-11-21 苏摩111] 清算反转多单信号追加输出
