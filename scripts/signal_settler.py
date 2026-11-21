@@ -384,10 +384,12 @@ def rebuild_wr_matrix(lines: list) -> dict:
 
     result = {}
     for k, v in matrix.items():
-        # [B线 2026-10-01 苏摩111] EXPIRED计入分母：wr=win/(win+loss+expired)
-        # 与wr_feedback_engine口径统一；EXPIRED pnl=0，ev_avg同分母稀释=诚实归零
-        denom = v['win'] + v['loss'] + v['expired']
-        wr    = v['win'] / denom if denom > 0 else None
+        # [P0修复 2026-11-21 苏摩111] EXPIRED≠LOSS，不计入WR分母
+        # expired=价格未到目标/止损即过期，不代表策略失败
+        # WR = win/(win+loss)，expired独立统计供参考
+        denom_wr = v['win'] + v['loss']  # 只计已结算（赢/输）
+        denom = v['win'] + v['loss'] + v['expired']  # 总计（含expired）
+        wr    = v['win'] / denom_wr if denom_wr > 0 else None
         avg_score = sum(v['scores']) / len(v['scores']) if v['scores'] else 0
         result[k] = {
             'total': v['total'], 'win': v['win'], 'loss': v['loss'],
