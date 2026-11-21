@@ -176,6 +176,25 @@ def mode_full(results: list, NOW: str):
             print(f"  score={r['score']} cf={r['cf']} s11={r['s11v']} RF={r['rf']}")
             print(f"  GEX={r['gex']:.3f}% {'✅' if r['gex']>=0.5 else '⛔'}  达摩院={r['nodes']}/8")
             print(f"  挂单区 {fp(r['ns_lo'],0)}~{fp(r['ns_hi'],0)}  SL={fp(r['ns_sl'],0)}  RR={r['ns_rr']:.2f}")
+            # [Layer4 BAI二级裁决 2026-11-21 苏摩111]
+            try:
+                import sys as _bai_sys
+                _bai_sys.path.insert(0, str(WORKDIR/'brahma_brain'))
+                from brahma_brain.free_llm_client import chat as _bai_chat
+                _bai_prompt = (
+                    f"你是梵天量化系统Layer4 BAI二级裁决AI。"
+                    f"以下是{r['sym']}的完整三方联合分析。\n"
+                    f"score={r['score']} 达摩院={r['nodes']}/8 GEX={r['gex']:.3f}% "
+                    f"RR={r['ns_rr']:.2f} SL={r['sl_atr']:.2f}×ATR\n"
+                    f"near_short区间=${r['ns_lo']:,.0f}~${r['ns_hi']:,.0f} SL=${r['ns_sl']:,.0f}\n"
+                    f"RSI 1D={r['rsi_1d']} MACD 1H={r['mh1']:+.1f}\n"
+                    f"请用1-2句话给出BAI二级裁决：是否认同入场？有无重大风险？直接给结论。"
+                )
+                _bai_reply = _bai_chat(_bai_prompt, task='trading')
+                print(f"\n🤖 BAI Layer4二级裁决（{r['sym']}）:")
+                print(f"   {_bai_reply.strip()[:300]}")
+            except Exception as _bai_e:
+                print(f"\n🤖 BAI Layer4: 调用失败({_bai_e.__class__.__name__})")
             continue  # 有full_report就跳过steps字典格式化
 
         # S1
