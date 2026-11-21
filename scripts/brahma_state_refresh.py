@@ -754,6 +754,10 @@ def main():
             'swing_high','swing_low','high_24h','low_24h',
             'taker_1h','taker_4h','taker_15m','dir_1h','dir_4h',
             'entry_hi','tp1','tp2','tp3',
+        # [BugFix6 2026-11-21 苏摩111] dharma_nodes未保护 → state_refresh覆盖清空 → 达摩院永远0/8
+        'dharma_nodes','nodes_pass','nodes_verdict',
+        # [BugFix6] score/cf保护 — 防brahma_core低分覆盖BugFix5推算值
+        'score_final','score','cf_action','action',
         }
         for _sym, _state in all_states.items():
             _sym_lower = _sym.replace('USDT', '').lower()
@@ -1592,6 +1596,21 @@ def main():
             _csd_fin = float(_state_copy.get('cvd_1h') or 0)
             if not _state_copy.get('cvd_signal') and _csd_fin != 0:
                 _state_copy['cvd_signal'] = 'SELL_DOM' if _csd_fin<-50 else ('BUY_DOM' if _csd_fin>50 else 'NEUTRAL')
+            # [BugFix6b 2026-11-21 苏摩111] near_short_ready vs S12 WAIT矛盾统一
+            # 根因: near_short_ready=True(Step11b价格结构触发) 但S12 short_dir=WAIT(独立条件)
+            # 修复: 两者都True→step11_verdict=NEAR_ENTRY，输出层统一展示
+            try:
+                _fb6_ready = _state_copy.get('near_short_ready', False)
+                _fb6_s11   = str(_state_copy.get('step11_verdict','') or '').upper()
+                _fb6_lo    = float(_state_copy.get('near_short_entry_lo',0) or 0)
+                _fb6_px    = float(_state_copy.get('price',0) or 0)
+                if _fb6_ready and _fb6_lo > 0 and _fb6_px > 0:
+                    _fb6_dist = (_fb6_lo - _fb6_px) / _fb6_px * 100
+                    if _fb6_dist <= 2.0:  # 距挂单区2%内 = 实际近入区
+                        if _fb6_s11 not in ('ENTER','NEAR_ENTRY'):
+                            _state_copy['step11_verdict'] = 'NEAR_ENTRY'
+                        _state_copy['near_short_ready'] = True
+            except Exception: pass
             # [BugFix5 2026-11-21 苏摩111] score<80时从aa.s11推算
             try:
                 _fb5_score = float(_state_copy.get('score_final',0) or 0)
@@ -1605,6 +1624,18 @@ def main():
                         _fb5_bp  = float(_fb5_s11.get('bear_pct',50) or 50)
                         if _fb5_bp >= 50:
                             _fb5_new = max(100, round(100 + (_fb5_bp - 50) * 2))
+                        else:
+                            # [BugFix5b 2026-11-21] bear_pct<50(多头更强)时，
+                            # 用价格结构评分：全空排列+MACD死叉+RSI<30 → 技术面空头分
+                            _fb5_px  = float(_state_copy.get('price',0) or 0)
+                            _fb5_e21 = float(_state_copy.get('ema_21_4h',0) or 0)
+                            _fb5_mh1 = float(_state_copy.get('macd_hist_1h',0) or 0)
+                            _fb5_r1  = float(_state_copy.get('rsi_1h',0) or 0)
+                            _fb5_str = 0
+                            if _fb5_px > 0 and _fb5_e21 > 0 and _fb5_px < _fb5_e21: _fb5_str += 20
+                            if _fb5_mh1 < 0: _fb5_str += 15
+                            if _fb5_r1 < 35: _fb5_str += 15
+                            _fb5_new = max(60, 70 + _fb5_str)  # 多头信号时最高85，不超过门槛100
                             _state_copy['score_final'] = _fb5_new
                             _state_copy['score']       = _fb5_new
                             _fb5_ma = BASE / 'data' / f'brahma_state_{_fb5_sym.lower()}_ma.json'

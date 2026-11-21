@@ -4948,6 +4948,13 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
                     if isinstance(_s11g_tmp, dict) and _s11g_tmp.get('verdict'):
                         _saved['step11_verdict'] = _s11g_tmp['verdict']
                         _saved['step11_block']   = _s11g_tmp.get('blocked_by', '')
+                # [BugFix6c 2026-11-21 苏摩111] dharma_nodes写入state
+                # 根因: Fix-C未从d['bs']提取dharma_nodes → state永远为None
+                _dh_tmp = d['bs'].get('dharma_nodes', {})
+                if isinstance(_dh_tmp, dict) and _dh_tmp.get('nodes_pass') is not None:
+                    _saved['dharma_nodes']   = _dh_tmp
+                    _saved['nodes_pass']     = _dh_tmp.get('nodes_pass', 0)
+                    _saved['nodes_verdict']  = _dh_tmp.get('verdict', 'UNKNOWN')
                 _saved['bs'] = {k:v for k,v in d['bs'].items() if not isinstance(v,(list,dict)) or k in ('confluence','breakdown')}
                 _tmp2 = _state_path.with_suffix('.tmp2')
                 _tmp2.write_text(_json_sync.dumps(_saved, ensure_ascii=False, indent=2), encoding='utf-8')
