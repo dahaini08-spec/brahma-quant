@@ -133,15 +133,33 @@ def push_jarvis(msg: str, timeout: int = 8, retries: int = 3, priority: str = 'P
             print(f'[push_hub] dedup检查异常(不阻塞推送): {_e}', file=sys.stderr)
 
 
-    # [感知中枢 2026-11-20 苏摩111] P1方向性推送统一注入ctx感知摘要
-    # 只在有明确sym+direction时附加，避免所有消息都加上ctx行
-    if priority in ('P0','P1') and sym and direction and direction not in ('neutral','NEUTRAL','none',''):
+    # [感知中枢 v2 2026-11-21 苏摩111] push_hub统一注入ctx感知摘要
+    # 旧方案：只在P0/P1+sym+direction时注入 → 26个孤岛脚本永远跳过
+    # 新方案：所有P0~P2推送都注入；有sym→标的感知；无sym→双标合并感知
+    if priority in ('P0', 'P1', 'P2') and '📊 梵天感知' not in msg:
         try:
             import sys as _sys_ctx2; _sys_ctx2.path.insert(0, str(Path(__file__).parent))
-            from brahma_ctx_hub import get_push_context as _gpc_hub, should_push as _sp_hub
-            # 方向门控：已经有govern做了，这里只做感知摘要
-            _ctx_line_hub = _gpc_hub(sym)
-            if _ctx_line_hub and _ctx_line_hub not in msg:
+            from brahma_ctx_hub import get_push_context as _gpc_hub
+            if sym and sym.upper().replace('USDT','') in ('BTC','ETH'):
+                # 有明确标的 → 标的感知摘要
+                _ctx_line_hub = _gpc_hub(sym.upper().replace('USDT',''))
+            else:
+                # 无标的 → 双标合并感知（BTC为主）
+                _btc_ctx = _gpc_hub('BTC')
+                _eth_ctx = _gpc_hub('ETH')
+                # 提取ETH铁律数，合并成一行
+                import re as _re_ctx
+                _btc_iron = _re_ctx.search(r'铁律空(\d+/\d+)', _btc_ctx or '')
+                _eth_iron = _re_ctx.search(r'铁律空(\d+/\d+)', _eth_ctx or '')
+                _eth_score = _re_ctx.search(r'score=(\d+)', _eth_ctx or '')
+                if _btc_ctx:
+                    _extra = ''
+                    if _eth_iron: _extra += f' | ETH铁律{_eth_iron.group(1)}'
+                    if _eth_score: _extra += f' ETH_score={_eth_score.group(1)}'
+                    _ctx_line_hub = _btc_ctx + _extra
+                else:
+                    _ctx_line_hub = ''
+            if _ctx_line_hub and _ctx_line_hub.strip() and _ctx_line_hub not in msg:
                 msg = msg + f'\n{_ctx_line_hub}'
         except Exception: pass
 
