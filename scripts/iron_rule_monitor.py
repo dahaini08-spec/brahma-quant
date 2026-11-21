@@ -126,24 +126,54 @@ def main():
         # 旧方案：ctx可能1h前的快照 → 铁律3/4但感知说0/4，矛盾
         # 新方案：从state直接读实时铁律数，合并BTC+ETH为一行
         try:
-            import json as _jic
-            _sm = {}
-            for _sn in ['btc','eth']:
-                _sf = BASE / 'data' / f'brahma_state_{_sn}.json'
-                if _sf.exists():
-                    _ss = _jic.loads(_sf.read_text())
-                    _sm[_sn.upper()] = {
-                        'score': float(_ss.get('score_final',0) or 0),
-                        'cf': _ss.get('cf_action','?'),
-                        'gex': float(_ss.get('gex_magnet_dist_pct',0) or 0),
-                        'iron_s': int(cur.get(_sn.upper(),{}).get('n',0)),  # 实时铁律数
-                    }
+            import sys as _sys_iron; _sys_iron.path.insert(0, str(BASE / 'scripts'))
+            # [Fix 2026-11-21 苏摩111] 接入ctx_hub quick_refresh + nerve_bus意图
+            # 旧方案：独立读state → 不知道全局意图/最近推送/双标共振
+            # 新方案：ctx_hub quick_refresh → 实时对齐；nerve_bus → 全局意图
+            from brahma_ctx_hub import quick_refresh as _qr_iron, get_ctx as _gc_iron
+            _qr_iron()
+            _ctx_data = _gc_iron()
             _parts = []
-            for _sn, _sv in _sm.items():
-                _gx = '✅' if _sv['gex'] >= 0.5 else f'⛔{_sv["gex"]:.2f}%'
-                _parts.append(f'{_sn} score={_sv["score"]:.0f} cf={_sv["cf"]} GEX{_gx} 铁律{_sv["iron_s"]}/4')
-            _ctx_summary = '\n📊 梵天感知: ' + ' | '.join(_parts) if _parts else ''
-        except Exception: _ctx_summary = ''
+            for _sn in ['btc','eth']:
+                _snu = _sn.upper()
+                _score = float(_ctx_data.get(f'score_{_sn}', 0) or 0)
+                _cf = str(_ctx_data.get(f'cf_action_{_sn}','?'))
+                _gex = float(_ctx_data.get(f'gex_dist_{_sn}',0) or 0)
+                _iron_s = int(cur.get(_snu,{}).get('n',0))
+                _gx = '✅' if _gex >= 0.5 else f'⛔{_gex:.2f}%'
+                _parts.append(f'{_snu} score={_score:.0f} cf={_cf} GEX{_gx} 铁律{_iron_s}/4')
+            _resonance = _ctx_data.get('double_resonance','?')
+            _resonance_str = f' | 双标{_resonance}共振' if _resonance not in ('NONE','SPLIT','?') else ''
+            _ctx_summary = '\n📊 梵天感知: ' + ' | '.join(_parts) + _resonance_str if _parts else ''
+            # 附加nerve_bus全局意图
+            try:
+                import sys as _sys_nb; _sys_nb.path.insert(0, str(BASE / 'brahma_brain'))
+                from brahma_nerve_bus import read_intent as _ri_nb
+                _ni = _ri_nb()
+                if _ni.get('direction','WAIT') != 'WAIT' and _ni.get('age_min',99) < 120:
+                    _ctx_summary += f"\n🧭 全局意图: {_ni['direction']} [{_ni.get('conviction','?')}] {_ni.get('age_min',0):.0f}min前 | {_ni.get('logic','')[:40]}"
+            except Exception: pass
+        except Exception as _e_ctx:
+            # 降级：独立读state
+            try:
+                import json as _jic
+                _sm = {}
+                for _sn in ['btc','eth']:
+                    _sf = BASE / 'data' / f'brahma_state_{_sn}.json'
+                    if _sf.exists():
+                        _ss = _jic.loads(_sf.read_text())
+                        _sm[_sn.upper()] = {
+                            'score': float(_ss.get('score_final',0) or 0),
+                            'cf': _ss.get('cf_action','?'),
+                            'gex': float(_ss.get('gex_magnet_dist_pct',0) or 0),
+                            'iron_s': int(cur.get(_sn.upper(),{}).get('n',0)),
+                        }
+                _parts = []
+                for _sn, _sv in _sm.items():
+                    _gx = '✅' if _sv['gex'] >= 0.5 else f'⛔{_sv["gex"]:.2f}%'
+                    _parts.append(f'{_sn} score={_sv["score"]:.0f} cf={_sv["cf"]} GEX{_gx} 铁律{_sv["iron_s"]}/4')
+                _ctx_summary = '\n📊 梵天感知: ' + ' | '.join(_parts) if _parts else ''
+            except Exception: _ctx_summary = ''
         msg = f"梵天铁律监控 | {now}\n" + "\n".join(alerts) + _ctx_summary
         # [BugFix 2026-11-20 苏摩111] ENTER级别加去重（30min窗口）防刷屏
         # 旧逻辑：n≥2时每次运行都append ENTER告警 → 15min×24h=96条

@@ -117,10 +117,10 @@
     "eth_regime": "BULL_TREND"
   },
   "HK1810USDT": {
-    "last_push_ts": 1786620743.9331884,
-    "last_score": 102,
-    "last_push_at": "2026-08-13T11:32:39.839454",
-    "push_price": 26.18,
+    "last_push_ts": 1795237611.0581808,
+    "last_score": 115,
+    "last_push_at": "2026-11-21T05:06:51.207857",
+    "push_price": 27.19,
     "regime": "CHOP_MID",
     "btc_regime": "CHOP_MID",
     "eth_regime": "CHOP_MID"
@@ -198,13 +198,13 @@
     "eth_regime": "BULL_TREND"
   },
   "KSTRUSDT": {
-    "last_push_ts": 1788525738.92299,
-    "last_score": 129,
-    "last_push_at": "2026-09-04T12:42:19.090905",
-    "push_price": 23.05,
+    "last_push_ts": 1795235524.790429,
+    "last_score": 122,
+    "last_push_at": "2026-11-21T04:32:05.150212",
+    "push_price": 16.69,
     "regime": "CHOP_MID",
     "btc_regime": "CHOP_MID",
-    "eth_regime": "BULL_EARLY"
+    "eth_regime": "CHOP_MID"
   },
   "ARBUSDT": {
     "last_push_ts": 1786243934.0276396,
@@ -828,12 +828,12 @@
     "eth_regime": "CHOP_MID"
   },
   "EWJUSDT": {
-    "last_push_ts": 1787578421.6896374,
-    "last_score": 101,
-    "last_push_at": "2026-08-24T13:33:42.066391",
-    "push_price": 94.8,
-    "regime": "BULL_TREND",
-    "btc_regime": "BULL_TREND",
+    "last_push_ts": 1795237611.0581808,
+    "last_score": 115,
+    "last_push_at": "2026-11-21T05:06:51.193024",
+    "push_price": 83.28,
+    "regime": "CHOP_MID",
+    "btc_regime": "CHOP_MID",
     "eth_regime": "CHOP_MID"
   },
   "STORJUSDT": {
@@ -1431,13 +1431,13 @@
     "eth_regime": "CHOP_MID"
   },
   "SUNUSDT": {
-    "last_push_ts": 1788270719.6968534,
-    "last_score": 103,
-    "last_push_at": "2026-09-01T13:51:59.926078",
-    "push_price": 0.016238,
+    "last_push_ts": 1795235524.790429,
+    "last_score": 142,
+    "last_push_at": "2026-11-21T04:32:05.098392",
+    "push_price": 0.014433,
     "regime": "CHOP_MID",
     "btc_regime": "CHOP_MID",
-    "eth_regime": "BULL_EARLY"
+    "eth_regime": "CHOP_MID"
   },
   "ZHONGJIUSDT": {
     "last_push_ts": 1787630680.8466203,
@@ -1908,10 +1908,10 @@
     "eth_regime": "CHOP_MID"
   },
   "TRXUSDT": {
-    "last_push_ts": 1795192925.6362062,
-    "last_score": 107,
-    "last_push_at": "2026-11-20T16:42:05.926839",
-    "push_price": 0.3024,
+    "last_push_ts": 1795237611.0581808,
+    "last_score": 120,
+    "last_push_at": "2026-11-21T05:06:51.146040",
+    "push_price": 0.29837,
     "regime": "CHOP_MID",
     "btc_regime": "CHOP_MID",
     "eth_regime": "CHOP_MID"
@@ -2394,13 +2394,13 @@
     "eth_regime": "BULL_EARLY"
   },
   "NOKUSDT": {
-    "last_push_ts": 1788235560.6618764,
-    "last_score": 98,
-    "last_push_at": "2026-09-01T04:06:00.862241",
-    "push_price": 10.11,
+    "last_push_ts": 1795237611.0581808,
+    "last_score": 118,
+    "last_push_at": "2026-11-21T05:06:51.161827",
+    "push_price": 6.925,
     "regime": "CHOP_MID",
     "btc_regime": "CHOP_MID",
-    "eth_regime": "BULL_EARLY"
+    "eth_regime": "CHOP_MID"
   },
   "MARAUSDT": {
     "last_push_ts": 1788525738.92299,
@@ -2547,10 +2547,10 @@
     "eth_regime": "CHOP_MID"
   },
   "SOXXUSDT": {
-    "last_push_ts": 1795188406.980767,
-    "last_score": 112,
-    "last_push_at": "2026-11-20T15:26:47.121956",
-    "push_price": 129.92,
+    "last_push_ts": 1795235524.790429,
+    "last_score": 157,
+    "last_push_at": "2026-11-21T04:32:05.072895",
+    "push_price": 124.52,
     "regime": "CHOP_MID",
     "btc_regime": "CHOP_MID",
     "eth_regime": "CHOP_MID"
@@ -2623,6 +2623,33 @@
     "last_score": 108,
     "last_push_at": "2026-11-20T17:07:03.096388",
     "push_price": 0.1408,
+    "regime": "CHOP_MID",
+    "btc_regime": "CHOP_MID",
+    "eth_regime": "CHOP_MID"
+  },
+  "EIDOUSDT": {
+    "last_push_ts": 1795235524.790429,
+    "last_score": 157,
+    "last_push_at": "2026-11-21T04:32:05.034684",
+    "push_price": 10.14,
+    "regime": "CHOP_MID",
+    "btc_regime": "CHOP_MID",
+    "eth_regime": "CHOP_MID"
+  },
+  "SPELLUSDT": {
+    "last_push_ts": 1795235524.790429,
+    "last_score": 123,
+    "last_push_at": "2026-11-21T04:32:05.120115",
+    "push_price": 5.82e-05,
+    "regime": "CHOP_MID",
+    "btc_regime": "CHOP_MID",
+    "eth_regime": "CHOP_MID"
+  },
+  "IBKRUSDT": {
+    "last_push_ts": 1795237611.0581808,
+    "last_score": 117,
+    "last_push_at": "2026-11-21T05:06:51.178102",
+    "push_price": 71.48,
     "regime": "CHOP_MID",
     "btc_regime": "CHOP_MID",
     "eth_regime": "CHOP_MID"

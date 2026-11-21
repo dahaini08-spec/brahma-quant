@@ -129,6 +129,20 @@ def quick_refresh():
             patch['double_resonance'] = 'NONE'
         patch['resonance_direction'] = 'SHORT' if 'SHORT' in str(cf_btc) else ('LONG' if 'LONG' in str(cf_btc) else 'WAIT')
 
+        # [Fix 2026-11-21 苏摩111] 从nerve_bus同步全局意图到ctx
+        # 让感知摘要也能展示「全局意图：SHORT [HIGH] 7min前」
+        try:
+            import sys as _sys_nb_qr; _sys_nb_qr.path.insert(0, str(BASE / 'brahma_brain'))
+            from brahma_nerve_bus import read_intent as _ri_qr
+            _ni = _ri_qr()
+            if _ni.get('updated_at', 0) > 0:
+                patch['intent_dir'] = _ni.get('direction', 'WAIT')
+                patch['intent_conviction'] = _ni.get('conviction', 'LOW')
+                patch['intent_logic'] = _ni.get('logic', '')[:60]
+                patch['intent_age_min'] = round(_ni.get('age_min', 99), 1)
+        except Exception:
+            pass
+
     except Exception:
         pass  # quick_refresh失败不阻塞推送
 
@@ -329,7 +343,15 @@ def get_push_context(sym: str) -> str:
         ns_lo = ctx.get(f'near_short_lo_{sym_key}', 0)
         parts.append(f'入场区${ns_lo:,.0f}就绪')
 
-    return '📊 梵天感知: ' + ' | '.join(parts)
+    summary = '📊 梵天感知: ' + ' | '.join(parts)
+    # [Fix 2026-11-21 苏摩111] 附加全局意图（从nerve_bus同步的intent字段）
+    intent_dir = ctx.get('intent_dir', '')
+    intent_conv = ctx.get('intent_conviction', '')
+    intent_age = float(ctx.get('intent_age_min', 99) or 99)
+    intent_logic = ctx.get('intent_logic', '')
+    if intent_dir and intent_dir != 'WAIT' and intent_age < 120:
+        summary += f' | 全局意图:{intent_dir}[{intent_conv}]'
+    return summary
 
 
 if __name__ == '__main__':

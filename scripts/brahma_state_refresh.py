@@ -1709,9 +1709,17 @@ def main():
         try:
             import sys as _sys_nb; _sys_nb.path.insert(0, str(BASE / 'brahma_brain'))
             from brahma_nerve_bus import write_market_snap as _wms, write_signal as _wsig, write_intent as _wi
-            import time as _t_nb
-            _btc_s = all_states.get('btc', all_states.get('BTC', {}))
-            _eth_s = all_states.get('eth', all_states.get('ETH', {}))
+            import json as _jnb0, time as _t_nb
+            # [Fix 2026-11-21 苏摩111] all_states key='BTCUSDT'，直接从磁盘读最新state
+            # 旧方案：all_states.get('btc')→None → market_snap永远不更新 → 565min过期
+            try:
+                _btc_s = _jnb0.load(open(str(BASE / 'data/brahma_state_btc.json')))
+            except Exception:
+                _btc_s = all_states.get('BTCUSDT', all_states.get('btc', all_states.get('BTC', {})))
+            try:
+                _eth_s = _jnb0.load(open(str(BASE / 'data/brahma_state_eth.json')))
+            except Exception:
+                _eth_s = all_states.get('ETHUSDT', all_states.get('eth', all_states.get('ETH', {})))
             if _btc_s:
                 _wms('BTC', _btc_s, 'state_refresh')
                 _wsig('BTC', _btc_s, 'state_refresh')

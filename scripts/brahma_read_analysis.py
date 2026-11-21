@@ -403,22 +403,33 @@ def main():
         print()
         mode_vip(results, NOW)
     else:
-        # 默认: 简洁核心信号 + VIP
+        # [架构升级 2026-11-21 苏摩111] 默认模式 = full_report核心段 + VIP卡片
+        # 苏摩说"分析BTC ETH"必须输出D0~D12核心决策，不是6行摘要
+        import json as _dj
+        from pathlib import Path as _dp
+        _aa_d2 = _dj.loads((_dp(__file__).parent.parent/'data'/'auto_analysis_latest.json').read_text())
+        _fr_map2 = _aa_d2.get('full_reports', {})
         for r in results:
-            rsi_warn = '🚨极端超卖' if r['rsi_1d']<15 else '⚠️超卖' if r['rsi_1d']<30 else '中性'
-            macd_desc = '双金叉反弹' if r['mh1']>0 and r['mh4']>0 else '1H金叉' if r['mh1']>0 else '1H零轴' if r['mh1']>-20 else '双死叉'
+            _fr2 = _fr_map2.get(r['sym'], '')
             print(f"\n{'━'*52}")
             print(f"  {r['sym']} {fp(r['px'],2)}  {NOW}  aa={r['aa_age_h']:.1f}h")
             print(f"{'━'*52}")
-            print(f"体制={r['regime']}  score={r['score']}  Hurst={r['hurst']:.2f}")
-            print(f"cf={r['cf']}  s11={r['s11v']}  RF={r['rf']}({r['rfp']:.0%})")
-            print(f"达摩院={r['nodes']}/8  GEX={r['gex']:.3f}% {'✅' if r['gex']>=0.5 else '⛔'}")
-            print(f"RSI 1H={r['rsi_1h']}  1D={r['rsi_1d']} {rsi_warn}")
-            print(f"MACD 1H={r['mh1']:+.1f}  4H={r['mh4']:+.1f}  → {macd_desc}")
-            print(f"CVD={r['cvd']}({r['cvd1']:+.0f})  OI={r['oi_dir']}")
-            if r['ns_lo']>0:
-                print(f"策略: 空单区 {fp(r['ns_lo'],0)}~{fp(r['ns_hi'],0)}  SL={fp(r['ns_sl'],0)}")
-                print(f"      RR={r['ns_rr']:.2f}  SL={r['sl_atr']:.2f}×ATR {'✅' if r['sl_atr']>=1.5 else '⚠️'}  距离{r['dist']:+.1f}%")
+            if _fr2 and len(_fr2) > 500:
+                # 输出full_report完整内容（D0~D12+三方裁决）
+                print(_fr2)
+            else:
+                # 兜底：摘要模式
+                rsi_warn = '🚨极端超卖' if r['rsi_1d']<15 else '⚠️超卖' if r['rsi_1d']<30 else '中性'
+                macd_desc = '双金叉' if r['mh1']>0 and r['mh4']>0 else '1H金叉' if r['mh1']>0 else '双死叉' if r['mh1']<0 and r['mh4']<0 else '1H死叉'
+                print(f"体制={r['regime']}  score={r['score']}  Hurst={r['hurst']:.2f}")
+                print(f"cf={r['cf']}  s11={r['s11v']}  RF={r['rf']}({r['rfp']:.0%})")
+                print(f"达摩院={r['nodes']}/8  GEX={r['gex']:.3f}% {'✅' if r['gex']>=0.5 else '⛔'}")
+                print(f"RSI 1H={r['rsi_1h']}  1D={r['rsi_1d']} {rsi_warn}")
+                print(f"MACD 1H={r['mh1']:+.1f}  4H={r['mh4']:+.1f}  → {macd_desc}")
+                print(f"CVD={r['cvd']}({r['cvd1']:+.0f})  OI={r['oi_dir']}")
+                if r['ns_lo']>0:
+                    print(f"策略: 空单区 {fp(r['ns_lo'],0)}~{fp(r['ns_hi'],0)}  SL={fp(r['ns_sl'],0)}")
+                    print(f"      RR={r['ns_rr']:.2f}  SL={r['sl_atr']:.2f}×ATR {'✅' if r['sl_atr']>=1.5 else '⚠️'}  距离{r['dist_pct']:+.1f}%")
         print()
         mode_vip(results, NOW)
 
