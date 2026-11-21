@@ -1708,7 +1708,7 @@ def main():
         # [神经总线 2026-11-21 苏摩111] state写入后同步更新nerve_bus
         try:
             import sys as _sys_nb; _sys_nb.path.insert(0, str(BASE / 'brahma_brain'))
-            from brahma_nerve_bus import write_market_snap as _wms, write_signal as _wsig, write_intent as _wi
+            from brahma_nerve_bus import write_market_snap as _wms, write_signal as _wsig, write_intent as _wi, _load as _load_nerve_for_check
             import json as _jnb0, time as _t_nb
             # [Fix 2026-11-21 苏摩111] all_states key='BTCUSDT'，直接从磁盘读最新state
             # 旧方案：all_states.get('btc')→None → market_snap永远不更新 → 565min过期
@@ -1761,7 +1761,30 @@ def main():
             _dir = _bd if _bd == _ed and _bd != 'WAIT' else 'WAIT'
             _conv = 'HIGH' if max(_bs, float(_eth_s.get('score') or 0) if _eth_s else 0) > 100 else 'MED' if _bs > 60 else 'LOW'
             _logic = f'BTC/ETH双{_dir}共识，散户{_lsr:.0f}%多，OI30D{_oi30:+.1f}%' if _dir != 'WAIT' else f'BTC={_bd} ETH={_ed}方向分歧，等待共识'
-            _wi(_dir or 'WAIT', _logic, _conv, _bd, _ed, 'state_refresh')
+            # [P0根治 2026-11-21 苏摩111] state_refresh不覆盖manual_analysis的意图
+            # 根因: state_refresh每小时signal_dir=LONG覆盖manual_analysis写的SHORT[HIGH]
+            # 修复: 若nerve_bus意图是manual_analysis写的且<4h，state_refresh只更新market_snap
+            _nerve_now = _load_nerve_for_check()
+            _nerve_intent = _nerve_now.get('intent', {}) if _nerve_now else {}
+            _nerve_src = _nerve_intent.get('updated_by', '')
+            _nerve_age = (__import__('time').time() - _nerve_intent.get('updated_at', 0)) / 3600
+            _should_overwrite = not (_nerve_src == 'manual_analysis' and _nerve_age < 4.0)
+            if _should_overwrite:
+                _wi(_dir or 'WAIT', _logic, _conv, _bd, _ed, 'state_refresh')
+            else:
+                # 只更新EV/exec_state，不覆盖方向
+                _gex_ok = float(_btc_fresh.get('gex_magnet_dist_pct', 0) or 0) >= 0.5
+                _exec_sr = 'WAIT_GEX' if not _gex_ok else 'ENTER'
+                _ev_b = float(_btc_fresh.get('ev_pct', 0) or 0)
+                _ev_e = float(_eth_fresh.get('ev_pct', 0) or 0) if _eth_fresh else 0
+                _wi(_nerve_intent.get('direction','WAIT'),
+                    _nerve_intent.get('logic', _logic),
+                    _nerve_intent.get('conviction','MED'),
+                    _nerve_intent.get('btc_bias', _bd),
+                    _nerve_intent.get('eth_bias', _ed),
+                    'state_refresh_passthrough',
+                    ev_btc=_ev_b, ev_eth=_ev_e, exec_state=_exec_sr)
+                import sys as _sys_p0; print(f'[state_refresh] nerve保护: manual_analysis意图{_nerve_age:.1f}h前，不覆盖方向', file=_sys_p0.stderr)
         except Exception as _nb_e:
             pass  # nerve_bus非致命
     except Exception as e:
