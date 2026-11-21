@@ -1602,19 +1602,33 @@ def main():
             try:
                 import sys as _sys7; _sys7.path.insert(0, str(BASE/'brahma_brain'))
                 from brahma_brain.dharma_nodes import evaluate_nodes as _en7
+                _d7_fr  = float(_state_copy.get('fr',0) or 0)
+                _d7_lsr = float(_state_copy.get('lsr_retail',0) or _state_copy.get('lsr',0) or 1.5)
+                _d7_oi_m= str(_state_copy.get('oi_direction','NEUTRAL') or 'NEUTRAL')
+                _d7_oi_c= float(_state_copy.get('oi_1h_chg',0) or 0)
+                # OI momentum映射
+                _d7_oi_mom = 'DOWN' if _d7_oi_m in ('DE_LEV','LONG_UNWIND','SHORT_SQUEEZE') or _d7_oi_c<-0.3 else                              'UP'   if _d7_oi_m in ('LONG_BUILD','OI_BUILD') or _d7_oi_c>0.3 else 'NEUTRAL'
+                # consensus映射（用fvg_consensus或cf_action）
+                _d7_cf   = str(_state_copy.get('cf_action','') or '')
+                _d7_fvg  = str(_state_copy.get('fvg_consensus','') or '')
+                _d7_cons = 'BEARISH' if 'SHORT' in _d7_cf or 'BEAR' in _d7_fvg else                            'BULLISH' if 'LONG' in _d7_cf or 'BULL' in _d7_fvg else 'NEUTRAL'
                 _d7_ms = {
-                    'sym':      _sym.replace('USDT',''),
-                    'regime':   _state_copy.get('regime','CHOP_MID'),
-                    'score':    float(_state_copy.get('score_final',0) or 0),
+                    'sym':    _sym.replace('USDT',''),
+                    'regime': _state_copy.get('regime','CHOP_MID'),
+                    'score':  float(_state_copy.get('score_final',0) or 0),
+                    'sentiment': {
+                        'funding_rate':    _d7_fr,
+                        'long_short_ratio': _d7_lsr,
+                        'oi_momentum':     _d7_oi_mom,
+                        'oi_change_pct':   _d7_oi_c,
+                    },
+                    'trend': {
+                        'consensus': {'consensus': _d7_cons},
+                    },
+                    'hurst':    float(_state_copy.get('hurst',0.5) or 0.5),
                     'rsi_1h':   float(_state_copy.get('rsi_1h',50) or 50),
                     'rsi_1d':   float(_state_copy.get('rsi_1d',50) or 50),
                     'gex_ok':   float(_state_copy.get('gex_magnet_dist_pct',0) or 0) >= 0.5,
-                    'macd_hist_1h': float(_state_copy.get('macd_hist_1h',0) or 0),
-                    'macd_hist_4h': float(_state_copy.get('macd_hist_4h',0) or 0),
-                    'cvd_signal':   str(_state_copy.get('cvd_signal','') or ''),
-                    'oi_direction': str(_state_copy.get('oi_direction','') or ''),
-                    'hurst':        float(_state_copy.get('hurst',0.5) or 0.5),
-                    'stochrsi_k_1h':float(_state_copy.get('stochrsi_k_1h',50) or 50),
                 }
                 _d7_dir = str(_state_copy.get('cf_action','SHORT') or 'SHORT')
                 _d7_dir = 'SHORT' if 'SHORT' in _d7_dir.upper() or 'ENTER' in _d7_dir.upper() else 'LONG'
@@ -1669,8 +1683,8 @@ def main():
                             _fb5_ma = BASE / 'data' / f'brahma_state_{_fb5_sym.lower()}_ma.json'
                             if _fb5_ma.exists():
                                 _fb5_mad = _fb5j.loads(_fb5_ma.read_text())
-                                _fb5_mad['score_final'] = _fb5_new; _fb5_mad['score'] = _fb5_new
-                                _fb5_ma.write_text(_fb5j.dumps(_fb5_mad, ensure_ascii=False, indent=2))
+                                _fb5_ma_d['score_final'] = _fb5_new; _fb5_ma_d['score'] = _fb5_new
+                                _fb5_ma.write_text(_fb5j.dumps(_fb5_ma_d, ensure_ascii=False, indent=2))
             except Exception: pass
             _atomic_write(_sym_file, _state_copy)
         print(f'[state_refresh] 已写入独立state: {list(all_states.keys())}')
@@ -1695,8 +1709,24 @@ def main():
             if _eth_s:
                 _wms('ETH', _eth_s, 'state_refresh')
             # 更新全局意图（BTC/ETH双向共识）
+            # [根治 2026-11-21 苏摩111] 单sym调用时从磁盘补充另一sym方向
             _bd = (_btc_s.get('signal_dir') or 'WAIT').upper()
+            if not _eth_s:
+                try:
+                    import json as _jnb
+                    _eth_disk = _jnb.load(open(str(BASE / 'data/brahma_state_eth.json')))
+                    _eth_s = _eth_disk
+                except Exception:
+                    pass
             _ed = (_eth_s.get('signal_dir') or 'WAIT').upper() if _eth_s else 'WAIT'
+            if not _btc_s.get('signal_dir'):
+                try:
+                    import json as _jnb2
+                    _btc_disk = _jnb2.load(open(str(BASE / 'data/brahma_state_btc.json')))
+                    _bd = (_btc_disk.get('signal_dir') or 'WAIT').upper()
+                    if not _btc_s: _btc_s = _btc_disk
+                except Exception:
+                    pass
             _bs = float(_btc_s.get('score') or 0)
             _lsr = float(_btc_s.get('lsr') or 0)
             _oi30 = float(_btc_s.get('by_oi_30D') or 0)
