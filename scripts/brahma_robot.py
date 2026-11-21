@@ -27,14 +27,20 @@ STATE_PATH = BASE / 'data' / 'robot_state.json'
 
 # ── 推送 ─────────────────────────────────────────────────────────────────────
 def _push(msg: str, priority: str = 'P2', sym: str = None, direction: str = 'neutral') -> bool:
+    # [神经总线 2026-11-21 苏摩111] 所有P1+推送写入nerve_bus日志
+    try:
+        import sys as _sys_nb2; _sys_nb2.path.insert(0, str(BASE / 'brahma_brain'))
+        from brahma_nerve_bus import log_push as _lp_nb
+        _lp_nb('brahma_robot', f'[{priority}] {msg[:80]}', 'jarvis')
+    except Exception: pass
     # [感知中枢 2026-11-20 苏摩111] P1级附加ctx感知摘要
-    if priority == 'P1' and sym and direction not in ('neutral','NEUTRAL'):
+    if priority in ('P0','P1') and sym and direction not in ('neutral','NEUTRAL'):
         try:
-            import sys as _sys_rb; _sys_rb.path.insert(0, str(BASE / 'scripts'))
-            from brahma_ctx_hub import get_push_context as _gpc_rb
-            _ctx_rb = _gpc_rb(sym)
-            if _ctx_rb and _ctx_rb not in msg:
-                msg = msg + f'\n{_ctx_rb}'
+            import sys as _sys_rb; _sys_rb.path.insert(0, str(BASE / 'brahma_brain'))
+            from brahma_nerve_bus import get_context_for_push as _gctx_nb
+            _ctx_nb = _gctx_nb('brahma_robot')
+            if _ctx_nb and _ctx_nb[:30] not in msg:
+                msg = msg + f'\n\u2500\u2500\n{_ctx_nb}'
         except Exception: pass
     try:
         from push_hub import push_jarvis

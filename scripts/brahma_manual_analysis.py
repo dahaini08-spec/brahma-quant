@@ -5353,6 +5353,28 @@ def main():
         import os as _os_aw; _os_aw.replace(str(_out_tmp), str(_out_path))
         print(f'[auto_analysis_latest] 已写入 {_out_path.name} ({len(symbols)}标的, SSOT信号{len(_structured)}条)', file=sys.stderr)
 
+        # [神经总线 2026-11-21 苏摩111] 分析完成后写入nerve_bus意图+信号
+        try:
+            import sys as _sys_nb4
+            _sys_nb4.path.insert(0, str(_P(__file__).parent.parent / 'brahma_brain'))
+            from brahma_nerve_bus import write_intent as _wi_ma, write_signal as _ws_ma, log_push as _lp_ma
+            # 从ssot_signals提取BTC/ETH方向
+            _btc_sig = next((s for s in _structured if 'BTC' in s.get('sym','')), {})
+            _eth_sig = next((s for s in _structured if 'ETH' in s.get('sym','')), {})
+            _bd_ma = (_btc_sig.get('cf_action') or _btc_sig.get('direction') or 'WAIT').upper()
+            _ed_ma = (_eth_sig.get('cf_action') or _eth_sig.get('direction') or 'WAIT').upper()
+            _bs_ma = float(_btc_sig.get('score') or 0)
+            _dir_ma = _bd_ma if _bd_ma == _ed_ma and _bd_ma in ('SHORT','LONG') else 'WAIT'
+            _conv_ma = 'HIGH' if max(_bs_ma, float(_eth_sig.get('score') or 0)) > 100 else 'MED' if _bs_ma > 60 else 'LOW'
+            _lsr_ma = float(_btc_sig.get('lsr') or 0)
+            _logic_ma = f'分析完成: BTC={_bd_ma}(score={_bs_ma:.0f}) ETH={_ed_ma}, 散户{_lsr_ma:.0f}%多'
+            _wi_ma(_dir_ma or 'WAIT', _logic_ma, _conv_ma, _bd_ma, _ed_ma, 'manual_analysis')
+            if _btc_sig: _ws_ma('BTC', _btc_sig, 'manual_analysis')
+            if _eth_sig: _ws_ma('ETH', _eth_sig, 'manual_analysis')
+            _lp_ma('manual_analysis', f'全链分析完成 BTC={_bd_ma} ETH={_ed_ma} score={_bs_ma:.0f}')
+        except Exception as _nb4_e:
+            pass  # nerve_bus非致命
+
         # [方案C Step1 2026-11-19 苏摩111] 写入auto_analysis后同步回填 brahma_state_btc/eth.json
         # 根因：brahma_state_btc 由 state_refresh 实时刷新（near_short准确），
         # 但 square_auto_post 只读 auto_analysis_latest（可能10h过期，方向漂移）

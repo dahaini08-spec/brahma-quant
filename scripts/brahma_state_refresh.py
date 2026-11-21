@@ -1653,6 +1653,31 @@ def main():
             _refresh_ctx()
         except Exception as _ctx_e:
             print(f'[state_refresh] ctx刷新跳过: {_ctx_e}', file=__import__('sys').stderr)
+
+        # [神经总线 2026-11-21 苏摩111] state写入后同步更新nerve_bus
+        try:
+            import sys as _sys_nb; _sys_nb.path.insert(0, str(BASE / 'brahma_brain'))
+            from brahma_nerve_bus import write_market_snap as _wms, write_signal as _wsig, write_intent as _wi
+            import time as _t_nb
+            _btc_s = all_states.get('btc', all_states.get('BTC', {}))
+            _eth_s = all_states.get('eth', all_states.get('ETH', {}))
+            if _btc_s:
+                _wms('BTC', _btc_s, 'state_refresh')
+                _wsig('BTC', _btc_s, 'state_refresh')
+            if _eth_s:
+                _wms('ETH', _eth_s, 'state_refresh')
+            # 更新全局意图（BTC/ETH双向共识）
+            _bd = (_btc_s.get('signal_dir') or 'WAIT').upper()
+            _ed = (_eth_s.get('signal_dir') or 'WAIT').upper() if _eth_s else 'WAIT'
+            _bs = float(_btc_s.get('score') or 0)
+            _lsr = float(_btc_s.get('lsr') or 0)
+            _oi30 = float(_btc_s.get('by_oi_30D') or 0)
+            _dir = _bd if _bd == _ed and _bd != 'WAIT' else 'WAIT'
+            _conv = 'HIGH' if max(_bs, float(_eth_s.get('score') or 0) if _eth_s else 0) > 100 else 'MED' if _bs > 60 else 'LOW'
+            _logic = f'BTC/ETH双{_dir}共识，散户{_lsr:.0f}%多，OI30D{_oi30:+.1f}%' if _dir != 'WAIT' else f'BTC={_bd} ETH={_ed}方向分歧，等待共识'
+            _wi(_dir or 'WAIT', _logic, _conv, _bd, _ed, 'state_refresh')
+        except Exception as _nb_e:
+            pass  # nerve_bus非致命
     except Exception as e:
         print(f'[state_refresh] ⚠️  brahma_state.json写入失败: {e}')
 
