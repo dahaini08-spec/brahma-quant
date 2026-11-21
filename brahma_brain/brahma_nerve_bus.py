@@ -143,29 +143,41 @@ def write_intent(
     btc_bias: str = None,
     eth_bias: str = None,
     source: str = "unknown",
+    # [Fix 2026-11-21 苏摩111] 扩展达摩院裁决字段
+    ev_btc: float = None,       # 达摩院EV（BTC），负数=不入场
+    ev_eth: float = None,       # 达摩院EV（ETH）
+    exec_state: str = None,     # ENTER/WAIT_GEX/WAIT_EV/WAIT
+    entry_btc: float = None,    # BTC入场位lo
+    entry_eth: float = None,    # ETH入场位lo
+    layer2_btc: int = None,     # Layer2质量门（0/4=不开单）
+    layer2_eth: int = None,
 ) -> None:
     """
-    更新全局策略意图。
+    更新全局策略意图（含达摩院裁决）。
     由分析链（brahma_manual_analysis / auto_analysis）在产生新信号后调用。
-    
-    Args:
-        direction:  SHORT / LONG / WAIT
-        logic:      核心逻辑一句话（≤50字）
-        conviction: HIGH / MED / LOW
-        btc_bias:   BTC方向（可与direction不同）
-        eth_bias:   ETH方向
-        source:     来源模块名
     """
     with _LOCK:
         d = _load()
+        # 推断执行状态
+        _exec = exec_state or ('ENTER' if ev_btc is not None and ev_btc > 0 else
+                               'WAIT_GEX' if ev_btc is not None and ev_btc <= 0 else 'WAIT')
         d['intent'] = {
-            "direction":  direction.upper(),
-            "conviction": conviction.upper(),
-            "logic":      logic[:100],
-            "btc_bias":   (btc_bias or direction).upper(),
-            "eth_bias":   (eth_bias or direction).upper(),
-            "updated_at": int(time.time()),
-            "updated_by": source,
+            "direction":    direction.upper(),
+            "conviction":   conviction.upper(),
+            "logic":        logic[:100],
+            "btc_bias":     (btc_bias or direction).upper(),
+            "eth_bias":     (eth_bias or direction).upper(),
+            "updated_at":   int(time.time()),
+            "updated_by":   source,
+            # 达摩院裁决字段
+            "ev_btc":       ev_btc,
+            "ev_eth":       ev_eth,
+            "ev_ok":        (ev_btc is not None and ev_btc > 0) or (ev_eth is not None and ev_eth > 0),
+            "exec_state":   _exec,   # ENTER/WAIT_GEX/WAIT_EV/WAIT
+            "entry_btc":    entry_btc,
+            "entry_eth":    entry_eth,
+            "layer2_btc":   layer2_btc,
+            "layer2_eth":   layer2_eth,
         }
         d['updated_at'] = int(time.time())
         d['updated_by'] = source

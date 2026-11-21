@@ -206,7 +206,7 @@ _AI_FLAVOR_HARD_BLOCK = [
     '从技术面看，从基本面看',
     '以下是分析：', '以下为分析：',
     '总体来看，', '综合分析，',
-    '1.', '2.', '3.',   # 编号清单式（前三条连续出现）
+    # '1.', '2.', '3.' → 改用正则检查，见下方 _AI_NUMBERED_LIST_RE  # 编号清单式（需含空格，避免误判1.5%等数字）
     '① ', '② ', '③ ',  # 编号清单
     '以上仅供参考，请谨慎',
     '详情如下：', '分析如下：',
@@ -253,9 +253,16 @@ def check_zhao_ip(content: str) -> tuple[bool, list, list]:
     soft_warnings = []
 
     # 硬拦截：AI味道
+    import re as _re
+    _AI_NUMBERED_LIST_RE = _re.compile(r'(?:^|\n)\s*[123]\.\s', _re.MULTILINE)
     for term in _AI_FLAVOR_HARD_BLOCK:
+        if term.startswith('#'):  # skip commented-out entries
+            continue
         if term in content:
             hard_violations.append(f'AI味道-硬违禁: 「{term}」')
+    # 编号清单式检查（1. /2. /3. 只在行首+空格时才触发）
+    if _AI_NUMBERED_LIST_RE.search(content):
+        hard_violations.append('AI味道-硬违禁: 「编号清单式（行首数字+点+空格）」')
 
     # 软检测：AI味道累积
     soft_hits = [t for t in _AI_FLAVOR_SOFT if t in content]

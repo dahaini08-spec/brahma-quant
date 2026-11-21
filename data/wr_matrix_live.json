@@ -7,18 +7,20 @@
       "win": 11,
       "loss": 0,
       "expired": 29,
-      "wr": 0.275,
+      "wr": 1.0,
       "ev_avg": 0.9695,
-      "avg_score": 0.0
+      "avg_score": 0.0,
+      "n_valid": 11
     },
     "CHOP_MID:LONG": {
       "total": 85,
       "win": 15,
       "loss": 42,
       "expired": 28,
-      "wr": 0.1765,
+      "wr": 0.2632,
       "ev_avg": -0.6863,
-      "avg_score": 0.0
+      "avg_score": 0.0,
+      "n_valid": 57
     }
   }
 }

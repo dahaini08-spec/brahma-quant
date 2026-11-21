@@ -140,6 +140,17 @@ def quick_refresh():
                 patch['intent_conviction'] = _ni.get('conviction', 'LOW')
                 patch['intent_logic'] = _ni.get('logic', '')[:60]
                 patch['intent_age_min'] = round(_ni.get('age_min', 99), 1)
+                # [Fix 2026-11-21 苏摩111] 同步达摩院裁决字段
+                patch['intent_exec_state'] = _ni.get('exec_state', 'WAIT')
+                patch['intent_ev_ok'] = bool(_ni.get('ev_ok', True))
+                _ev_btc = _ni.get('ev_btc')
+                _ev_eth = _ni.get('ev_eth')
+                if _ev_btc is not None: patch['intent_ev_btc'] = float(_ev_btc)
+                if _ev_eth is not None: patch['intent_ev_eth'] = float(_ev_eth)
+                _entry_btc = _ni.get('entry_btc')
+                _entry_eth = _ni.get('entry_eth')
+                if _entry_btc: patch['intent_entry_btc'] = float(_entry_btc)
+                if _entry_eth: patch['intent_entry_eth'] = float(_entry_eth)
         except Exception:
             pass
 
@@ -344,13 +355,29 @@ def get_push_context(sym: str) -> str:
         parts.append(f'入场区${ns_lo:,.0f}就绪')
 
     summary = '📊 梵天感知: ' + ' | '.join(parts)
-    # [Fix 2026-11-21 苏摩111] 附加全局意图（从nerve_bus同步的intent字段）
+    # [Fix 2026-11-21 苏摩111] 附加全局意图 + EV裁决 + 执行状态
     intent_dir = ctx.get('intent_dir', '')
     intent_conv = ctx.get('intent_conviction', '')
     intent_age = float(ctx.get('intent_age_min', 99) or 99)
-    intent_logic = ctx.get('intent_logic', '')
     if intent_dir and intent_dir != 'WAIT' and intent_age < 120:
         summary += f' | 全局意图:{intent_dir}[{intent_conv}]'
+        # EV裁决状态
+        exec_state = ctx.get('intent_exec_state', '')
+        ev_ok = ctx.get('intent_ev_ok', True)
+        ev_btc = ctx.get('intent_ev_btc')
+        ev_eth = ctx.get('intent_ev_eth')
+        if exec_state == 'WAIT_GEX':
+            summary += ' EV❌ 等GEX解禁'
+        elif exec_state == 'WAIT_EV':
+            summary += ' EV❌ 等EV转正'
+        elif exec_state == 'ENTER' and ev_ok:
+            summary += ' EV✅'
+        # 附加入场位
+        entry_sym = sym.upper().replace('USDT','')
+        if entry_sym == 'BTC' and ctx.get('intent_entry_btc'):
+            summary += f' 挂单\${ctx["intent_entry_btc"]:,.0f}'
+        elif entry_sym == 'ETH' and ctx.get('intent_entry_eth'):
+            summary += f' 挂单\${ctx["intent_entry_eth"]:,.0f}'
     return summary
 
 

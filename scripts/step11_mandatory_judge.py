@@ -448,7 +448,11 @@ class Step11Judge:
         wr_matrix = {}
         try:
             import json
-            wm = json.loads((BASE / 'data' / 'wr_matrix_live.json').read_text())
+            # [修复 2026-11-21 苏摩111] 优先wr_matrix_live，fallback wr_matrix
+            _wm_path = BASE / 'data' / 'wr_matrix_live.json'
+            if not _wm_path.exists():
+                _wm_path = BASE / 'data' / 'wr_matrix.json'
+            wm = json.loads(_wm_path.read_text())
             wr_matrix = wm.get('matrix', {})
         except Exception:
             pass

@@ -5374,10 +5374,28 @@ def main():
                 _logic_ma = f'全链分析: BTC/ETH双{_dir_ma}，score={_bs_ma:.0f}/{_es_ma:.0f}，散户{_lsr_ma:.0f}%多，OI30D{_oi_ma:+.1f}%'
             else:
                 _logic_ma = f'全链分析: BTC={_bd_ma}({_bs_ma:.0f}) ETH={_ed_ma}({_es_ma:.0f})，方向分歧等待'
-            _wi_ma(_dir_ma or 'WAIT', _logic_ma, _conv_ma, _bd_ma, _ed_ma, 'manual_analysis')
+            # [Fix 2026-11-21 苏摩111] 从state提取EV+near_short写入nerve_bus
+            _ev_btc_ma = float(_btc_st.get('ev_pct', 0) or 0)
+            _ev_eth_ma = float(_eth_st.get('ev_pct', 0) or 0)
+            _ns_btc_ma = float(_btc_st.get('near_short_entry_lo', 0) or 0)
+            _ns_eth_ma = float(_eth_st.get('near_short_entry_lo', 0) or 0)
+            # 推断执行状态
+            _gex_btc = float(_btc_st.get('gex_magnet_dist_pct', 0) or 0)
+            _gex_eth = float(_eth_st.get('gex_magnet_dist_pct', 0) or 0)
+            if _gex_btc < 0.5 or _gex_eth < 0.5:
+                _exec_ma = 'WAIT_GEX'
+            elif _ev_btc_ma <= 0 or _ev_eth_ma <= 0:
+                _exec_ma = 'WAIT_EV'
+            else:
+                _exec_ma = 'ENTER'
+            _wi_ma(_dir_ma or 'WAIT', _logic_ma, _conv_ma, _bd_ma, _ed_ma, 'manual_analysis',
+                   ev_btc=_ev_btc_ma, ev_eth=_ev_eth_ma,
+                   exec_state=_exec_ma,
+                   entry_btc=_ns_btc_ma if _ns_btc_ma > 0 else None,
+                   entry_eth=_ns_eth_ma if _ns_eth_ma > 0 else None)
             _ws_ma('BTC', _btc_st, 'manual_analysis')
             _ws_ma('ETH', _eth_st, 'manual_analysis')
-            _lp_ma('manual_analysis', f'全链分析 BTC={_bd_ma}({_bs_ma:.0f}) ETH={_ed_ma}({_es_ma:.0f})')
+            _lp_ma('manual_analysis', f'全链分析 BTC={_bd_ma}({_bs_ma:.0f}) ETH={_ed_ma}({_es_ma:.0f}) EV={_ev_btc_ma:+.3f}/{_ev_eth_ma:+.3f} {_exec_ma}')
         except Exception as _nb4_e:
             pass  # nerve_bus非致命
 
