@@ -225,22 +225,22 @@
     "eth_regime": "CHOP_MID"
   },
   "CFGUSDT": {
-    "last_push_ts": 1788183154.0938811,
-    "last_score": 95,
-    "last_push_at": "2026-08-31T13:32:34.288660",
-    "push_price": 0.1089,
+    "last_push_ts": 1795317125.5336897,
+    "last_score": 119,
+    "last_push_at": "2026-11-22T03:12:05.906641",
+    "push_price": 0.05296,
     "regime": "CHOP_MID",
     "btc_regime": "CHOP_MID",
-    "eth_regime": "BULL_EARLY"
+    "eth_regime": "CHOP_MID"
   },
   "ATOMUSDT": {
-    "last_push_ts": 1786109300.6735468,
-    "last_score": 81,
-    "last_push_at": "2026-08-07T13:28:36.211700",
-    "push_price": 1.34,
-    "regime": "BULL_TREND",
-    "btc_regime": "BULL_TREND",
-    "eth_regime": "BULL_TREND"
+    "last_push_ts": 1795317125.5336897,
+    "last_score": 117,
+    "last_push_at": "2026-11-22T03:12:05.946169",
+    "push_price": 1.152,
+    "regime": "CHOP_MID",
+    "btc_regime": "CHOP_MID",
+    "eth_regime": "CHOP_MID"
   },
   "KAITOUSDT": {
     "last_push_ts": 1788227570.4081619,
@@ -2475,10 +2475,10 @@
     "eth_regime": "CHOP_MID"
   },
   "HOTUSDT": {
-    "last_push_ts": 1795192925.6362062,
-    "last_score": 107,
-    "last_push_at": "2026-11-20T16:42:05.985034",
-    "push_price": 0.0003123,
+    "last_push_ts": 1795317125.5336897,
+    "last_score": 123,
+    "last_push_at": "2026-11-22T03:12:05.852633",
+    "push_price": 0.0003367,
     "regime": "CHOP_MID",
     "btc_regime": "CHOP_MID",
     "eth_regime": "CHOP_MID"
@@ -2547,10 +2547,10 @@
     "eth_regime": "CHOP_MID"
   },
   "SOXXUSDT": {
-    "last_push_ts": 1795270034.479744,
-    "last_score": 125,
-    "last_push_at": "2026-11-21T14:07:14.579817",
-    "push_price": 126.48,
+    "last_push_ts": 1795317125.5336897,
+    "last_score": 115,
+    "last_push_at": "2026-11-22T03:12:05.984389",
+    "push_price": 126.36,
     "regime": "CHOP_MID",
     "btc_regime": "CHOP_MID",
     "eth_regime": "CHOP_MID"
@@ -2713,6 +2713,15 @@
     "last_score": 95,
     "last_push_at": "2026-11-21T17:07:25.569620",
     "push_price": 41.01,
+    "regime": "CHOP_MID",
+    "btc_regime": "CHOP_MID",
+    "eth_regime": "CHOP_MID"
+  },
+  "ZKCUSDT": {
+    "last_push_ts": 1795317125.5336897,
+    "last_score": 128,
+    "last_push_at": "2026-11-22T03:12:05.809489",
+    "push_price": 0.02318,
     "regime": "CHOP_MID",
     "btc_regime": "CHOP_MID",
     "eth_regime": "CHOP_MID"
