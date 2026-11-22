@@ -68,6 +68,27 @@ def run():
         px = get_price(sym)
         if px <= 0: continue
 
+        # [Step0铁律 2026-11-22 苏摩111] SHORT: 24H高>=SL → 信号已死，跳过
+        if direction == 'short' and sl > 0:
+            try:
+                import requests as _rq_v0
+                _24h_v0 = _rq_v0.get(f'https://fapi.binance.com/fapi/v1/ticker/24hr?symbol={sym}USDT',timeout=3).json()
+                _hi24_v0 = float(_24h_v0.get('highPrice',0) or 0)
+                if _hi24_v0 >= sl:
+                    print(f'[vip_entry_monitor] Step0: {sym} SHORT止损已触发 24H高{_hi24_v0:.0f}>=SL{sl:.0f} 跳过')
+                    continue
+            except Exception: pass
+        # LONG: 24H低<=SL → 信号已死
+        if direction == 'long' and sl > 0:
+            try:
+                import requests as _rq_v1
+                _24h_v1 = _rq_v1.get(f'https://fapi.binance.com/fapi/v1/ticker/24hr?symbol={sym}USDT',timeout=3).json()
+                _lo24_v1 = float(_24h_v1.get('lowPrice',0) or 0)
+                if _lo24_v1 <= sl:
+                    print(f'[vip_entry_monitor] Step0: {sym} LONG止损已触发 24H低{_lo24_v1:.0f}<=SL{sl:.0f} 跳过')
+                    continue
+            except Exception: pass
+
         in_zone   = entry_lo <= px <= entry_hi
         near_lo   = abs(px - entry_lo) / px < 0.003
         near_hi   = abs(px - entry_hi) / px < 0.003

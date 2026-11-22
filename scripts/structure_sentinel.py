@@ -502,6 +502,15 @@ def _read_latest_vip(sym: str) -> str:
         ns_sl = float(bs.get('near_short_sl', 0) or 0)
         ns_rr = float(bs.get('near_short_rr', 0) or 0)
         ns_tp = float(bs.get('near_short_tp', 0) or 0)
+        # [Step0铁律 2026-11-22 苏摩111] SHORT: 24H高>=SL → 信号已死，不显示
+        if ns_lo > 0 and ns_sl > 0:
+            try:
+                import requests as _rq_vip
+                _24h = _rq_vip.get(f'https://fapi.binance.com/fapi/v1/ticker/24hr?symbol={sym_lower.upper()}USDT',timeout=3).json()
+                _hi24 = float(_24h.get('highPrice',0) or 0)
+                if _hi24 >= ns_sl:
+                    ns_lo = ns_sl = ns_rr = ns_tp = 0  # 信号已死，清零
+            except Exception: pass
         gex = float(bs.get('gex_magnet_dist_pct', 0) or 0)
         gex_s = 'GEX✅' if gex >= 0.5 else f'GEX⛔{gex:.2f}%'
         if ns_lo > 0:
