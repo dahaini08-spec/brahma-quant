@@ -27,7 +27,46 @@ MAX_AGE_H = 3.0
 # ══ 数据加载 ══════════════════════════════════════════════
 def load_state(sym: str) -> dict:
     p = WORKDIR / f'data/brahma_state_{sym.lower()}.json'
-    return json.loads(p.read_text()) if p.exists() else {}
+    st = json.loads(p.read_text()) if p.exists() else {}
+    # [P0修复 2026-11-22 苏摩111] 实时覆盖层：RSI/ATR/清算热图基准价校正
+    # 防止缓存偏差导致挂单区/SL计算错误
+    try:
+        import requests as _rq_rt
+        _sym_q = sym.upper() if sym.upper().endswith('USDT') else sym.upper()+'USDT'
+        # RSI/ATR实时计算
+        _k1h = _rq_rt.get(f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym_q}&interval=1h&limit=20',timeout=4).json()
+        _k4h = _rq_rt.get(f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym_q}&interval=4h&limit=15',timeout=4).json()
+        def _rt_rsi(closes, n=14):
+            if len(closes)<n+1: return 50.0
+            g=[max(closes[i]-closes[i-1],0) for i in range(1,len(closes))]
+            l=[max(closes[i-1]-closes[i],0) for i in range(1,len(closes))]
+            ag=sum(g[-n:])/n; al=sum(l[-n:])/n
+            return round(100-100/(1+ag/al),1) if al>1e-9 else 100.0
+        def _rt_atr(kl, n=14):
+            trs=[max(float(kl[i][2])-float(kl[i][3]),abs(float(kl[i][2])-float(kl[i-1][4])),abs(float(kl[i][3])-float(kl[i-1][4]))) for i in range(1,len(kl))]
+            return round(sum(trs[-n:])/n,0) if trs else 0
+        if isinstance(_k1h,list) and len(_k1h)>=15:
+            c1h=[float(k[4]) for k in _k1h]
+            st['rsi_1h_live'] = _rt_rsi(c1h,14)
+            st['atr_1h']      = _rt_atr(_k1h,14)  # 覆盖缓存ATR
+        if isinstance(_k4h,list) and len(_k4h)>=10:
+            c4h=[float(k[4]) for k in _k4h]
+            st['rsi_4h_live'] = _rt_rsi(c4h,6)
+            st['rsi_4h']      = st['rsi_4h_live']  # 覆盖缓存RSI 4H
+        # 清算热图基准价校正
+        _px_rt = float(_rq_rt.get(f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={_sym_q}',timeout=3).json()['price'])
+        _hm_p  = WORKDIR / f'data/liq_heatmap_{_sym_q.lower()}.json'
+        if _hm_p.exists():
+            _hm = json.loads(_hm_p.read_text())
+            _hm_base = float(_hm.get('price', _px_rt))
+            _scale   = _px_rt / _hm_base if _hm_base > 0 else 1.0
+            if abs(_scale-1.0) > 0.005:  # 偏差>0.5%才重算
+                st['liq_wall']  = round(float(_hm.get('nearest_short_liq',0)) * _scale, 0)
+                st['liq_pool']  = round(float(_hm.get('nearest_long_liq', 0)) * _scale, 0)
+                st['_liq_rescaled'] = True
+    except Exception:
+        pass  # 失败静默降级，用缓存值
+    return st
 
 def load_aa() -> dict:
     p = WORKDIR / 'data/auto_analysis_latest.json'
