@@ -391,12 +391,28 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         period = '晚间'
     # [P0 2026-10-04 苏摩111] 标题改悬念式，根据bias动态生成
     import random as _rand
+    # [2026-11-22 苏摩111] 标题库扩充20个/组 + 7天去重锁，根治同日标题重复
     _TITLES_BEAR2 = [
         f'今天BTC要向下走——但有一个细节大多数人没注意',
         f'两个盘子都在发同一个信号，你读懂了吗？',
         f'BTC+ETH同时判空，这种情况历史上接下来通常怎么走',
         f'空头主导的盘面，猎杀方向在哪？{date_str}',
         f'今天不给多信号——等的才是机会',
+        f'空头进场的节奏你看到了吗？{date_str}',
+        f'主力今天走的是这条路，散户猜错了',
+        f'两个盘子都在等猎杀点——哪个位置先破？',
+        f'今天系统说：别多，等。我的理由在这里',
+        f'空头结构没破，这波反弹只是油箱里最后一升油',
+        f'大多数人今天在等反弹做多，但数据说的是另一件事',
+        f'BTC开始压缩了——方向选择前散户会被洗一次',
+        f'OI没降、FR没极端，空头子弹还没打完{date_str}',
+        f'今天唯一正确的问题：止损在哪里不在哪里做',
+        f'清算地图已经画好，主力要去的价位就在下方',
+        f'双空信号背后的逻辑——不是看跌，是看清楚',
+        f'反弹是给空头更好的入场价，不是多头的救星',
+        f'系统判空，我不抗议——{date_str}执行逻辑',
+        f'今天BTC最重要的价位，多数人没在盯',
+        f'量能萎缩+止损密集，这种结构方向只有一个',
     ]
     _TITLES_BULL2 = [
         f'多头回来了？先别急着追，看完这个再说',
@@ -404,6 +420,21 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         f'今天可能是入场窗口，条件是这两个',
         f'系统给多信号了，我在等一个确认再说',
         f'多头结构成立——但谁在对面接单？{date_str}',
+        f'空头止损开始触发了——这是真反转还是假突破？',
+        f'两个盘子都在蓄力，多头的第一步是守住这个位置',
+        f'今天FR转负了，空头开始付钱给多头——这说明什么',
+        f'OI在上涨中持续增加，这波不是散户在追',
+        f'BTC站稳关键均线——下一步我在等这个确认',
+        f'多信号出来，但我的第一笔不是全仓，是试探性建仓',
+        f'今天BTC有一个位置，突破了才是真多——还没到',
+        f'系统看多，但历史说：第一波反弹是给你出逃的',
+        f'清算地图上方密集——多头拉升有燃料了{date_str}',
+        f'ETH和BTC同时给多信号，这种共振不多见',
+        f'空头今天损失最惨的策略：在这里继续死扛',
+        f'反弹成立的三个条件，今天达到了两个',
+        f'今天的入场机会不是追涨，是等这个回踩位',
+        f'大户在悄悄加仓——LSR数据出卖了他们',
+        f'今天多头赢了一局，但这盘棋还有几步',
     ]
     _TITLES_MIXED = [
         f'一多一空：今天BTC和ETH走向分歧，主力在换什么？',
@@ -411,6 +442,16 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         f'ETH和BTC方向分裂，历史上这种情况怎么收场',
         f'分歧盘面里，谁跟谁都是错的——今天只等这一个触发',
         f'今天最值得关注的不是哪个方向，是两个币的分歧',
+        f'BTC和ETH今天走出了分叉路，弱的那个先死',
+        f'一边在涨一边在跌——资金在偷偷搬家{date_str}',
+        f'主流币方向分歧时，我只做确定那一边',
+        f'BTC强ETH弱，这种格局历史上持续不过三天',
+        f'分歧是最危险的信号——因为两边都可能是陷阱',
+        f'今天两个盘子给了相反答案，我选择只听一个',
+        f'ETH/BTC比值在变化——这是轮动信号还是分化？',
+        f'同一个市场，两种方向，只有一种会赢{date_str}',
+        f'主力今天在BTC和ETH之间做了个选择，你看出来了吗',
+        f'分歧盘面的正确姿势：等待，不是两边下注',
     ]
     _TITLES_WAIT = [
         f'今天两个盘子都没给信号——等的人往往赢最多',
@@ -418,15 +459,54 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         f'没有信号就是信号：今天为什么我不动',
         f'横盘的盘面比单边更难做——今天的逻辑在这里',
         f'市场在等，我也在等——{date_str}今日布局',
+        f'今天系统沉默，我的操作也沉默',
+        f'震荡行情最贵的操作是：乱动',
+        f'BTC压缩中——能量在积累，方向还没出来',
+        f'今天最重要的决策是：什么都不做',
+        f'等待本身就是一种仓位——今天我空仓的理由',
+        f'区间震荡第{date_str}天，出方向前不要猜',
+        f'今天没有入场点，这个判断需要勇气',
+        f'主力还没完成洗盘——进场等于帮他们清场',
+        f'两侧都没有突破，就是告诉你：别动',
+        f'静下来看盘比下单更难，今天是这种日子',
     ]
+
+    # [2026-11-22 苏摩111] 7天去重锁：同一标题7天内不重复使用
+    import hashlib as _hlib
+    from pathlib import Path as _P2
+    _dedup_path = _P2(__file__).parent.parent.parent / 'data' / 'title_dedup_7d.json'
+    try:
+        import json as _j2, time as _t2
+        _used = _j2.loads(_dedup_path.read_text()) if _dedup_path.exists() else {}
+        # 清理7天前的记录
+        _now2 = _t2.time()
+        _used = {k: v for k, v in _used.items() if _now2 - v < 7 * 86400}
+    except Exception:
+        _used = {}
+
+    def _pick_fresh(pool):
+        """从pool里随机选一个7天内没用过的标题"""
+        _pool2 = [t for t in pool if _hlib.md5(t.encode()).hexdigest()[:8] not in _used]
+        if not _pool2:  # 全部用过，重置
+            _pool2 = pool
+        chosen = _rand.choice(_pool2)
+        # 写入去重记录
+        try:
+            import json as _j3, time as _t3
+            _used[_hlib.md5(chosen.encode()).hexdigest()[:8]] = _t3.time()
+            _dedup_path.write_text(_j3.dumps(_used, ensure_ascii=False))
+        except Exception:
+            pass
+        return chosen
+
     if n_bear == 2:
-        _title = _rand.choice(_TITLES_BEAR2)
+        _title = _pick_fresh(_TITLES_BEAR2)
     elif n_bull == 2:
-        _title = _rand.choice(_TITLES_BULL2)
+        _title = _pick_fresh(_TITLES_BULL2)
     elif n_bear >= 1 and n_bull >= 1:
-        _title = _rand.choice(_TITLES_MIXED)
+        _title = _pick_fresh(_TITLES_MIXED)
     else:
-        _title = _rand.choice(_TITLES_WAIT)
+        _title = _pick_fresh(_TITLES_WAIT)
     lines = [_title, '']
     lines.append(hook)
     lines.append('')

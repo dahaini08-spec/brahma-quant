@@ -2099,6 +2099,37 @@ def _inject_gex_to_state():
                     print(f'[gex_inject] near_short兜底: lo={_fb_lo} sl={_fb_sl} rr={_fb_rr}', file=__import__('sys').stderr)
             except Exception: pass
 
+            # [⑤持仓审查Step0铁律 2026-11-22 苏摩111] near_short止损触发检查
+            # 根因: 止损触发后 near_short 字段不清除 → 系统继续推已死信号
+            # 铁律: SHORT: 24H_high >= SL → 止损已触发，清除near_short
+            try:
+                import requests as _rq_sl
+                _sym_sl = sym.upper().replace('USDT','')
+                _24h_sl = _rq_sl.get(f'https://fapi.binance.com/fapi/v1/ticker/24hr?symbol={sym}',timeout=4).json()
+                _hi24_sl = float(_24h_sl.get('highPrice',0) or 0)
+                _lo24_sl = float(_24h_sl.get('lowPrice',0) or 0)
+                _ns_sl = float(state.get('near_short_sl',0) or 0)
+                _nl_sl = float(state.get('near_long_sl',0) or 0)
+                # SHORT止损判断: 24H高 >= SL
+                if _ns_sl > 0 and _hi24_sl >= _ns_sl:
+                    for _fk in ['near_short_entry_lo','near_short_entry_hi','near_short_sl',
+                                'near_short_tp','near_short_rr','near_short_ready','near_short_source']:
+                        state[_fk] = None
+                    state['cf_action'] = 'WAIT'
+                    state['near_short_invalidated_at'] = __import__('time').time()
+                    state['near_short_invalidated_reason'] = f'SL_TRIGGERED:{_hi24_sl:.0f}>={_ns_sl:.0f}'
+                    changed = True
+                    print(f'[state_refresh] {sym} SHORT止损触发: 24H高{_hi24_sl:.0f}>=SL{_ns_sl:.0f} near_short已清除', file=__import__('sys').stderr)
+                # LONG止损判断: 24H低 <= SL
+                if _nl_sl > 0 and _lo24_sl <= _nl_sl:
+                    for _fk in ['near_long_entry_lo','near_long_entry_hi','near_long_sl',
+                                'near_long_tp','near_long_rr']:
+                        state[_fk] = None
+                    state['near_long_invalidated_at'] = __import__('time').time()
+                    changed = True
+                    print(f'[state_refresh] {sym} LONG止损触发: 24H低{_lo24_sl:.0f}<={_nl_sl:.0f} near_long已清除', file=__import__('sys').stderr)
+            except Exception: pass
+
             if changed:
                 # [P0-C v3 2026-10-27 苏摩111] 写入前确保score_final=confluence.score
                 _cs = float(state.get('confluence',{}).get('score',0) if isinstance(state.get('confluence'),dict) else 0)

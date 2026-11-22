@@ -157,6 +157,8 @@ def run(syms: list, dry_run: bool = False) -> None:
     from pathlib import Path as _P
     import json as _json, time as _time
 
+    # [2026-11-22 苏摩111 修正] 目标15-21条/天，不限制数量，靠标题7天去重+内容多样性保质量
+
     # ── [W1 2026-09-28 苏摩111] 信号包SSOT：优先读auto_analysis_latest(≤2h新鲜)，不再重复跑分析 ──
     # 断层1根治：cron触发→先读包，包不新鲜才跑run_analysis(并回写包)
     def _fresh_signal_pkg(syms_needed: list, max_age_s: int = 7200):
