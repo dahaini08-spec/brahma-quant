@@ -105,9 +105,7 @@ def evaluate_nodes(ms: dict, signal_dir: str, fg: int = 50) -> dict:
             if is_long:
                 n4 = oi_mom in _oi_long_set or oi_chg > 0.5
             else:
-                n4 = oi_mom in _oi_short_set or oi_chg < -0.5> 0.5
-            else:
-                n4 = oi_mom in ('DOWN', 'FALLING') or oi_chg < -0.5
+                n4 = oi_mom in _oi_short_set or oi_chg < -0.5
             if n4:
                 nodes_pass += 1
                 details.append('N4✓')
