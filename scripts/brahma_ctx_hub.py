@@ -378,6 +378,32 @@ def get_push_context(sym: str) -> str:
             summary += f' 挂单\${ctx["intent_entry_btc"]:,.0f}'
         elif entry_sym == 'ETH' and ctx.get('intent_entry_eth'):
             summary += f' 挂单\${ctx["intent_entry_eth"]:,.0f}'
+    # [时效警示 2026-11-27 苏摩111] 附加过期数据警示，让苏摩一眼看出哪些数据过期
+    try:
+        import time as _tt27, os as _ot27
+        _now27 = _tt27.time()
+        _warns27 = []
+        _base27 = __import__('pathlib').Path(__file__).parent.parent
+        # liq_heatmap 时效检查
+        _sym27 = sym.upper().replace('USDT','').lower()
+        _liq_f27 = _base27 / 'data' / f'liq_heatmap_{_sym27}usdt.json'
+        if _liq_f27.exists():
+            _liq_age27 = (_now27 - _ot27.path.getmtime(str(_liq_f27))) / 60
+            if _liq_age27 > 180:
+                _warns27.append(f'⏰清算图{_liq_age27:.0f}m')
+        # state_refresh 时效检查
+        _st_f27 = _base27 / 'data' / f'brahma_state_{_sym27}.json'
+        if _st_f27.exists():
+            import json as _jt27
+            _st27c = _jt27.loads(_st_f27.read_text())
+            _sr_ts27 = float(_st27c.get('_state_refresh_ts', 0) or 0)
+            if _sr_ts27 > 0:
+                _sr_age27 = (_now27 - _sr_ts27) / 60
+                if _sr_age27 > 75:
+                    _warns27.append(f'⏰刷新{_sr_age27:.0f}m')
+        if _warns27:
+            summary += ' | ' + ' '.join(_warns27)
+    except Exception: pass
     return summary
 
 

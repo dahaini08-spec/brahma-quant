@@ -1740,6 +1740,34 @@ def main():
                             print(f'[signal_lifecycle] {_sym_lc} → {_s_lc["state"]}: {_s_lc.get("terminal_reason","")}', file=_sys_lc_full.stderr)
                 except Exception: pass
         except Exception: pass
+        # [字段时效 2026-11-27 苏摩111] 为关键字段打时间戳，推送层判断是否过期
+        try:
+            import time as _tf27, json as _jf27, os as _of27
+            _now27 = _tf27.time()
+            for _sym27 in ['btc', 'eth']:
+                _sfp27 = BASE / 'data' / f'brahma_state_{_sym27}.json'
+                if not _sfp27.exists(): continue
+                _st27 = _jf27.loads(_sfp27.read_text())
+                # 写入字段时效字典（每次state_refresh运行时更新）
+                _fresh = _st27.get('_field_freshness', {})
+                # 实时字段（来自fapi直接注入）
+                for _fk27 in ['rsi_15m','rsi_1h','rsi_4h','lsr_big_pos','oi_1h','taker_1h',
+                               'gex_magnet_dist_pct','liq_short','liq_long']:
+                    if _st27.get(_fk27) is not None:
+                        _fresh[_fk27] = _now27
+                # 分析字段（来自manual_analysis/auto_analysis）
+                _la_ts = float(_st27.get('last_analysis_ts', 0) or 0)
+                if _la_ts > 0:
+                    for _fk27 in ['score_final','cf_action','ev_pct','hurst',
+                                   'near_short_entry_lo','near_short_sl']:
+                        if _st27.get(_fk27) is not None:
+                            _fresh[_fk27] = max(_fresh.get(_fk27, 0), _la_ts)
+                _st27['_field_freshness'] = _fresh
+                _st27['_state_refresh_ts'] = _now27
+                _tmp27 = str(_sfp27) + '.tmp'
+                with open(_tmp27, 'w') as _fw27: _jf27.dump(_st27, _fw27, ensure_ascii=False)
+                _of27.replace(_tmp27, str(_sfp27))
+        except Exception: pass
         # [感知中枢 2026-11-20 苏摩111] state写入后自动刷新 brahma_ctx
         try:
             import sys as _sys_ctx; _sys_ctx.path.insert(0, str(BASE / 'scripts'))

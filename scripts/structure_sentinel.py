@@ -521,6 +521,13 @@ def _read_latest_vip(sym: str) -> str:
             )
 
         # 优先2：liq_heatmap 计算（state无near_short时）
+        # [时效门控 2026-11-27 苏摩111] liq_heatmap超过240min不用于生成入场区
+        import os as _os_sen, time as _t_sen
+        liq_file_tmp = DATA / f'liq_heatmap_{sym_lower}usdt.json'
+        if liq_file_tmp.exists():
+            _liq_age_min = (_t_sen.time() - _os_sen.path.getmtime(str(liq_file_tmp))) / 60
+            if _liq_age_min > 240:
+                return f'⏰ 清算热图数据过期({_liq_age_min:.0f}min)，等待刷新后推送精确入场区'
         liq_short, liq_long = 0.0, 0.0
         liq_file = DATA / f'liq_heatmap_{sym_lower}usdt.json'
         if liq_file.exists():
