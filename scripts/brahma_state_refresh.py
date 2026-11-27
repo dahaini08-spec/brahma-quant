@@ -1697,6 +1697,49 @@ def main():
             except Exception: pass
             _atomic_write(_sym_file, _state_copy)
         print(f'[state_refresh] 已写入独立state: {list(all_states.keys())}')
+        # [生命周期闭环 2026-11-27 苏摩111] 全面推进信号状态机（单次API，统一管理）
+        try:
+            import sys as _sys_lc_full; _sys_lc_full.path.insert(0, str(BASE / 'brahma_brain'))
+            from signal_lifecycle import upsert_signal as _ups_full, tick as _tick_full, TERMINAL_STATES as _TS
+            import requests as _rq_full, os as _os_full, json as _j_full, time as _t_full
+            for _sym_lc in ['BTC', 'ETH']:
+                _sfp = BASE / 'data' / f'brahma_state_{_sym_lc.lower()}.json'
+                if not _sfp.exists(): continue
+                _st_lc = _j_full.loads(_sfp.read_text())
+                _ns_lo = float(_st_lc.get('near_short_entry_lo', 0) or 0)
+                _ns_hi = float(_st_lc.get('near_short_entry_hi', 0) or 0)
+                _ns_sl = float(_st_lc.get('near_short_sl', 0) or 0)
+                _ns_tp = float(_st_lc.get('near_short_tp', 0) or 0)
+                _ns_rr = float(_st_lc.get('near_short_rr', 0) or 0)
+                _ns_src = str(_st_lc.get('near_short_source', 'state_refresh'))
+                if _ns_lo > 0 and _ns_sl > 0:
+                    _ups_full(_sym_lc, 'SHORT', _ns_lo, _ns_hi, _ns_sl, _ns_tp, _ns_rr, _ns_src)
+                try:
+                    _24h_lc = _rq_full.get(f'https://fapi.binance.com/fapi/v1/ticker/24hr?symbol={_sym_lc}USDT', timeout=4).json()
+                    _hi_lc = float(_24h_lc.get('highPrice', 0) or 0)
+                    _lo_lc = float(_24h_lc.get('lowPrice', 0) or 0)
+                    _gex_lc = float(_st_lc.get('gex_magnet_dist_pct', 0) or 0)
+                    _score_lc = float(_st_lc.get('score_final', 0) or 0)
+                    _iron_lc = 0
+                    _iron_f = BASE / 'data' / 'iron_rule_state.json'
+                    if _iron_f.exists():
+                        _id = _j_full.loads(_iron_f.read_text())
+                        _iron_lc = int(_id.get(_sym_lc, {}).get('n', 0) or 0)
+                    _lc_res = _tick_full(_sym_lc, hi24=_hi_lc, lo24=_lo_lc, gex_pct=_gex_lc, iron_n=_iron_lc, score=_score_lc)
+                    for _k_lc, _s_lc in _lc_res.items():
+                        if _s_lc.get('state') in _TS and _ns_lo > 0:
+                            for _fk in ['near_short_entry_lo','near_short_entry_hi','near_short_sl',
+                                        'near_short_tp','near_short_rr','near_short_ready','near_short_source']:
+                                _st_lc[_fk] = None
+                            _st_lc['cf_action'] = 'WAIT'
+                            _st_lc['near_short_invalidated_at'] = _t_full.time()
+                            _st_lc['near_short_invalidated_reason'] = _s_lc.get('terminal_reason','')
+                            _tmp = str(_sfp) + '.tmp'
+                            with open(_tmp, 'w') as _fw: _j_full.dump(_st_lc, _fw, ensure_ascii=False)
+                            _os_full.replace(_tmp, str(_sfp))
+                            print(f'[signal_lifecycle] {_sym_lc} → {_s_lc["state"]}: {_s_lc.get("terminal_reason","")}', file=_sys_lc_full.stderr)
+                except Exception: pass
+        except Exception: pass
         # [感知中枢 2026-11-20 苏摩111] state写入后自动刷新 brahma_ctx
         try:
             import sys as _sys_ctx; _sys_ctx.path.insert(0, str(BASE / 'scripts'))
@@ -2128,6 +2171,25 @@ def _inject_gex_to_state():
                     state['near_long_invalidated_at'] = __import__('time').time()
                     changed = True
                     print(f'[state_refresh] {sym} LONG止损触发: 24H低{_lo24_sl:.0f}<={_nl_sl:.0f} near_long已清除', file=__import__('sys').stderr)
+            except Exception: pass
+            # [生命周期 2026-11-22 苏摩111] 推进信号状态机
+            try:
+                import sys as _sys_lc; _sys_lc.path.insert(0, str(BASE / 'brahma_brain'))
+                from signal_lifecycle import tick as _lc_tick
+                _score_lc = float(state.get('score_final', 0) or 0)
+                _gex_lc = float(state.get('gex_magnet_dist_pct', 0) or 0)
+                _iron_lc = 0
+                try:
+                    import json as _jlc
+                    _iron_d = _jlc.load(open(str(BASE / 'data/iron_rule_state.json')))
+                    _sym_bare_lc = sym.upper().replace('USDT','')
+                    _iron_lc = int(_iron_d.get(_sym_bare_lc, {}).get('n', 0) or 0)
+                except Exception: pass
+                _lc_result = _lc_tick(sym.replace('USDT',''), _hi24_sl, _lo24_sl,
+                                      gex_pct=_gex_lc, iron_n=_iron_lc, score=_score_lc)
+                for _k_lc, _s_lc in _lc_result.items():
+                    if _s_lc.get('state') in ('SL_HIT','TP_HIT','EXPIRED'):
+                        print(f'[signal_lifecycle] {_k_lc} → {_s_lc["state"]}: {_s_lc.get("terminal_reason")}', file=_sys_lc.stderr)
             except Exception: pass
 
             if changed:
