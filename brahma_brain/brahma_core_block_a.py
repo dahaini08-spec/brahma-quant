@@ -366,6 +366,41 @@ def calc_block_a(ms: dict, smc: dict, signal_dir: str,
             if 50 <= _r1h <= 70 and 0 < _bbw < 0.02 and not _cvd_pos:
                 _s3_g2 = 8
                 breakdown['G2_方仓CVD共振'] = f'+8 (RSI1h={_r1h:.0f}中位 BBW={_bbw*100:.1f}%<2% CVD卖方 WR=61.4%)'
+
+        # [P1 2026-11-27 苏摩111] 刀5: RSI多周期背离检测
+        # 根因: 原逻辑只看「全同向」，周期分歧时=0分，今日BTC 1H=77+4H=85双超买没有惩罚
+        # 修复: 在G1/G2后新增​「双超买惩罚」和「周期分歧降权」
+        _rsi_div_penalty = 0
+        _rsi_1d = float(ms.get('momentum', {}).get('rsi_1d', 50) or 50)
+        if signal_dir == 'LONG':
+            # 双周期超买(做多旹向)→惩分
+            if _r1h >= 75 and _r4h >= 75:
+                _rsi_div_penalty = -8
+                breakdown['G3_RSI双超买惩'] = f'-8 (1H={_r1h:.0f}≥8H 4H={_r4h:.0f}≥8H 双周期超买+做多→拘结)'
+            elif _r1h >= 75 and _r4h >= 65:
+                _rsi_div_penalty = -4
+                breakdown['G3_RSI超买警告'] = f'-4 (1H={_r1h:.0f} 4H={_r4h:.0f} 超买区做多→警戒)'
+            # 周期背离（1H超卖+4H中性）→逐厉短多
+            elif _r1h <= 25 and _r4h >= 50:
+                _rsi_div_penalty = -3  # 1H超卖但中期趋势向下，谨慎
+                breakdown['G3_RSI周期背离'] = f'-3 (1H={_r1h:.0f}超卖但中期4H={_r4h:.0f}偏高 逐厉谨慎)'
+        else:  # SHORT
+            # 双周期超卖(做空方向)→惩分
+            if _r1h <= 25 and _r4h <= 35:
+                _rsi_div_penalty = -8
+                breakdown['G3_RSI双超卖惩'] = f'-8 (1H={_r1h:.0f}≤25 4H={_r4h:.0f}≤35 双周期超卖+做空→谨慎)'
+            elif _r1h <= 30 and _r4h <= 40:
+                _rsi_div_penalty = -4
+                breakdown['G3_RSI超卖警告'] = f'-4 (1H={_r1h:.0f} 4H={_r4h:.0f} 超卖区做空→警戒)'
+            # 周期背离（1H超买+4H中性）→造短空模式谨慎
+            elif _r1h >= 75 and _r4h <= 50:
+                _rsi_div_penalty = -3
+                breakdown['G3_RSI周期背离'] = f'-3 (1H={_r1h:.0f}超买但中期4H={_r4h:.0f}中性 做空谨慎)'
+        # 日线背景加惩（1D超买+做多）
+        if signal_dir == 'LONG' and _rsi_1d >= 90:
+            _rsi_div_penalty -= 5
+            breakdown['G3_1D超买背景'] = f'-5 (1D RSI={_rsi_1d:.0f}≥90 大周期超买+做多→高权重惩分)'
+        _s3_g1 += _rsi_div_penalty  # 将惩分叠加到G1里（共用计算）
     except Exception as _g_e:
         breakdown['G1G2共振'] = f'N/A({str(_g_e)[:30]})'
 

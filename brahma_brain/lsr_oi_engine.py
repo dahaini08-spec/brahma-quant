@@ -418,6 +418,51 @@ def lsr_oi_score(symbol: str, signal_dir: str,
 
 
 # ── 单元测试 ──────────────────────────────────────────────
+
+# [P1 2026-11-27 苏摩111] 刀8: LSR持续时间评分
+# 根因: 单点LSR只看「当前时刻」，连续2H高位>68%=更危险的极拥挤信号未被识别
+def lsr_duration_score(sym: str, signal_dir: str, fapi_base: str = 'https://fapi.binance.com') -> tuple:
+    """
+    检查LSR连续高位/低位持续时间，生成额外评分
+    Returns: (score: int, note: str)
+    """
+    try:
+        import urllib.request, json as _json_lsr
+        _sym = sym.upper().replace('USDT', '') + 'USDT'
+        _url = f'{fapi_base}/futures/data/globalLongShortAccountRatio?symbol={_sym}&period=15m&limit=16'
+        _req = urllib.request.urlopen(_url, timeout=5)
+        _data = _json_lsr.loads(_req.read())
+        if not _data or len(_data) < 4:
+            return 0, 'LSR时序数据不足'
+        long_pcts = [float(d['longAccount']) * 100 for d in _data]
+        HIGH_THR, LOW_THR = 68.0, 32.0
+        cur_lsr = long_pcts[-1]
+        # 连续高位模块数（正时序）
+        _h = 0
+        for lp in reversed(long_pcts):
+            if lp >= HIGH_THR: _h += 1
+            else: break
+        # 连续低位模块数
+        _l = 0
+        for lp in reversed(long_pcts):
+            if lp <= LOW_THR: _l += 1
+            else: break
+        h_dur, l_dur = _h * 0.25, _l * 0.25  # 每格15M=0.25H
+        score, note = 0, ''
+        if signal_dir == 'LONG':
+            if _h >= 8:   score = -6; note = f'LSR高位持续{h_dur:.1f}H({cur_lsr:.0f}%) 连续极拥挤做多-6'
+            elif _h >= 4: score = -3; note = f'LSR高位持续{h_dur:.1f}H({cur_lsr:.0f}%) 拥挤警告-3'
+            elif _l >= 4: score = +4; note = f'LSR低位持续{l_dur:.1f}H({cur_lsr:.0f}%) 空头拥挤+多单机会+4'
+        elif signal_dir == 'SHORT':
+            if _h >= 8:   score = +6; note = f'LSR高位持续{h_dur:.1f}H({cur_lsr:.0f}%) 超拥挤做空+6'
+            elif _h >= 4: score = +3; note = f'LSR高位持续{h_dur:.1f}H({cur_lsr:.0f}%) 持续拥挤做空+3'
+        if not note:
+            note = f'LSR持续: 高{h_dur:.1f}H 低{l_dur:.1f}H 当前{cur_lsr:.0f}% 无加分'
+        return int(score), note
+    except Exception as _e:
+        return 0, f'LSR时序失败({str(_e)[:40]})'
+
+
 if __name__ == '__main__':
     print("=== lsr_oi_engine 单元测试 ===\n")
 

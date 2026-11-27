@@ -33,14 +33,37 @@ def evaluate_nodes(ms: dict, signal_dir: str, fg: int = 50) -> dict:
         regime = ms.get('regime', 'CHOP_MID')
         n1 = False
         if is_long and regime in ('BULL_TREND', 'BEAR_RECOVERY', 'CHOP_MID'):
-            n1 = True
+            # [P1 2026-11-27 苏摩111] 刀6: CHOP体制多单门控
+            # 根因: CHOP_MID:LONG WR=0.26(n=85) 远低于随机50%，N1是系统正式认证WR=26%的低概率开仓
+            # 修复: CHOP体制做多需RSI_1H<35(超卖反弹)或RSI_1H<45(宽松模式)才允许N1通过
+            if regime == 'CHOP_MID':
+                _rsi_1h_n1 = float((ms.get('momentum') or {}).get('rsi_1h', 50) or 50)
+                # CHOP体制多单：只有RSI_1H<45才通过（超卖区/中位偏低）
+                if _rsi_1h_n1 < 45:
+                    n1 = True
+                    details.append(f'N1_CHOP_RSI过关({_rsi_1h_n1:.0f}<45)')
+                else:
+                    details.append(f'N1✗_CHOP_RSI拦截({_rsi_1h_n1:.0f}≥45禁止做多 WR=26%)')
+            else:
+                n1 = True
         elif not is_long and regime in ('BEAR_TREND', 'BEAR_EARLY', 'CHOP_MID'):
-            n1 = True
-        if n1:
+            if regime == 'CHOP_MID':
+                _rsi_1h_n1 = float((ms.get('momentum') or {}).get('rsi_1h', 50) or 50)
+                # CHOP体制做空：只有RSI_1H>55才通过（超买区/中位偏高）
+                if _rsi_1h_n1 > 55:
+                    n1 = True
+                    details.append(f'N1_CHOP_RSI过关({_rsi_1h_n1:.0f}>55)')
+                else:
+                    details.append(f'N1✗_CHOP_RSI拦截({_rsi_1h_n1:.0f}≤55禁止做空)')
+            else:
+                n1 = True
+        if n1 and not any('N1' in d for d in details):
             nodes_pass += 1
-            details.append('N1✓')
-        else:
-            details.append('N1✗')
+            details.append('N1\u2713')
+        elif n1 and any('N1_CHOP_RSI\u8fc7\u5173' in d for d in details):
+            nodes_pass += 1
+        elif not n1 and not any('N1' in d for d in details):
+            details.append('N1\u2717')
 
         # ── N2: 资金费率方向 ────────────────────────────────────────
         try:
