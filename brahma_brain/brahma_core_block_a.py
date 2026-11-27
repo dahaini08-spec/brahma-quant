@@ -284,6 +284,43 @@ def calc_block_a(ms: dict, smc: dict, signal_dir: str,
             if _cvd > 0:  # CVD与信号方向一致（enhanced已按方向处理）
                 s3_div = min(s3_div + 2, 20)  # [Phase2a] CVD共振上限提升
 
+    # [P3 2026-11-27 苏摩111] 刀11: MACD顶/底背离接入
+    # 根因: state_refresh每小时写入macd_hist_1h/4h，但s3_div只从extra_data读
+    #       extra_data.divergence在主链分析时为None → MACD背离永远0分
+    #       今日BTC: macd_hist_1h=-231(负)+macd_signal_1h=+97(正) = 完美顶背离
+    # 修复: 在extra_data路径外，直接从ms读macd字段注入s3_div
+    try:
+        _mh1h = float(ms.get('macd_hist_1h',
+                      ms.get('momentum', {}).get('macd', {}).get('hist', 0)) or 0)
+        _ms1h = float(ms.get('macd_signal_1h',
+                      ms.get('momentum', {}).get('macd', {}).get('signal', 0)) or 0)
+        _mh4h = float(ms.get('macd_hist_4h', 0) or 0)
+        if signal_dir == 'LONG':
+            # 1H顶背离: hist<0 且 signal>0 → 多头弱化
+            if _mh1h < 0 and _ms1h > 0:
+                s3_div -= 6
+                breakdown['MACD1H顶背离'] = f'-6 (hist={_mh1h:.0f}<0 signal={_ms1h:.0f}>0 多头弱化)'
+            elif _mh1h < 0 and _ms1h <= 0:
+                s3_div -= 3
+                breakdown['MACD1H死叉'] = f'-3 (hist={_mh1h:.0f}<0 两线均负 趋势转空)'
+            # 4H也转负 → 更强顶背离
+            if _mh4h < 0:
+                s3_div -= 4
+                breakdown['MACD4H转负'] = f'-4 (4H hist={_mh4h:.0f}<0 中期背离确认)'
+        else:  # SHORT
+            # 1H底背离: hist>0 且 signal<0 → 空头弱化
+            if _mh1h > 0 and _ms1h < 0:
+                s3_div -= 6
+                breakdown['MACD1H底背离'] = f'-6 (hist={_mh1h:.0f}>0 signal={_ms1h:.0f}<0 空头弱化)'
+            elif _mh1h > 0 and _ms1h >= 0:
+                s3_div -= 3
+                breakdown['MACD1H金叉'] = f'-3 (hist={_mh1h:.0f}>0 两线均正 趋势转多)'
+            if _mh4h > 0:
+                s3_div -= 4
+                breakdown['MACD4H转正'] = f'-4 (4H hist={_mh4h:.0f}>0 中期背离确认)'
+    except Exception as _macd_e:
+        breakdown['MACD背离'] = f'N/A({str(_macd_e)[:30]})'
+
     # [UP-TRAIN10K] T04体制矩阵实训: CHOP体制MACD背离PF=1.628最强
     # 达摩院1万次训练验证: CHOP+MACD背离是全体制最优组合
     _chop_macd_bonus = 0

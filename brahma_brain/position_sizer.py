@@ -278,6 +278,50 @@ def get_position_pct(symbol: str, score: float, direction: str,
         _liq_mult = 0.3
     max_pct = round(max_pct * _liq_mult, 2)
     max_pct = max(max_pct, 0.3)
+
+    # [P3 2026-11-27 苏摩111] 刀13: ATR仓位修正系数
+    # 根因: 仓位基于score/体制查表，不感知ATR波动率
+    #       ATR扩大=SL距离变远=同等仓位下亏损金额变大=应减仓
+    # 修复: atr_ratio = 当前ATR / 20日均ATR → 高波动期自动降仓
+    try:
+        import json as _json13; from pathlib import Path as _P13
+        _sym13 = (symbol or '').upper()
+        if not _sym13.endswith('USDT'): _sym13 += 'USDT'
+        _st13_path = _P13(__file__).parent.parent / 'data' / f'brahma_state_{_sym13.lower()}.json'
+        if not _st13_path.exists():
+            _st13_path = _P13(__file__).parent.parent / 'data' / f'brahma_state_{_sym13.lower()[:3]}usdt.json'
+        if _st13_path.exists():
+            _st13 = _json13.loads(_st13_path.read_text())
+            _atr_cur  = float(_st13.get('atr_1h', 0) or 0)
+            _atr_avg  = float(_st13.get('atr_1h_avg20', 0) or 0)
+            # atr_avg20可能未写入，用ATR本身的历史分位代替
+            if _atr_avg <= 0:
+                # 从vol_percentile_master读历史中位数ATR
+                _vol_path = _P13(__file__).parent.parent / 'data' / 'vol_percentile_master.json'
+                if _vol_path.exists():
+                    _vd = _json13.loads(_vol_path.read_text()).get('data', {})
+                    _sym_bare = _sym13.replace('USDT','').upper()
+                    _atr_series = sorted(_vd.get(_sym_bare, {}).get('atr_series', []))
+                    if _atr_series:
+                        _atr_avg = _atr_series[len(_atr_series)//2]  # 中位数
+            if _atr_cur > 0 and _atr_avg > 0:
+                _atr_ratio = _atr_cur / _atr_avg
+                _atr_mult = 1.0
+                if _atr_ratio > 3.0:
+                    _atr_mult = 0.4   # ATR扩大3倍，仓位×0.4（极端保护）
+                elif _atr_ratio > 2.0:
+                    _atr_mult = 0.6   # ATR扩大2倍，仓位×0.6
+                elif _atr_ratio > 1.5:
+                    _atr_mult = 0.75  # ATR扩大50%，仓位×0.75
+                elif _atr_ratio > 1.2:
+                    _atr_mult = 0.85  # ATR扩大20%，仓位×0.85
+                if _atr_mult < 1.0:
+                    _pre_atr = max_pct
+                    max_pct = round(max_pct * _atr_mult, 2)
+                    max_pct = max(max_pct, 0.3)
+                    level = f'{level}+ATR仓位修正×{_atr_mult:.2f}(ratio={_atr_ratio:.1f})'
+    except Exception as _atr13_e:
+        pass  # ATR修正失败静默降级，不影响仓位主流程
     # [P1-7修复 2026-07-16 苏摩111] FG作为最终hard cap（流动性乘数之后再次强制）
     if _fg_cap is not None and max_pct > _fg_cap:
         max_pct = _fg_cap

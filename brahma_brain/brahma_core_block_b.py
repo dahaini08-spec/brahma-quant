@@ -75,6 +75,38 @@ def calc_block_b(ms: dict, smc: dict, signal_dir: str,
     else:
         s7 = min(s7, 10)
 
+    # [P3 2026-11-27 苏摩111] 刀12: OI减仓+价格上涨=空头回补(假反弹)识别
+    # 根因: OI减仓+涨价被系统当「正常上涨」，实际是空头平仓的虚假反弹
+    #       空头回补完毕后失去上涨动力→必然回落，做多此时=追假反弹
+    # 修复: oi_chg<-0.3% AND price_chg_1h>0.5% → fake_bounce → s7-5
+    try:
+        _oi_chg_1h  = float(ms['sentiment'].get('oi_change_pct', 0.0) or 0)
+        _oi_chg_15m = float(ms['sentiment'].get('oi_15m_chg', 0.0) or 0)
+        # 价格1H变化（从state读，或从extra_data）
+        _px_chg_1h = 0.0
+        if extra_data:
+            _px_chg_1h = float(extra_data.get('price_chg_1h', 0) or 0)
+        if _px_chg_1h == 0:
+            # 从state尝试读price_chg
+            _px_chg_1h = float(ms.get('price_chg_1h', ms.get('price_change_1h', 0)) or 0)
+
+        if signal_dir == 'LONG':
+            # 核心模式：OI减仓+价格上涨 = 空头回补型假反弹
+            if _oi_chg_1h < -0.3 and _px_chg_1h > 0.5:
+                s7 -= 5
+                breakdown['OI假反弹'] = f'-5 (OI1H={_oi_chg_1h:+.1f}%减仓+价格{_px_chg_1h:+.1f}%涨=空头回补假反弹)'
+            elif _oi_chg_1h < -0.3 and _oi_chg_15m < -0.2:
+                # 双周期减仓：主力撤退警告
+                s7 -= 3
+                breakdown['OI主力撤退'] = f'-3 (OI1H={_oi_chg_1h:+.1f}% OI15M={_oi_chg_15m:+.1f}% 双周期减仓)'
+        elif signal_dir == 'SHORT':
+            # 空单：OI减仓+价格上涨反而是做空机会确认
+            if _oi_chg_1h < -0.3 and _px_chg_1h > 0.5:
+                s7 += 3
+                breakdown['OI假反弹空单'] = f'+3 (OI减仓+涨价=假反弹→空单机会)'
+    except Exception as _oi12_e:
+        breakdown['OI假反弹'] = f'N/A({str(_oi12_e)[:30]})'
+
     # ── s7 实时清算流密度接入（星枢引擎 2026-06-09）────────────
     # ws_guardian !forceOrder@arr → 近1H真实爆仓量
     try:
