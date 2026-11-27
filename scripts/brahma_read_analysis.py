@@ -252,6 +252,58 @@ def mode_vip(results: list, NOW: str):
     for w in sorted(warns): print(f"⚠️ {w}")
     sls = [f"{r['sym']}破{fp(r['ns_sl'],0)}" for r in results if r['ns_sl']>0]
     if sls: print(f"🚫 {' / '.join(sls)} 作废")
+
+    # [P2 2026-11-27 苏摩111] 刀9: VIP三层分频输出（蓝1H/黄4H/红1D）
+    # 根因: 单一卡片遮蔽周期分歧，苏摩看到「入场」以为所有周期同意
+    # 修复: 在🌿结尾前追加三层周期独立视角
+    try:
+        import json as _jv9; from pathlib import Path as _pv9
+        _has_layer = False
+        for r in results:
+            _st9_path = _pv9(__file__).parent.parent/'data'/f'brahma_state_{r["sym"].lower()}usdt.json'
+            if not _st9_path.exists():
+                _st9_path = _pv9(__file__).parent.parent/'data'/f'brahma_state_{r["sym"].lower()}.json'
+            _st9 = _jv9.loads(_st9_path.read_text()) if _st9_path.exists() else {}
+            _rsi_1h = float(_st9.get('rsi_1h', 50) or 50)
+            _rsi_4h = float(_st9.get('rsi_4h', 50) or 50)
+            _rsi_1d = float(_st9.get('rsi_1d', 50) or 50)
+            _atr_1h = float(_st9.get('atr_1h', 0) or 0)
+            _oi_1h  = float(_st9.get('oi_1h_chg', 0) or 0)
+            _oi_4h  = float(_st9.get('oi_4h_chg', 0) or 0)
+            _px9    = float(r.get('px', 0) or 0)
+            # 1H层
+            if _rsi_1h >= 75:    _l1h = f"❌ WAIT (RSI1H={_rsi_1h:.0f} 超买禁止做多)"
+            elif _rsi_1h <= 25:  _l1h = f"✅ 超卖反弹 (RSI1H={_rsi_1h:.0f})"
+            elif _oi_1h < -0.3:  _l1h = f"⚠️ 谨慎 (OI1H={_oi_1h:+.1f}% 减仓)"
+            else:                 _l1h = f"⏳ 中性等待 (RSI1H={_rsi_1h:.0f} OI={_oi_1h:+.1f}%)"
+            # 4H层
+            if _rsi_4h >= 80:
+                _l4h = f"❌ WAIT (RSI4H={_rsi_4h:.0f} 极端超买) 若回调至${_px9*0.975:,.0f}再看多"
+            elif _rsi_4h >= 65 and _oi_4h < 0:
+                _l4h = f"⚠️ WAIT (RSI4H={_rsi_4h:.0f} OI4H={_oi_4h:+.1f}% 减仓+超买)"
+            elif _rsi_4h <= 35:
+                _sl9 = _px9*(1-_atr_1h*1.5/_px9) if _px9>0 and _atr_1h>0 else _px9*0.978
+                _tp9 = _px9*1.04
+                _rr9 = (_tp9-_px9)/(_px9-_sl9) if _px9>_sl9>0 else 0
+                _l4h = f"✅ 4H超卖多单 (RSI4H={_rsi_4h:.0f}) SL=${_sl9:,.0f} TP=${_tp9:,.0f} RR={_rr9:.1f}"
+            else:
+                _l4h = f"⏳ 中性 (RSI4H={_rsi_4h:.0f} OI={_oi_4h:+.1f}%)"
+            # 1D趋势背景
+            if _rsi_1d >= 90:    _l1d = f"🔴 大周期超买警告 (RSI1D={_rsi_1d:.0f}≥90) 所有多单重权降级"
+            elif _rsi_1d <= 20:  _l1d = f"🟢 大周期超卖细心 (RSI1D={_rsi_1d:.0f}) 反弹可期但需结构确认"
+            else:                 _l1d = f"⚪ 日线中性 (RSI1D={_rsi_1d:.0f})"
+            if not _has_layer:
+                print(f"")
+                print(f"══ 三层周期视角 ══")
+                _has_layer = True
+            print(f"
+[{r['sym']}] 当前价=${_px9:,.0f}")
+            print(f"🔵 [1H短线] {_l1h}")
+            print(f"🟡 [4H中线] {_l4h}")
+            print(f"🔴 [1D趋势] {_l1d}")
+    except Exception:
+        pass  # 三层输出失败不影响VIP主流输出
+
     print("🌿 姓赵不宣 | 不是建议")
 
 # ══ 模式2: 12步骤完整分析 ═════════════════════════════════

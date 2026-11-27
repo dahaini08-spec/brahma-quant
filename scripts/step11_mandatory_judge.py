@@ -462,10 +462,28 @@ class Step11Judge:
         n  = int(wr_entry.get('n', 0) or 0)
         ev = wr * self.rr - (1 - wr)
 
+        # [P2 2026-11-27 苏摩111] 刀10: EV滑点调整系数（极端ATR时降低EV估算）
+        # 根因: EV计算假设「正常触发」，闪崩穿透时滑点成本未被考虑
+        # 修复: EV_adjusted = EV × (1 - slippage_factor)
+        # slippage_factor = ATR_1H / SL_distance × 0.3（ATR越大相对SL越近，滑点越大）
+        _slip_factor = 0.0
+        try:
+            _atr_1h_s10 = float(self.mac.get('atr_1h', 0) or 0)
+            _sl_dist_s10 = abs(float(self.mac.get('sl_price', 0) or 0) - float(self.mac.get('price', 0) or 0))
+            if _atr_1h_s10 > 0 and _sl_dist_s10 > 0:
+                _raw_slip = (_atr_1h_s10 / _sl_dist_s10) * 0.3
+                _slip_factor = min(_raw_slip, 0.5)  # 上限50%，极端场景保护
+                if _slip_factor > 0.1:  # 滑点>10%时才调整
+                    ev_raw = ev
+                    ev = ev * (1 - _slip_factor)
+                    self.reason.append(f'⚡ G11滑点调整: ATR={_atr_1h_s10:.0f} SL_dist={_sl_dist_s10:.0f} slip={_slip_factor:.1%} EV({ev_raw:+.3f}→{ev:+.3f})')
+        except Exception:
+            pass
+
         if n < 8:
             self.reason.append(f'⚠️ G11 WR样本n={n}<8，用历史均值WR={wr:.1%} EV={ev:+.3f}')
         else:
-            self.reason.append(f'✅ G11 WR={wr:.1%}(n={n}) RR={self.rr:.2f} EV={ev:+.3f}')
+            self.reason.append(f'✅ G11 WR={wr:.1%}(n={n}) RR={self.rr:.2f} EV={ev:+.3f} slip={_slip_factor:.1%}')
 
         if ev <= self.MIN_EV:
             self.blocked_by = f'Gate11_EV≤0:{ev:+.3f}'
