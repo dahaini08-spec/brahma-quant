@@ -75,8 +75,14 @@ def evaluate_nodes(ms: dict, signal_dir: str, fg: int = 50) -> dict:
         try:
             oi_mom = ms['sentiment'].get('oi_momentum', 'NEUTRAL')
             oi_chg = ms['sentiment'].get('oi_change_pct', 0.0)
+            # [P0 2026-11-27 苏摩111] 刀2: N4 OI字符串扩充
+            # 根因: 'LONG_BUILD'/'LONG_UNWIND'永远不在('UP','RISING')→N4系统性FAIL
+            _oi_long_set  = ('UP','RISING','LONG_BUILD','INCREASING','LONG_SQUEEZE')
+            _oi_short_set = ('DOWN','FALLING','LONG_UNWIND','SHORT_BUILD','DECREASING','SHORT_SQUEEZE')
             if is_long:
-                n4 = oi_mom in ('UP', 'RISING') or oi_chg > 0.5
+                n4 = oi_mom in _oi_long_set or oi_chg > 0.5
+            else:
+                n4 = oi_mom in _oi_short_set or oi_chg < -0.5> 0.5
             else:
                 n4 = oi_mom in ('DOWN', 'FALLING') or oi_chg < -0.5
             if n4:

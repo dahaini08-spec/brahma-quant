@@ -92,6 +92,26 @@ def check_blackswan() -> dict:
         # 24H方向
         dir_24h = 'UP' if c1h[-1] > c1h[-25] else 'DOWN'
 
+        # [P0 2026-11-27 苏摩111] 刀3：单根1H ATR熔断
+        # 根因：单日振幅<8%但单根1H蜡烛暴跌-3.9%（今日BTC=ATR×5.9）
+        # 旧机制只看日线，闪崩时完全失效；新增「单根ATR突变」检测
+        if len(h1h) >= 20:
+            _atr_list = []
+            for _i in range(1, min(21, len(h1h))):
+                _tr = max(h1h[-_i] - l1h[-_i],
+                          abs(h1h[-_i] - c1h[-_i-1]) if _i+1 <= len(c1h) else 0,
+                          abs(l1h[-_i] - c1h[-_i-1]) if _i+1 <= len(c1h) else 0)
+                _atr_list.append(_tr)
+            _atr_avg_20 = sum(_atr_list) / len(_atr_list) if _atr_list else 0
+            # 最新根蜡烛的真实波幅
+            _last_candle_range = h1h[-1] - l1h[-1]
+            if _atr_avg_20 > 0 and _last_candle_range > _atr_avg_20 * 3.0:
+                _atr_ratio = _last_candle_range / _atr_avg_20
+                return {'detected': True, 'level': 'WARNING',
+                        'reason': f'1H单根ATR突变×{_atr_ratio:.1f} (当前蜡烛={_last_candle_range:.0f} avg20={_atr_avg_20:.0f}) → 闪崩熔断',
+                        'chg_1h': chg_1h, 'chg_4h': chg_4h, 'chg_24h': chg_24h,
+                        'atr_spike': True, 'atr_ratio': _atr_ratio}
+
         if chg_24h > 12:
             return {'detected': True, 'level': 'CRITICAL',
                     'reason': f'BTC 24H波动{dir_24h} {chg_24h:.1f}% → 黑天鹅级别',

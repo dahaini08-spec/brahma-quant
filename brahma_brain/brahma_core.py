@@ -639,6 +639,26 @@ def confluence_score(ms: dict, smc: dict, signal_dir: str,
     score, breakdown = _calc_factors(ms, signal_dir, score, breakdown, extra_data, _result, _fac_sym)
 
 
+    # [P0 2026-11-27 苏摩111] 刀1：confluence_tf_weights接入 + confluence_by_tf共振奖励
+    # 根因：confluence_tf_weights.py已实现BTC L1权重[15M=0.10,1H=0.40,4H=0.40,1D=0.10]
+    # 但从未被调用 → 1D超买信号权重等同1H → 周期错配根因之一
+    try:
+        from brahma_brain.confluence_tf_weights import get_score_multiplier as _get_tf_mult
+        from brahma_brain.confluence_by_tf import apply_tf_confluence as _apply_tf_cf
+        _tf_sym = ms.get('symbol', '') if ms else ''
+        _tf_mult = _get_tf_mult(_tf_sym, score, primary_tf='1h')
+        _tf_result = _apply_tf_cf(breakdown, signal_dir)
+        _tf_boost = _tf_result.get('tf_boost', 0)
+        _tf_summary = _tf_result.get('summary', '')
+        if _tf_mult != 1.0 or _tf_boost != 0:
+            _score_before_tf = score
+            score = int(score * _tf_mult) + _tf_boost
+            breakdown['_tf_weights'] = f'mult={_tf_mult:.2f} boost=+{_tf_boost} {_tf_summary} ({_score_before_tf}→{score})'
+        else:
+            breakdown['_tf_weights'] = f'mult=1.0 boost=0 (no_adjust)'
+    except Exception as _tf_e:
+        breakdown['_tf_weights'] = f'N/A({str(_tf_e)[:40]})'
+
     # [9.20修复] grade/kelly_mult/action统一从calc_factors的SSOT读取（唯一裁判封印 2026-09-23 苏摩111）
     # 原L619内嵌推导(EXECUTE/ALERT/SKIP词汇表)已废除——与calc_factors(ENTER_FULL/ENTER/ENTER_WATCH)词汇表打架
     _ssot_action = breakdown.get('_ssot_action')

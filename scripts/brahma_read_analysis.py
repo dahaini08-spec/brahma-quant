@@ -185,8 +185,36 @@ def mode_vip(results: list, NOW: str):
             # WR=1.0时EV永远正（修复后），WR<0.4时才真正EV负
             if _ev_neg and _wr_val < 0.4:
                 _ev_ok = False
+            # [P0 2026-11-27 苏摩111] 刀4: EV最小门槛（ATR自适应）
+            # 根因: EV=+$4噪声信号被当作有效信号输出
+            # 修复: MIN_EV = max(ATR_1H×0.5, 30)，低于门槛→WAIT
+            try:
+                _ev_match = _re_ev.search(r'EV[=:]\s*[\+\-]?\$?([\d\.]+)', _fr_ev[:6000])
+                _atr_1h_ev = float(r.get('atr_1h', 0) or 0)
+                if _atr_1h_ev <= 0:
+                    # 从state读atr_1h
+                    import json as _jj_ev; from pathlib import Path as _pp_ev
+                    _st_p = _pp_ev(__file__).parent.parent/'data'/f'brahma_state_{r["sym"].lower()}usdt.json' if 'USDT' not in r['sym'] else _pp_ev(__file__).parent.parent/'data'/f'brahma_state_{r["sym"].lower()}.json'
+                    if not _st_p.exists():
+                        _st_p = _pp_ev(__file__).parent.parent/'data'/f'brahma_state_{r["sym"].lower()}usdt.json'
+                    if _st_p.exists():
+                        _st_ev = _jj_ev.loads(_st_p.read_text())
+                        _atr_1h_ev = float(_st_ev.get('atr_1h', 0) or 0)
+                _min_ev = max(_atr_1h_ev * 0.5, 30) if _atr_1h_ev > 0 else 30
+                if _ev_match:
+                    _ev_val = float(_ev_match.group(1))
+                    if _ev_val < _min_ev:
+                        _ev_ok = False
+                        _ev_reject_reason = f'EV=${_ev_val:.0f}<门槛${_min_ev:.0f}(ATR×0.5)'
+                    else:
+                        _ev_reject_reason = ''
+                else:
+                    _ev_reject_reason = ''
+            except Exception:
+                _ev_reject_reason = ''
         except Exception:
             pass
+            _ev_reject_reason = ''
         if _ns_valid and _ev_ok:
             print(f"🔴 空单｜挂单区 {fp(r['ns_lo'],0)}~{fp(r['ns_hi'],0)}")
             print(f"止损 {fp(r['ns_sl'],0)}｜目标 {tp_str}")
@@ -194,7 +222,8 @@ def mode_vip(results: list, NOW: str):
         elif r['ns_lo'] > 0 and r['ns_lo'] <= r['px'] * 1.0005:
             print(f"⏳ 挂单区${r['ns_lo']:,.0f}低于现价${r['px']:,.0f} → 等主链刷新")
         elif not _ev_ok:
-            print(f"⏳ EV负门控拦截 → 等WR确认后入场")
+            _reject_msg = _ev_reject_reason if '_ev_reject_reason' in dir() and _ev_reject_reason else 'EV负门控拦截'
+            print(f"⏳ {_reject_msg} → 等WR确认后入场")
         else:
             print(f"⏳ 暂无信号  cf={r['cf']}  score={r['score']}")
         # [LiqPoolSweep 2026-11-21 苏摩111] 清算反转多单信号追加输出
