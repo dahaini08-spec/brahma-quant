@@ -69,11 +69,42 @@ def main():
         f'价位不是我定的，是主力挂单堆出来的。今天这两个盯紧。',
         f'合约里能稳定赚钱的人，都在这种价位附近等待——不追，等。',
     ]
-    _KL_LOGIC = [
-        f'止损墙上方 = 空头止损密集区，价格一到就容易被猎杀后反弹。\n支撑池下方 = 多头止损密集区，跌到这里容易一插再拉。',
-        f'两个价位之间是无人区，在这里做单盈亏比天然不占优——等边界。',
-        f'大多数人在中间位置博方向，聪明的钱在等这两个价位出信号。',
-    ]
+    # [2026-11-28 苏摩111] key_levels叙事升级：加当日价位偏差+操作逻辑
+    try:
+        import ssl as _ssl2, urllib.request as _ur2, json as _jj
+        _ctx2 = _ssl2.create_default_context()
+        _btc_live = float(_jj.loads(_ur2.urlopen(
+            'https://fapi.binance.com/fapi/v1/ticker/price?symbol=BTCUSDT',
+            timeout=4, context=_ctx2).read())['price'])
+    except Exception:
+        _btc_live = 0
+
+    _btc_wall_num = float(btc_wall.replace(',','')) if btc_wall else 0
+    _btc_pool_num = float(btc_pool.replace(',','')) if btc_pool else 0
+
+    if _btc_live > 0 and _btc_wall_num > 0 and _btc_pool_num > 0:
+        _to_wall = (_btc_wall_num - _btc_live) / _btc_live * 100
+        _to_pool = (_btc_live - _btc_pool_num) / _btc_live * 100
+        _KL_LOGIC = [
+            (f'当前BTC距压力 +{_to_wall:.1f}%，距支撑 -{_to_pool:.1f}%。\n'
+             f'🚧 压力更近 → 反弹空间有限，空单机会优先\n'
+             f'🛡️ 支撑更近 → 下方猎杀逻辑，等插针止损扫完再看多'
+             if _to_wall < _to_pool else
+             f'当前BTC距支撑 -{_to_pool:.1f}%，距压力 +{_to_wall:.1f}%。\n'
+             f'🛡️ 支撑更近 → 先看下方支撑能不能守住\n'
+             f'🚧 压力较远 → 多头空间相对充裕，守支撑可试多'),
+            (f'压力和支撑之间 {_to_wall+_to_pool:.1f}% 的区间。\n'
+             f'区间里做单=在无人区搏方向，盈亏比天然吃亏。\n'
+             f'等哪一边先被触碰，跟那边走。'),
+            (f'大多数人在中间位置博方向，聪明的钱在这两个价位等猎杀。\n'
+             f'BTC现在离压力 +{_to_wall:.1f}%、离支撑 -{_to_pool:.1f}%——方向还没选好。'),
+        ]
+    else:
+        _KL_LOGIC = [
+            f'🚧 压力 = 空头止损密集区，价格一到容易被猎杀后反弹。\n🛡️ 支撑 = 多头止损密集区，跌到这里容易一插再拉。',
+            f'两个价位之间是无人区，在这里做单盈亏比天然不占优——等边界。',
+            f'大多数人在中间位置博方向，聪明的钱在等这两个价位出信号。',
+        ]
     _KL_VIP = [
         f'\n📌 每天这类价位盘前推送——加入【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',
         f'\n👇 价位出来之前VIP群先知道——【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',

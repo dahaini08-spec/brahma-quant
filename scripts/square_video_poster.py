@@ -378,15 +378,15 @@ def run(dry_run=False):
     # [2026-11-28 苏摩111] 操作建议补全：每种场景都有实质内容，消灭空白
     import random as _rnd_v
     if btc_bias == 'SHORT' and eth_bias == 'SHORT':
-        action = (f'今天两个盘子都偏空。\n'
-                  f'策略：等反弹到止损墙附近收阴确认再看空，不追跌。\n'
-                  f'BTC止损墙${btc_wall:,.0f}是第一目标反弹位，ETH止损墙${eth_wall:,.2f}是参考。\n'
-                  f'止损放结构失效位——比进场价高2%以内。')
+        action = (f'🔴 双空信号，策略统一。\n'
+                  f'  等反弹到止损墙收阴确认，不追跌。\n'
+                  f'  🚧 BTC压力 ${btc_wall:,.0f}  |  🚧 ETH压力 ${eth_wall:,.2f}\n'
+                  f'  止损放结构失效位——进场价上方2%以内。')
     elif btc_bias == 'LONG' and eth_bias == 'LONG':
-        action = (f'今天两个盘子都偏多。\n'
-                  f'策略：等回踩支撑池收阳确认再看多，不追高。\n'
-                  f'BTC支撑池${btc_pool:,.0f}是回踩买点，ETH支撑池${eth_pool:,.2f}同步关注。\n'
-                  f'真正的多单机会在回调，不在追涨。')
+        action = (f'🟢 双多信号，回踩等确认。\n'
+                  f'  等回踩支撑池收阳，不追高。\n'
+                  f'  🛡️ BTC支撑 ${btc_pool:,.0f}  |  🛡️ ETH支撑 ${eth_pool:,.2f}\n'
+                  f'  真正多单机会在回调，不在追涨。')
     elif btc_bias in ('SHORT','LONG') or eth_bias in ('SHORT','LONG'):
         # 单边有信号
         _sig_sym = 'BTC' if btc_bias in ('SHORT','LONG') else 'ETH'
@@ -408,7 +408,10 @@ def run(dry_run=False):
         action = action.format(btc_pool=btc_pool, btc_wall=btc_wall)
 
     content_lines += [
-        '【今日操作建议】',
+        '',
+        '─' * 20,
+        '📋 今日操作建议',
+        '─' * 20,
         action,
         '',
         _rand.choice([
