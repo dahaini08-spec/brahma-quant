@@ -1044,7 +1044,10 @@ def build_pump_alert() -> str:
                 'BTC和ETH今天都在等，主力币表现如下：',
             ]
             mini_lines = [_rand.choice(_openers), '',
-                          f'今日主力币表现 | {now_cst()} CST', '']
+                          '─' * 18,
+                          f'📊 {now_cst()} CST | 主力币表现',
+                          '─' * 18, '']
+            # [2026-11-28 苏摩111] 排版升级：涨跌emoji+视觉强调
             for sym in main_syms:
                 t = next((x for x in tickers if x['symbol']==sym), None)
                 if t:
@@ -1052,7 +1055,8 @@ def build_pump_alert() -> str:
                     chg = float(t['priceChangePercent'])
                     p = float(t['lastPrice'])
                     p_str = f'{p:,.0f}' if p > 100 else f'{p:.4f}'
-                    mini_lines.append(f'  {s}  {p_str}U  {chg:+.1f}%')
+                    _arrow = '🟢' if chg > 0.5 else ('🔴' if chg < -0.5 else '⚪')
+                    mini_lines.append(f'{_arrow} {s:<6s} ${p_str}  {chg:+.1f}%')
             # [2026-11-28 苏摩111] 结尾升级：套路句→轮转金句+VIP引流
             import random as _rnd_ms, time as _t_ms
             _MS_CLOSERS = [

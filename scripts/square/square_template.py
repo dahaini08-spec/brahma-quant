@@ -532,16 +532,20 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         _title = _pick_fresh(_TITLES_MIXED)
     else:
         _title = _pick_fresh(_TITLES_WAIT)
+    # [2026-11-28 苏摩111] 排版升级：分隔线+数据块+视觉层次
     lines = [_title, '']
     lines.append(hook)
     lines.append('')
-    lines.append('先看两个盘子：')
+    lines.append('─' * 20)
+    lines.append('')
     for seg in segments:
         lines.append(seg)
     lines.append('')
+    lines.append('─' * 20)
+    lines.append('')
     lines.append(cross_inference)
     lines.append('')
-    lines.append('操作上：')
+    lines.append('▎操作上：')
     for a in action_lines:
         lines.append(a)
     lines.append('')
@@ -686,9 +690,10 @@ def _generate_viewpoint(sym, regime, score, fvg_dir, fvg_magnet, price,
                     f'反弹到那附近空单集中，容易被猎杀。'
                     f'剧本很清楚：反弹到止损墙受阻→回落，不追多。')
         else:
-            return (f'{sym}在${price:,.0f}，系统判空。'
-                    f'上方止损墙${liq_wall:,.0f}是阻力，下方支撑池${liq_pool:,.0f}是目标。'
-                    f'中间位置不追多，等反弹到阻力位再评估做空。')
+            return (f'{sym} ${price:,.0f} ｜ 信号：看空 🔴\n'
+                    f'  🚧 压力 ${liq_wall:,.0f}  →  反弹阻力，空单等这里\n'
+                    f'  🎯 目标 ${liq_pool:,.0f}  →  支撑池，空单第一目标\n'
+                    f'中间不追多，等反弹到压力位收阴再入场。')
 
     # === 交易员大脑=LONG ===
     if tb_dir == 'LONG':
@@ -697,9 +702,10 @@ def _generate_viewpoint(sym, regime, score, fvg_dir, fvg_magnet, price,
                     f'下方支撑池${liq_pool:,.0f}有多头止损堆积，到了可能被猎杀后反弹。'
                     f'等支撑池企稳+1H收阳再评估试多。')
         else:
-            return (f'{sym}在${price:,.0f}，系统看多。'
-                    f'下方支撑池${liq_pool:,.0f}是回踩买点，上方止损墙${liq_wall:,.0f}是目标。'
-                    f'回调到支撑池附近+1H收阳可以试多。')
+            return (f'{sym} ${price:,.0f} ｜ 信号：看多 🟢\n'
+                    f'  🛡️ 支撑 ${liq_pool:,.0f}  →  回踩买点，等这里收阳\n'
+                    f'  🎯 目标 ${liq_wall:,.0f}  →  止损墙，多单第一目标\n'
+                    f'不追第一波，等回踩支撑+1H收阳确认。')
 
     # === 交易员大脑=NONE/WATCH → 双向观察 ===
     if vip_status == 'WAIT':

@@ -150,14 +150,19 @@ def build_opinion_post(data: dict) -> str:
 
     closer = random.choice(_CLOSERS)
 
+    # [2026-11-28 苏摩111] 排版升级：标题+分隔线+金句块
     lines = [
-        f'我的判断 | {date_s}',
+        f'📌 {date_s} | 我的真实判断',
         '',
         opener,
         '',
+        '─' * 18,
+        '',
         opinion,
         '',
-        closer,
+        '─' * 18,
+        '',
+        f'💬 {closer}',
         '',
         '关注我，每晚21:00直播+SMC教学',
         '',

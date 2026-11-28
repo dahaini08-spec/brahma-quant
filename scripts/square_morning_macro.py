@@ -126,20 +126,25 @@ def _build_content(data: dict) -> str:
     ]
     interaction = hooks[day_of_week % len(hooks)]
 
-    content = f"""🌅 {now_str} 早安，今天的一个信号
+    # [2026-11-28 苏摩111] 排版升级：数据卡片化+核心信号突出
+    _btc_arrow = '📈' if btc_c > 0 else '📉'
+    _eth_arrow = '📈' if eth_c > 0 else '📉'
+    _lsr_signal = '⚠️ 散户过度拥挤' if lsr_l > 70 else ('📊 多空均衡' if lsr_l > 45 else '🔵 空头主导')
+    content = f"""🌅 {now_str} | 早安信号
 
 {core}
 
-BTC ${btc_p:,.0f}  {btc_c:+.2f}%
-ETH ${eth_p:,.0f}  {eth_c:+.2f}%
-FR {fr:.4f}%  |  散户多头 {lsr_l:.0f}%
+─────────────────────
+{_btc_arrow} BTC   ${btc_p:,.0f}   {btc_c:+.2f}%
+{_eth_arrow} ETH   ${eth_p:,.0f}   {eth_c:+.2f}%
+💰 资金费率  {fr:.4f}%
+👥 散户多头  {lsr_l:.0f}%  {_lsr_signal}
+─────────────────────
 
 {interaction}
 
 关注我，每晚21:00直播+SMC教学
 🌿 姓赵不宣 | 仅供参考
-👇 每天实盘布局+系统信号——加入【姓赵不宣VIP888】
-https://app.binance.com/uni-qr/C4esKaLh
 $BTC $ETH #BTC #ETH #合约交易 #永续合约"""
 
     return content
