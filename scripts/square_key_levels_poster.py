@@ -40,23 +40,41 @@ def _post(content: str, key: str) -> dict:
 
 
 def main():
-    latest = BASE / 'data' / 'auto_analysis_latest.json'
-    if not latest.exists():
-        print('[key_levels] auto_analysis_latest.json不存在'); sys.exit(0)
+    # [2026-11-28 苏摩111 价格$?根治] 改从brahma_state读价格（字段有值）
+    # auto_analysis_latest.signals字段为空，导致价格显示$?
+    def _load_state(sym):
+        p = BASE / 'data' / f'brahma_state_{sym.lower()}.json'
+        try:
+            return json.loads(p.read_text()) if p.exists() else {}
+        except Exception: return {}
 
-    d = json.loads(latest.read_text())
-    signals = d.get('signals', {})
-    btc = signals.get('BTC', {}) or {}
-    eth = signals.get('ETH', {}) or {}
+    btc = _load_state('BTC')
+    eth = _load_state('ETH')
 
-    def _fmt(v, fmt='{:,.0f}'): return fmt.format(float(v)) if v else '?'
+    def _fmt(v, fmt='{:,.0f}'):
+        try: return fmt.format(float(v)) if v and float(v) > 0 else '?'
+        except: return '?'
 
-    btc_price  = _fmt(btc.get('price', 0))
-    btc_wall   = _fmt(btc.get('liq_short', 0))
-    btc_pool   = _fmt(btc.get('liq_long', 0))
-    eth_price  = _fmt(eth.get('price', 0))
-    eth_wall   = _fmt(eth.get('liq_short', 0))
-    eth_pool   = _fmt(eth.get('liq_long', 0))
+    # 价格优先fapi实时
+    try:
+        import ssl as _sl, urllib.request as _ur
+        _ctx = _sl.create_default_context()
+        _bp = float(json.loads(_ur.urlopen(
+            'https://fapi.binance.com/fapi/v1/ticker/price?symbol=BTCUSDT',
+            timeout=4, context=_ctx).read())['price'])
+        _ep = float(json.loads(_ur.urlopen(
+            'https://fapi.binance.com/fapi/v1/ticker/price?symbol=ETHUSDT',
+            timeout=4, context=_ctx).read())['price'])
+    except Exception:
+        _bp = float(btc.get('price', 0) or 0)
+        _ep = float(eth.get('price', 0) or 0)
+
+    btc_price = _fmt(_bp)
+    eth_price = _fmt(_ep, '{:,.2f}')
+    btc_wall  = _fmt(btc.get('liq_short', 0) or btc.get('liq_wall', 0))
+    btc_pool  = _fmt(btc.get('liq_long', 0)  or btc.get('liq_pool', 0))
+    eth_wall  = _fmt(eth.get('liq_short', 0) or eth.get('liq_wall', 0), '{:,.2f}')
+    eth_pool  = _fmt(eth.get('liq_long', 0)  or eth.get('liq_pool', 0), '{:,.2f}')
 
     now_cst = datetime.now(CST).strftime('%m/%d %H:%M')
 
@@ -105,11 +123,7 @@ def main():
             f'两个价位之间是无人区，在这里做单盈亏比天然不占优——等边界。',
             f'大多数人在中间位置博方向，聪明的钱在等这两个价位出信号。',
         ]
-    _KL_VIP = [
-        f'\n📌 每天这类价位盘前推送——加入【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',
-        f'\n👇 价位出来之前VIP群先知道——【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',
-        f'\n🎯 进场点在哪里？VIP群每天告诉你——【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',
-    ]
+    _KL_VIP = ['', '', '']  # [2026-11-28 苏摩111] 自动帖不加VIP引流，防限流
     _opener = _KL_OPENERS[int(_tkl.time()//3600) % len(_KL_OPENERS)]
     _logic  = _KL_LOGIC[int(_tkl.time()//7200) % len(_KL_LOGIC)]
     _vip    = _KL_VIP[int(_tkl.time()//7200) % len(_KL_VIP)]

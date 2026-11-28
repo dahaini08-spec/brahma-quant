@@ -626,24 +626,20 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
     # 诊断根因：结尾只有签名，无号召力，读者看完就滑走
     # 修复：「结论金句」→ VIP引流 → 互动CTA → 签名
     import random as _rnd_e
+    # [2026-11-28 苏摩111] 移除VIP引流，防限流；保留情绪钉子
     _CLOSER_NAILS = [
         '提前知道的人，和事后看的人，结果完全不同。',
         '等的人往往赢最多——但等的前提是知道在等什么。',
-        '这种结构每周出现2~3次，错过一次等下一次——但要先进对的圈子。',
-        '行情不等人。今天看懂了，明天还是会错过——除非你在直播间里。',
         '合约真正赚钱靠的不是运气，靠的是你比别人早知道在哪里。',
-        '下一个这样的位置，VIP群里提前推送。',
+        '行情不等人。等确认信号，不追第一根K线。',
         '系统说了，我说了，剩下的看你在不在。',
     ]
     _nail = _rnd_e.choice(_CLOSER_NAILS)
-    _vip_cta = _get_vip_cta()
 
     lines.extend([
         AI_WATERMARK,
         '',
         _nail,
-        '',
-        _vip_cta,
         '',
         LIVE_CTA,
         f'{BRAND_SUFFIX}',
@@ -655,26 +651,11 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
 
 
 def inject_vip_cta(content: str, post_type: str = '') -> str:
-    """[2026-11-28 苏摩111] 统一VIP引流注入
-    架构级修复：所有帖型发帖前调用一次，自动在🌿签名前插入VIP引流
-    - 已有引流链接: 跳过（防止重复）
-    - 签名存在: 插在签名前
-    - 否则: 追加到末尾
+    """[2026-11-28 苏摩111 限流风险关闭] 自动帖不注入VIP引流
+    原因: 自动化VIP引流会被平台限流
+    VIP引流只在手动发帖/战绩帖时使用
     """
-    # 已经有VIP引流链接，不重复注入
-    if 'C4esKaLh' in content or 'VIP888' in content:
-        return content
-
-    vip_line = _get_vip_cta()
-
-    # 在🌿签名前插入
-    sig_markers = ['🌿 姓赵不宣 | 不是建议', '🌿 姓赵不宣 | 仅供参考']
-    for marker in sig_markers:
-        if marker in content:
-            return content.replace(marker, vip_line + '\n\n' + marker, 1)
-
-    # 没有签名则追加到末尾
-    return content.rstrip() + '\n\n' + vip_line + '\n\n🌿 姓赵不宣 | 仅供参考'
+    return content
 
 def _generate_viewpoint(sym, regime, score, fvg_dir, fvg_magnet, price,
                        liq_wall, liq_pool, oi_signal, cvd_1h,

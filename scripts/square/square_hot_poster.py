@@ -1067,16 +1067,9 @@ def build_pump_alert() -> str:
                 '没有方向不是坏事，是在告诉你：现在不是时候。',
                 '区间里做单，盈亏比天然不占优——等突破确认再动。',
             ]
-            _MS_VIP = [
-                '\n👇 每天实盘布局提前知道，加入【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',
-                '\n📌 方向出来的时候，VIP群第一时间推送——【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',
-                '\n🎯 进【姓赵不宣VIP888】，系统信号实时跟——不用自己猜\nhttps://app.binance.com/uni-qr/C4esKaLh',
-            ]
             _closer = _MS_CLOSERS[int(_t_ms.time()//3600) % len(_MS_CLOSERS)]
-            _vip = _MS_VIP[int(_t_ms.time()//7200) % len(_MS_VIP)]
             mini_lines.extend(['',
                 _closer,
-                _vip,
                 '',
                 '你现在是空仓等机会还是持仓扛着？',
                 '',
