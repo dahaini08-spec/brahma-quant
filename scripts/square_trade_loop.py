@@ -289,7 +289,20 @@ def _post_to_square(content: str, sig_data=None, pos_data=None) -> dict:
         if resp.get('success'):
             _dedup[h] = time.time()
             DEDUP_FILE.write_text(json.dumps(_dedup, indent=2))
-            _log(f'POST success id={resp.get("data", {}).get("id")}')
+            post_id = resp.get("data", {}).get("id", 0) if isinstance(resp.get("data"), dict) else 0
+            _log(f'POST success id={post_id}')
+            # [2026-11-27 苏摩111] 统一写入square_post_log.jsonl（全链路可观测）
+            try:
+                import sys as _sys_tl; _sys_tl.path.insert(0, str(BASE / 'scripts'))
+                _log_path = BASE / 'data' / 'square_post_log.jsonl'
+                _log_entry = {
+                    'ts': time.time(), 'post_type': 'trade_loop',
+                    'post_id': post_id, 'chars': len(content),
+                    'preview': content[:300],
+                }
+                with open(_log_path, 'a') as _lf:
+                    _lf.write(json.dumps(_log_entry, ensure_ascii=False) + '\n')
+            except Exception: pass
         return resp
     except Exception as e:
         _log(f'POST error: {e}')

@@ -241,7 +241,7 @@ _ZHAO_IP_REQUIRED = [
 ]
 
 
-def check_zhao_ip(content: str) -> tuple[bool, list, list]:
+def check_zhao_ip(content: str, post_type: str = '') -> tuple[bool, list, list]:
     """
     ③ 姓赵不宣口味检查
     返回 (pass: bool, hard_violations: list, soft_warnings: list)
@@ -260,8 +260,14 @@ def check_zhao_ip(content: str) -> tuple[bool, list, list]:
             continue
         if term in content:
             hard_violations.append(f'AI味道-硬违禁: 「{term}」')
-    # 编号清单式检查（1. /2. /3. 只在行首+空格时才触发）
-    if _AI_NUMBERED_LIST_RE.search(content):
+    # 编号清单式检查 [2026-11-27 苏摩111 修复]
+    # data_list类帖型(涨跌榜/资金费率/热度)豁免：编号是数据格式，不是AI味
+    # 仅当连续出现3行以上编号(1./2./3./4.)才判定为AI生成式列表
+    _numbered_matches = _AI_NUMBERED_LIST_RE.findall(content)
+    _is_data_list = post_type in ('hot_poster', 'altcoin', 'chart_post', 'hot_tickers',
+                                   'top_gainers', 'top_losers', 'pump_alert', 'funding_rate',
+                                   'market_summary', 'smart_money', 'hot_news')
+    if not _is_data_list and len(_numbered_matches) >= 3:
         hard_violations.append('AI味道-硬违禁: 「编号清单式（行首数字+点+空格）」')
 
     # 软检测：AI味道累积
@@ -269,12 +275,16 @@ def check_zhao_ip(content: str) -> tuple[bool, list, list]:
     if len(soft_hits) >= 2:
         soft_warnings.append(f'AI味道-软警告: 出现{len(soft_hits)}个({",".join(soft_hits[:3])})')
 
-    # IP元素检查：至少满足2项
+    # IP元素检查：[2026-11-27 苏摩111] 分型要求 data_list>=1项，叙事类>=2项
     ip_hits = []
     for label, keywords in _ZHAO_IP_REQUIRED:
         if any(kw in content for kw in keywords):
             ip_hits.append(label)
-    if len(ip_hits) < 2:
+    _data_list_types = {'hot_poster','altcoin','chart_post','hot_tickers',
+                        'top_gainers','top_losers','pump_alert','funding_rate',
+                        'market_summary','smart_money','hot_news','video_post'}
+    _min_ip = 1 if post_type in _data_list_types else 2
+    if len(ip_hits) < _min_ip:
         missing = [label for label, _ in _ZHAO_IP_REQUIRED if label not in ip_hits]
         hard_violations.append(f'姓赵不宣IP不足: 只满足{ip_hits}，缺{missing[:2]}')
 
@@ -305,6 +315,7 @@ def guard_before_post(
     sym: str = 'BTC',
     price_threshold: float = 0.03,
     check_state_freshness: bool = True,
+    post_type: str = '',  # [2026-11-27 苏摩111] data_list类帖型豆免编号规则
 ) -> tuple[bool, str, dict]:
     """
     发帖前三重防护：价格核验 + 梵天审核 + 姓赵不宣口味
@@ -341,7 +352,7 @@ def guard_before_post(
             return False, f'[数据拦截] {fresh_reason}', detail
 
     # ③ 姓赵不宣口味
-    ip_ok, hard_violations, soft_warnings = check_zhao_ip(content)
+    ip_ok, hard_violations, soft_warnings = check_zhao_ip(content, post_type=post_type)
     detail['ip'] = {'ok': ip_ok, 'violations': hard_violations, 'warnings': soft_warnings}
     if not ip_ok:
         return False, f'[口味拦截] {hard_violations[0]}', detail

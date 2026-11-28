@@ -296,8 +296,7 @@ def mode_vip(results: list, NOW: str):
                 print(f"")
                 print(f"══ 三层周期视角 ══")
                 _has_layer = True
-            print(f"
-[{r['sym']}] 当前价=${_px9:,.0f}")
+            print(f"\n[{r['sym']}] 当前价=${_px9:,.0f}")
             print(f"🔵 [1H短线] {_l1h}")
             print(f"🟡 [4H中线] {_l4h}")
             print(f"🔴 [1D趋势] {_l1d}")

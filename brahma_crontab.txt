@@ -102,8 +102,8 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [TRIM 2026-10-04 苏摩111 精简至40任务 鲸鱼监控低价值，OI+LSR已覆盖] 33 */4 * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/whale_monitor.py >> logs/whale_monitor.log 2>&1
 # liq heatmap — :45 每4h
 # [TRIM 2026-11-15 苏摩111 精简至35任务] */30 * * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/field_monitor.py >> logs/field_monitor.log 2>&1  # [封印 2026-11-06 苏摩111] 字段级健康监控（每10min）  # [整治 2026-11-10 苏摩111] 10min→30min，state每小时更新
-# [TRIM 2026-11-15 苏摩111 精简至35任务] 5,35 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/liq_data_keeper.py >> logs/liq_keeper.log 2>&1  # [P1-1 2026-11-10 苏摩111] 清算热图30min间隔
-# [TRIM 2026-11-15 苏摩111 精简至35任务] 5 * * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/oi_heatmap_builder.py --symbols BTC ETH >> logs/heatmap.log 2>&1  # [修复 2026-10-28 苏摩111] liq_heatmap.py→oi_heatmap_builder（无需binance-cli凭证）
+5,35 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/liq_data_keeper.py >> logs/liq_keeper.log 2>&1  # [恢复 2026-11-28 苏摩111] 清算热图30min间隔
+3 * * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/oi_heatmap_builder.py --symbols BTC ETH >> logs/heatmap.log 2>&1  # [恢复 2026-11-28 苏摩111] 清算热力图每小时更新
 # brahma autocheck — :50 每6h
 # [TRIM 2026-10-04 苏摩111 精简至40任务 系统自检由autonomous_loop覆盖] 50 */6 * * * cd /root/.openclaw/workspace/trading-system && timeout 300 python3 scripts/brahma_autocheck.py --push >> logs/syscron.log  # [2.0 timeout] 2>&1
 # log rotation — :55 每6h
@@ -295,7 +295,8 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 11 13 * * 0 cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_forecast_poster.py --mode verify >> logs/syscron.log 2>&1  # [恢复 2026-11-17]
 # [2026-10-04 苏摩111 P2] 实盘追踪：每日17:00 UTC持仓状态+自动平仓帖
 # [TRIM 2026-11-15 苏摩111 精简至35任务] 0 17 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_trade_tracker.py >> logs/syscron.log 2>&1
-30 23 * * * cd /root/.openclaw/workspace/trading-system && timeout 58 python3 scripts/daily_postmortem.py >> logs/daily_postmortem.log 2>&1
+30 23 * * * cd /root/.openclaw/workspace/trading-system && timeout 58 python3 scripts/daily_postmortem.py
+0 23 * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/square_health_monitor.py >> logs/syscron.log 2>&1  # [2026-11-27 苏摩111] 广场发帖健康监控 >> logs/daily_postmortem.log 2>&1
 # [2.0合并删除] 55 15 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/replay_ci.py --days 2 >> logs/replay_ci.log 2>&1
 
 # [9.26 B线] 纸面每日复盘（23:30北京）
