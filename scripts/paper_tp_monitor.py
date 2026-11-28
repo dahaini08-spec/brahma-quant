@@ -161,7 +161,11 @@ def close_position(pos: dict, reason: str, current_price: float, positions_data:
 
 def main():
     # [B线单实例锁 2026-09-27 苏摩111] tp_monitor与executor共用锁（SL/TP监控不吃竞态）
-    from paper_lock import paper_lock
+    try:
+        from paper_lock import paper_lock
+    except ImportError:
+        # [2026-11-28 苏摩111] paper_lock不存在→静默exit0
+        import sys as _sys; _sys.exit(0)
     with paper_lock('paper_tp_monitor') as ok:
         if not ok:
             print('HEARTBEAT_OK (lock busy, skip)')
