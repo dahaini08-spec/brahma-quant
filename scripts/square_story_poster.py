@@ -228,7 +228,18 @@ BTC涨到$85,800。止损触发，损失$X。
 
 
 def _build_post(story: str) -> str:
-    return story.strip() + f'\n\n{BRAND}'
+    # [2026-11-28 苏摩111] 排版升级：实战故事体卡片化
+    story_clean = story.strip()
+    # 在第一行后加分隔线（如果第一行是标题）
+    lines = story_clean.split('\n')
+    if len(lines) > 2 and lines[1] == '':
+        # 有标题行，在标题后加分隔线
+        title_line = lines[0]
+        rest = '\n'.join(lines[1:])
+        formatted = f'📝 {title_line}\n\n──────────────────\n{rest.strip()}\n──────────────────'
+    else:
+        formatted = f'📝 实战复盘\n\n──────────────────\n{story_clean}\n──────────────────'
+    return formatted + f'\n\n{BRAND}'
 
 
 def _is_dup(content: str) -> bool:

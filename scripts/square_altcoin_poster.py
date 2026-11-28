@@ -173,19 +173,24 @@ def build_altcoin_post(item):
     else:
         action = f'先观望，等方向明确。'
 
+    # [2026-11-28 苏摩111] 排版升级：数据卡片+结论分隔
+    _chg_icon = '🚀' if chg > 20 else ('📈' if chg > 5 else ('📉' if chg < -5 else '⚡'))
+    _fr_icon = '🔵' if fr < -0.03 else ('🟡' if abs(fr) < 0.03 else '🔴')
     lines = [
-        opener,
+        f'{_chg_icon} {opener}',
         '',
-        amp_note,
-        fr_note,
+        '──────────────────',
+        f'📊 {amp_note}',
+        f'{_fr_icon} {fr_note}',
+        '──────────────────',
         '',
-        f'我的判断：{action}',
+        f'▎我的判断：{action}',
         '',
         random.choice(_CLOSERS),
         '',
         '关注我，每晚21:00直播+SMC教学',
         '',
-        '💙 蓝桉VS释怀鸟 | 仅供参考',
+        '🌿 姓赵不宣 | 仅供参考',
         f'${base} #合约交易 #山寨币 #永续合约',
         '',
         random.choice(_HOOKS),

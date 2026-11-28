@@ -1207,9 +1207,13 @@ def build_market_summary() -> str:
     # 主力币数据
     if btc['price'] > 0:
         btc_fr_note = '正常' if abs(btc_fr) < 0.005 else ('多头偏热' if btc_fr > 0.01 else '空头占优' if btc_fr < -0.005 else '')
-        lines.append(f'BTC {btc["price"]:,.0f}U ({btc_chg:+.1f}%) FR:{btc_fr:.4f}% 多空比:{btc_ls:.2f}')
+        # [2026-11-28 苏摩111] 排版升级：涨跌emoji+分隔线
+    _btc_icon = '📈' if btc_chg > 0.5 else ('📉' if btc_chg < -0.5 else '➡️')
+    _eth_icon = '📈' if eth_chg > 0.5 else ('📉' if eth_chg < -0.5 else '➡️')
+    lines.append('─' * 18)
+    lines.append(f'{_btc_icon} BTC {btc["price"]:,.0f}U ({btc_chg:+.1f}%) FR:{btc_fr:.4f}% 多空比:{btc_ls:.2f}')
     if eth['price'] > 0:
-        lines.append(f'ETH {eth["price"]:,.1f}U ({eth_chg:+.1f}%) FR:{eth_fr:.4f}% 多空比:{eth_ls:.2f}')
+        lines.append(f'{_eth_icon} ETH {eth["price"]:,.1f}U ({eth_chg:+.1f}%) FR:{eth_fr:.4f}% 多空比:{eth_ls:.2f}')
     if sol['price'] > 0:
         lines.append(f'SOL {sol["price"]:,.2f}U ({sol["chg24h"]:+.1f}%)')
 

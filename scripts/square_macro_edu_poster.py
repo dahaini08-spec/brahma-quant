@@ -190,18 +190,22 @@ def build_post(topic: dict) -> str:
     hook  = topic['hook']
     date_s = datetime.now(CST).strftime('%m/%d')
 
+    # [2026-11-28 苏摩111] 排版升级：教学卡片式，标题醒目+分隔线
     lines = [
-        f'【每日宏观课】{date_s}',
-        f'{title}',
-        '',
+        f'📖 {date_s} | 交易教室',
+        f'',
+        f'💡 {title}',
+        f'',
+        f'──────────────────',
         body,
+        f'──────────────────',
+        f'',
+        f'💬 {hook}',
         '',
         '关注我，每晚21:00直播+SMC教学',
         '',
-        '🐂 牛来PRO | 仅供参考',
-        '$BTC $ETH #宏观 #交易教育 #合约交易 #永续合约',
-        '',
-        hook,
+        '🌿 姓赵不宣 | 仅供参考',
+        '$BTC $ETH #宏观 #交易教育 #合约交易',
     ]
     return '\n'.join(lines)
 

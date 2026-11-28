@@ -342,9 +342,12 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
             else:
                 seg = f'{sym}：系统看多。等回调到支撑位再评估多。'
         else:
-            seg = f'{sym}：今天不给方向，两侧触发再动手。'
+            # [2026-11-28 苏摩111] WAIT场景加价位emoji视觉强调
             if wall_s and pool_s:
-                seg += f'破${wall_s}看多一步，破${pool_s}看空一步。'
+                seg = (f'{sym}：今天不给方向，两侧触发再动手。\n'
+                       f'  🔼 破${wall_s} 看多  |  🔽 破${pool_s} 看空')
+            else:
+                seg = f'{sym}：今天不给方向，两侧触发再动手。'
         segments.append(seg)
 
     # ── 操作建议：逐币调单行（ENTER才出挂单区，WAIT出等待触发条件） ──
@@ -1052,17 +1055,18 @@ def build_heat_post(title, hook_text, data_hammer, controversy, heat_type='contr
     controversy: '你被广场博主喊单坑过吗？'
     heat_type: 'controversy' / 'education' / 'takedown'
     """
+    # [2026-11-28 苏摩111] 排版升级：分隔线+结构化数据块
+    _icon = '📚' if heat_type == 'education' else '🔥'
     lines = [
-        f'🔥 {title}',
+        f'{_icon} {title}',
         f'',
         hook_text,
         f'',
-        f'数据锤：{data_hammer}',
+        f'──────────────────',
+        f'📊 数据说话：{data_hammer}',
+        f'──────────────────',
         f'',
     ]
-    if heat_type == 'education':
-        prefix = '📚'
-        lines[0] = f'📚 {title}'
     lines.append(controversy)
     lines.append(f'')
     lines.append(AI_WATERMARK)
