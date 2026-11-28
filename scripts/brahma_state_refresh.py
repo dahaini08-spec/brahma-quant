@@ -2801,6 +2801,11 @@ def _inject_realtime_fields_to_state():
                 except Exception as _mx_e:
                     pass  # 非致命，降级到Binance原生
             tmp = state_f.with_suffix('.tmp')
+            # [P0-Fix5-B 2026-11-28 苏摩111] rt_inject最终写入前补写long_short_ratio/lsr_long_pct
+            _lsr5b = float(state.get('lsr_retail',0) or state.get('lsr',0) or 0)
+            if _lsr5b > 0:
+                state['long_short_ratio'] = _lsr5b
+                state['lsr_long_pct']     = _lsr5b
             tmp.write_text(_j.dumps(state, ensure_ascii=False))
             tmp.replace(state_f)
             print(f'[rt_inject] {sym_key}: lsr_big={state.get("lsr_big")} fr_now={state.get("fr_now")} oi_signal={state.get("oi_signal")}')
