@@ -60,13 +60,39 @@ def main():
 
     now_cst = datetime.now(CST).strftime('%m/%d %H:%M')
 
+    # [2026-11-28 苏摩111] key_levels帖升级：从价位表→交易员叙事
+    import random as _rnd_kl, time as _tkl
+    _KL_OPENERS = [
+        f'今天这两个价位，是全市场都在盯的分水岭。',
+        f'止损墙和支撑池——主力的牌面摆在这里。',
+        f'今天最重要的两件事：BTC守不守支撑，ETH摸不摸压力。',
+        f'价位不是我定的，是主力挂单堆出来的。今天这两个盯紧。',
+        f'合约里能稳定赚钱的人，都在这种价位附近等待——不追，等。',
+    ]
+    _KL_LOGIC = [
+        f'止损墙上方 = 空头止损密集区，价格一到就容易被猎杀后反弹。\n支撑池下方 = 多头止损密集区，跌到这里容易一插再拉。',
+        f'两个价位之间是无人区，在这里做单盈亏比天然不占优——等边界。',
+        f'大多数人在中间位置博方向，聪明的钱在等这两个价位出信号。',
+    ]
+    _KL_VIP = [
+        f'\n📌 每天这类价位盘前推送——加入【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',
+        f'\n👇 价位出来之前VIP群先知道——【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',
+        f'\n🎯 进场点在哪里？VIP群每天告诉你——【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',
+    ]
+    _opener = _KL_OPENERS[int(_tkl.time()//3600) % len(_KL_OPENERS)]
+    _logic  = _KL_LOGIC[int(_tkl.time()//7200) % len(_KL_LOGIC)]
+    _vip    = _KL_VIP[int(_tkl.time()//7200) % len(_KL_VIP)]
+
     content = (
-        f"今天这两个位置盯紧 | {now_cst} CST\n\n"
+        f"{_opener}\n\n"
+        f"📍 {now_cst} CST\n\n"
         f"BTC ${btc_price}\n"
-        f"  压力 ${btc_wall} | 支撑 ${btc_pool}\n\n"
+        f"  🔴 压力 ${btc_wall}  |  🟢 支撑 ${btc_pool}\n\n"
         f"ETH ${eth_price}\n"
-        f"  压力 ${eth_wall} | 支撑 ${eth_pool}\n\n"
-        f"你觉得今天会先碰哪个方向? 评论区说说\n\n"
+        f"  🔴 压力 ${eth_wall}  |  🟢 支撑 ${eth_pool}\n\n"
+        f"{_logic}\n"
+        f"{_vip}\n\n"
+        f"你今天会在哪里进场？评论 A（等压力反空）B（等支撑做多）C（继续观望）\n\n"
         f"关注我，每晚21:00直播+SMC教学\n"
         f"\n"
         f"🌿 姓赵不宣 | 仅供参考\n"

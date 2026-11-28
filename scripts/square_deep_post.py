@@ -451,6 +451,15 @@ def run(dry_run: bool = False, skip_llm: bool = False):
         print('[deep-post] 24h内重复，跳过')
         return
 
+    # [2026-11-28 苏摩111] 统一VIP引流注入（发帖前最后一步）
+    try:
+        import sys as _sd; _sd.path.insert(0, str(BASE / 'scripts' / 'square'))
+        from square_template import inject_vip_cta
+        content = inject_vip_cta(content, post_type='deep_post')
+        print('[deep-post] VIP引流注入完成')
+    except Exception as _ve:
+        print(f'[deep-post] VIP注入失败(非阻断): {_ve}')
+
     # [2026-09-28 苏摩111] 批准链路：对外观点必须过批准，不直接发
     fname = enqueue_for_approval(content, pack, reasons)
     print(f'[deep-post] ✅ 已入批准队列: {fname}（等待苏摩111）')

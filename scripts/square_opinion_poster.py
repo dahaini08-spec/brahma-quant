@@ -182,6 +182,12 @@ def mark_posted(content):
     except Exception: pass  # dedup/文件读取失败，安全降级
 
 def post_to_square(content):
+    # [2026-11-28 苏摩111] 统一VIP引流注入
+    try:
+        import sys as _s; _s.path.insert(0, str(BASE / 'scripts' / 'square'))
+        from square_template import inject_vip_cta
+        content = inject_vip_cta(content, post_type='opinion')
+    except Exception: pass
     payload = json.dumps({'bodyTextOnly': content}).encode()
     req = urllib.request.Request(SQUARE_URL, data=payload,
         headers={'X-Square-OpenAPI-Key': SQUARE_KEY,

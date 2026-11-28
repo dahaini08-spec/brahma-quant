@@ -646,6 +646,29 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
     return '\n'.join(lines)
 
 
+
+def inject_vip_cta(content: str, post_type: str = '') -> str:
+    """[2026-11-28 苏摩111] 统一VIP引流注入
+    架构级修复：所有帖型发帖前调用一次，自动在🌿签名前插入VIP引流
+    - 已有引流链接: 跳过（防止重复）
+    - 签名存在: 插在签名前
+    - 否则: 追加到末尾
+    """
+    # 已经有VIP引流链接，不重复注入
+    if 'C4esKaLh' in content or 'VIP888' in content:
+        return content
+
+    vip_line = _get_vip_cta()
+
+    # 在🌿签名前插入
+    sig_markers = ['🌿 姓赵不宣 | 不是建议', '🌿 姓赵不宣 | 仅供参考']
+    for marker in sig_markers:
+        if marker in content:
+            return content.replace(marker, vip_line + '\n\n' + marker, 1)
+
+    # 没有签名则追加到末尾
+    return content.rstrip() + '\n\n' + vip_line + '\n\n🌿 姓赵不宣 | 仅供参考'
+
 def _generate_viewpoint(sym, regime, score, fvg_dir, fvg_magnet, price,
                        liq_wall, liq_pool, oi_signal, cvd_1h,
                        big_long, retail_long, hurst, kappa, bias, vip_status):
