@@ -3508,6 +3508,8 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
             tb_result['pos_pct']   = _ps_res['pct']
             tb_result['pos_level'] = _ps_res.get('level','')
             tb_result['pos_reason'] = _ps_res.get('reason','')
+            # [刀δ 2026-11-28 苏摩111] pos_pct同步写入state，持久化跨session
+            d['bs']['pos_pct'] = _ps_res['pct']
     except Exception as _ps_e:
         pass  # position_sizer失败静默降级，不影响主流程
 

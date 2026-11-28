@@ -1360,6 +1360,15 @@ def main():
                             _state_copy['atr_4h'] = round(float(_np_a4.mean(_tr4[-14:])),2)
                     except Exception: pass
                     _tech_ml, _tech_ms, _tech_mh = _p3_macd(_c1h)
+                    # [刀γ 2026-11-28 苏摩111] atr_1h_avg20滚动均值写入
+                    try:
+                        _atr_h2 = _state_copy.get('_atr_1h_history', [])
+                        _catr2  = float(_state_copy.get('atr_1h', 0) or 0)
+                        if _catr2 > 0:
+                            _atr_h2 = (_atr_h2 + [_catr2])[-20:]
+                            _state_copy['_atr_1h_history'] = _atr_h2
+                            _state_copy['atr_1h_avg20'] = round(sum(_atr_h2)/len(_atr_h2), 2)
+                    except Exception: pass
                     _state_copy['macd_line_1h']   = _tech_ml
                     _state_copy['macd_signal_1h'] = _tech_ms
                     _state_copy['macd_hist_1h']   = _tech_mh
