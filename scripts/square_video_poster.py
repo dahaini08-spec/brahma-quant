@@ -425,16 +425,9 @@ def run(dry_run=False):
     ]
     # VIP引流轮转
     import time as _tv2, sys as _sv2, random as _rv2
-    _V_VIP = [
-        '👇 想第一时间知道下一个机会？加入【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',
-        '📌 每天盘前布局+实盘直播——进【姓赵不宣VIP888】不用自己猜\nhttps://app.binance.com/uni-qr/C4esKaLh',
-        '🎯 结构出来之前VIP群先知道——【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',
-    ]
-    _vip_line = _V_VIP[int(_tv2.time()//7200) % len(_V_VIP)]
+    # [2026-11-28 苏摩111] 移除VIP引流，防限流
     content_lines.pop()  # 移除placeholder
     content_lines.extend([
-        _vip_line,
-        '',
         '关注我，每晚21:00直播+SMC教学',
         '',
         '🌿 姓赵不宣 | 仅供参考',
