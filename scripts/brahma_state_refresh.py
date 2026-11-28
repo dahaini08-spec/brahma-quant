@@ -2363,6 +2363,12 @@ def _inject_fangcang_to_state():
                 tmp.write_text(_j.dumps(state, ensure_ascii=False))
                 tmp.replace(state_f)
                 print(f'[fangcang_inject] {sym_key} sim={state["fc_sim"]:.3f} signal={state["fc_signal"]}')
+                # [潜能2 2026-11-28 苏摩111] fangcang_signal持久化到state
+                # 根因: 每次从44MB重新加载→1秒延迟，修复: 结果写入state直接读取
+                try:
+                    state['fangcang_signal'] = state.get('fc_signal', state.get('fangcang_signal','NEUTRAL'))
+                    state['fangcang_sim']    = round(float(state.get('fc_sim', 0)), 4)
+                except Exception: pass
         except Exception as _e:
             print(f'[fangcang_inject] {sym_key} err: {_e}')
 
