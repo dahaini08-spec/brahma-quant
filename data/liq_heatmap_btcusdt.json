@@ -1,1 +1,39 @@
-{"symbol": "BTC", "ts": 1795875397.9790874, "dt": "2026-11-28T14:16:37Z", "current_px": 59174.5, "bucket_pct": 0.3, "heatmap": [{"price": 57872.7, "dist_pct": -2.2, "long_oi": 1055.84, "short_oi": 0.0, "net_oi": 1055.84, "total_oi": 1055.84, "bias": "LONG", "count": 1}, {"price": 58227.7, "dist_pct": -1.6, "long_oi": 114.8, "short_oi": 0.0, "net_oi": 114.8, "total_oi": 114.8, "bias": "LONG", "count": 1}, {"price": 58405.2, "dist_pct": -1.3, "long_oi": 0.0, "short_oi": 760.31, "net_oi": -760.31, "total_oi": 760.31, "bias": "SHORT", "count": 1}, {"price": 58582.8, "dist_pct": -1.0, "long_oi": 0.0, "short_oi": 80.51, "net_oi": -80.51, "total_oi": 80.51, "bias": "SHORT", "count": 3}, {"price": 58937.8, "dist_pct": -0.4, "long_oi": 202.74, "short_oi": 134.45, "net_oi": 68.29, "total_oi": 337.19, "bias": "LONG", "count": 2}, {"price": 59115.3, "dist_pct": -0.1, "long_oi": 1706.32, "short_oi": 1520.42, "net_oi": 185.9, "total_oi": 3226.74, "bias": "LONG", "count": 10}, {"price": 59292.8, "dist_pct": 0.2, "long_oi": 597.54, "short_oi": 234.79, "net_oi": 362.75, "total_oi": 832.33, "bias": "LONG", "count": 3}, {"price": 59470.4, "dist_pct": 0.5, "long_oi": 1427.89, "short_oi": 0.0, "net_oi": 1427.89, "total_oi": 1427.89, "bias": "LONG", "count": 3}, {"price": 59647.9, "dist_pct": 0.8, "long_oi": 205.16, "short_oi": 831.23, "net_oi": -626.07, "total_oi": 1036.39, "bias": "SHORT", "count": 7}, {"price": 59825.4, "dist_pct": 1.1, "long_oi": 1210.78, "short_oi": 578.74, "net_oi": 632.05, "total_oi": 1789.52, "bias": "LONG", "count": 11}, {"price": 60002.9, "dist_pct": 1.4, "long_oi": 448.91, "short_oi": 1009.55, "net_oi": -560.65, "total_oi": 1458.46, "bias": "SHORT", "count": 10}, {"price": 60180.5, "dist_pct": 1.7, "long_oi": 15.94, "short_oi": 149.05, "net_oi": -133.11, "total_oi": 165.0, "bias": "SHORT", "count": 3}, {"price": 60358.0, "dist_pct": 2.0, "long_oi": 285.02, "short_oi": 500.89, "net_oi": -215.87, "total_oi": 785.91, "bias": "SHORT", "count": 3}, {"price": 60535.5, "dist_pct": 2.3, "long_oi": 621.64, "short_oi": 1275.39, "net_oi": -653.75, "total_oi": 1897.02, "bias": "SHORT", "count": 10}, {"price": 60713.0, "dist_pct": 2.6, "long_oi": 544.23, "short_oi": 641.94, "net_oi": -97.71, "total_oi": 1186.17, "bias": "SHORT", "count": 7}, {"price": 60890.6, "dist_pct": 2.9, "long_oi": 151.93, "short_oi": 322.81, "net_oi": -170.88, "total_oi": 474.73, "bias": "SHORT", "count": 8}, {"price": 61245.6, "dist_pct": 3.5, "long_oi": 97.91, "short_oi": 0.0, "net_oi": 97.91, "total_oi": 97.91, "bias": "LONG", "count": 1}, {"price": 61423.1, "dist_pct": 3.8, "long_oi": 370.81, "short_oi": 563.74, "net_oi": -192.93, "total_oi": 934.55, "bias": "SHORT", "count": 3}, {"price": 61600.7, "dist_pct": 4.1, "long_oi": 773.35, "short_oi": 135.24, "net_oi": 638.11, "total_oi": 908.59, "bias": "LONG", "count": 6}, {"price": 61778.2, "dist_pct": 4.4, "long_oi": 0.0, "short_oi": 147.83, "net_oi": -147.83, "total_oi": 147.83, "bias": "SHORT", "count": 1}, {"price": 61955.7, "dist_pct": 4.7, "long_oi": 0.0, "short_oi": 252.75, "net_oi": -252.75, "total_oi": 252.75, "bias": "SHORT", "count": 1}], "buy_walls": [{"price": 59115.3, "long_oi": 1706.32, "dist_pct": -0.1}, {"price": 59470.4, "long_oi": 1427.89, "dist_pct": 0.5}, {"price": 59825.4, "long_oi": 1210.78, "dist_pct": 1.1}], "sell_walls": [{"price": 60535.5, "short_oi": 1275.39, "dist_pct": 2.3}, {"price": 60002.9, "short_oi": 1009.55, "dist_pct": 1.4}, {"price": 59647.9, "short_oi": 831.23, "dist_pct": 0.8}], "total_buckets": 21, "data_source": "fapi_oi_hist_klines_reconstruction"}
+{
+  "symbol": "BTCUSDT",
+  "price": 59467.0,
+  "short_liq_map": {
+    "2": 89200.5,
+    "3": 79289.3,
+    "5": 71360.4,
+    "10": 65413.7,
+    "20": 62440.4,
+    "50": 60656.3
+  },
+  "long_liq_map": {
+    "2": 29733.5,
+    "3": 39644.7,
+    "5": 47573.6,
+    "10": 53520.3,
+    "20": 56493.6,
+    "50": 58277.7
+  },
+  "nearest_short_liq": 60656.3,
+  "nearest_long_liq": 58277.7,
+  "dist_to_short_liq": 2.0,
+  "dist_to_long_liq": 2.0,
+  "top_ask_clusters": [
+    [
+      59467.0,
+      1586368.0
+    ]
+  ],
+  "top_bid_clusters": [
+    [
+      59467.0,
+      1542382.0
+    ]
+  ],
+  "liq_bull_score": 5,
+  "liq_bear_score": 5,
+  "ts": 1795880888.4560127
+}

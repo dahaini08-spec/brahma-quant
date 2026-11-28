@@ -233,8 +233,9 @@ def write_market_snap(sym: str, state: Dict, source: str = "state_refresh") -> N
             d['market_snap'][sym_key] = {
                 "price":     state.get('price'),
                 "regime":    state.get('regime'),
-                "lsr":       state.get('lsr'),
-                "by_oi_30D": state.get('by_oi_30D'),
+                # [Fix 2026-11-28 苏摩111] lsr字段名统一：优先读lsr_long_pct
+                "lsr":       state.get('lsr_long_pct') or state.get('lsr_big_pos') or state.get('lsr'),
+                "by_oi_30D": state.get('by_oi_30D') or state.get('oi_30d'),
                 "pcr_signal":state.get('pcr_signal'),
                 "score":     state.get('score'),
                 "signal_dir":state.get('signal_dir'),

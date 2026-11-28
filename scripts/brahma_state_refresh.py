@@ -1843,14 +1843,15 @@ def main():
                 _btc_fresh = _jlsr.load(open(str(BASE / 'data/brahma_state_btc.json')))
                 _eth_fresh = _jlsr.load(open(str(BASE / 'data/brahma_state_eth.json')))
                 _bs   = float(_btc_fresh.get('score') or _btc_s.get('score') or 0)
-                _lsr  = float(_btc_fresh.get('lsr') or 0)
-                _oi30 = float(_btc_fresh.get('by_oi_30D') or 0)
+                # [Fix 2026-11-28 苏摩111] lsr字段名修复: 读lsr_long_pct/lsr_big_pos，不读lsr（为空）
+                _lsr  = float(_btc_fresh.get('lsr_long_pct') or _btc_fresh.get('lsr_big_pos') or _btc_fresh.get('lsr') or 0)
+                _oi30 = float(_btc_fresh.get('by_oi_30D') or _btc_fresh.get('oi_30d') or 0)
                 _bd   = (_btc_fresh.get('signal_dir') or _bd or 'WAIT').upper()
                 _ed   = (_eth_fresh.get('signal_dir') or _ed or 'WAIT').upper()
             except Exception:
                 _bs = float(_btc_s.get('score') or 0)
-                _lsr = float(_btc_s.get('lsr') or 0)
-                _oi30 = float(_btc_s.get('by_oi_30D') or 0)
+                _lsr = float(_btc_s.get('lsr_long_pct') or _btc_s.get('lsr_big_pos') or _btc_s.get('lsr') or 0)
+                _oi30 = float(_btc_s.get('by_oi_30D') or _btc_s.get('oi_30d') or 0)
             _dir = _bd if _bd == _ed and _bd != 'WAIT' else 'WAIT'
             _conv = 'HIGH' if max(_bs, float(_eth_s.get('score') or 0) if _eth_s else 0) > 100 else 'MED' if _bs > 60 else 'LOW'
             _logic = f'BTC/ETH双{_dir}共识，散户{_lsr:.0f}%多，OI30D{_oi30:+.1f}%' if _dir != 'WAIT' else f'BTC={_bd} ETH={_ed}方向分歧，等待共识'
