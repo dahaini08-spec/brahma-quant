@@ -3493,6 +3493,33 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
     final_confidence = tb_result.get('confidence', council.get('confidence', 'LOW'))
     final_consistent = tb_result.get('consistent_count', 0)
 
+    # [P0 2026-11-28 苏摩111] council接入final_action（不再是摆设）
+    # 根因: council跑完但结果被忽略，消耗积分却不影响结果
+    # 修复: council HIGH=加权boost / JUDGE_VETO=降级ENTER→ENTER_WATCH
+    try:
+        _c_verdict  = council.get('verdict', 'WAIT')
+        _c_conf     = council.get('confidence', 'LOW')
+        _c_source   = council.get('source', '')
+        if 'rule_fallback' not in _c_source and 'timeout' not in _c_source:
+            # 只有真实AI响应才参与决策
+            if _c_conf == 'HIGH' and _c_verdict != 'WAIT':
+                # 三院一致 → 方向与trader_brain一致=加权+5，不一致=-8（警告）
+                if _c_verdict == final_direction:
+                    final_confidence = 'HIGH'
+                    final_reason = f'[council三院一致✅{_c_verdict}] {final_reason}'
+                else:
+                    # council和trader_brain方向不一致 → 降为ENTER_WATCH
+                    if final_action == 'ENTER':
+                        final_action = 'ENTER_WATCH'
+                        final_reason = f'[council方向分歧⚠️trader={final_direction}vs council={_c_verdict}] {final_reason}'
+            elif _c_conf == 'JUDGE_VETO':
+                # 法官否决 → ENTER降为ENTER_WATCH（不完全拦截，但降级）
+                if final_action == 'ENTER':
+                    final_action = 'ENTER_WATCH'
+                    final_reason = f'[council法官否决⛔] {final_reason}'
+    except Exception as _ce2:
+        pass  # council接入失败静默降级，不影响主流程
+
     # ══ Phase 3修复 2026-09-18 苏摩111: 注入trader_brain方向到d ══
     # 让step10_vip能读到trader_brain的真实方向，不再各算各的
     d['_trader_brain_direction'] = final_direction

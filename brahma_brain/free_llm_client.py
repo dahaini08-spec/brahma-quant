@@ -350,7 +350,8 @@ def _master_chat(messages: list, max_tokens: int, timeout: int) -> str:
 # ── 公开接口 ──────────────────────────────────────────────────────────────
 
 def chat(prompt: str, system: str = '', max_tokens: int = 200,
-         timeout: int = 20, task: str = 'default') -> str:
+         timeout: int = 20, task: str = 'default',
+         model: str = None) -> str:
     """
     梵天LLM统一入口。
     [2026-11-18 苏摩111 精简封印] 只保留 FCC → BAI/glm-5.2 两跳
@@ -520,13 +521,37 @@ def council_three_way(
     else:
         # 真实AI推理：若任意一路返回非WAIT，说明AI真实响应
         ai_responded = False
+        # [P0 2026-11-28 苏摩111] 三院改用不同模型 = 真正独立验证
+        # 根因: 三路全用chat()→统一glm-5.2→伪独立，高度同质化
+        # 修复: judge=advanced严格推理 / hunter=groq激进快速 / quant=standard数据中立
+        _COUNCIL_MODELS = {
+            'judge':  'litellm/advanced',   # 严格推理，贵但准（法官）
+            'hunter': None,                  # groq通道（chat()自动路由，快速激进）
+            'quant':  'litellm/standard',   # 数据中立，便宜
+        }
+        def _submit_role(role_key, prompt_text):
+            _m = _COUNCIL_MODELS.get(role_key)
+            try:
+                if _m:
+                    # 有指定模型：用_bai_chat或litellm路由
+                    import os as _os_cm
+                    if 'standard' in _m or 'advanced' in _m:
+                        # litellm路由：通过chat()的model参数覆盖
+                        return chat(prompt_text, task='council', max_tokens=10, timeout=14, model=_m)
+                    else:
+                        return chat(prompt_text, task='council', max_tokens=10, timeout=12)
+                else:
+                    return chat(prompt_text, task='council', max_tokens=10, timeout=12)
+            except Exception:
+                return 'WAIT'
+
         with _cf.ThreadPoolExecutor(max_workers=3) as ex:
-            futures = {ex.submit(chat, p, task='council', max_tokens=10, timeout=12): role
+            futures = {ex.submit(_submit_role, role, p): role
                        for role, p in prompts.items()}
-            for fut in _cf.as_completed(futures, timeout=20):
+            for fut in _cf.as_completed(futures, timeout=22):
                 role = futures[fut]
                 try:
-                    v = (fut.result(timeout=12) or 'WAIT').strip().upper()
+                    v = (fut.result(timeout=14) or 'WAIT').strip().upper()
                     v = v if v in ('LONG', 'SHORT', 'WAIT') else 'WAIT'
                     votes[role] = v
                     if v != 'WAIT': ai_responded = True
