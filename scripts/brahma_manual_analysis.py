@@ -3493,6 +3493,24 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
     final_confidence = tb_result.get('confidence', council.get('confidence', 'LOW'))
     final_consistent = tb_result.get('consistent_count', 0)
 
+    # [P1-A 2026-11-28 苏摩111] 刀13接入主链: position_sizer ATR仓位修正
+    # 根因: get_position_pct已写在position_sizer.py但主链从未调用 → 刀13是dead code
+    # 修复: 在trader_brain决策后调用，ATR修正结果注入VIP仓位字段
+    try:
+        from brahma_brain.position_sizer import get_position_pct as _ps_main
+        _ps_score = float(tb_result.get('score', d['bs'].get('score', 100)) or 100)
+        _ps_dir   = final_direction if final_direction not in ('NONE','') else 'LONG'
+        _ps_sl    = float(tb_result.get('sl_pct', 0) or 0)
+        _ps_nav   = float(d['bs'].get('nav', 0) or 0)
+        _ps_res   = _ps_main(sym+'USDT', _ps_score, _ps_dir,
+                             nav=_ps_nav, regime=_regime_c, sl_pct=_ps_sl)
+        if _ps_res.get('allowed') and _ps_res.get('pct', 0) > 0:
+            tb_result['pos_pct']   = _ps_res['pct']
+            tb_result['pos_level'] = _ps_res.get('level','')
+            tb_result['pos_reason'] = _ps_res.get('reason','')
+    except Exception as _ps_e:
+        pass  # position_sizer失败静默降级，不影响主流程
+
     # [P0 2026-11-28 苏摩111] council接入final_action（不再是摆设）
     # 根因: council跑完但结果被忽略，消耗积分却不影响结果
     # 修复: council HIGH=加权boost / JUDGE_VETO=降级ENTER→ENTER_WATCH
