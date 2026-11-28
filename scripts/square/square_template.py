@@ -42,6 +42,31 @@ BRAND_SUFFIX = ('🌿 姓赵不宣 | 仅供参考\n'
                 '$BTC $ETH #BTC #ETH #合约交易 #永续合约')
 LIVE_CTA = '关注我，每晚21:00直播+SMC教学'  # [2026-09-30 苏摩111] 发帖清单#2：签名前必须带CTA，全库原缺失
 REFERRAL_CTA = ''  # [2026-11-06 苏摩111] 新规移除返佣链接
+
+# [2026-11-28 苏摩111] VIP引流CTA轮转库 — 号召力升级，20条轮转不重复
+VIP_CTA_POOL = [
+    '👇 想提前知道下一个机会？加入【姓赵不宣VIP888】每天盘前布局+实盘直播跟单\nhttps://app.binance.com/uni-qr/C4esKaLh',
+    '📌 进来的人，每晚21:00直播里提前知道——加入【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',
+    '🎯 下一个结构出来，VIP群第一时间推送——【姓赵不宣VIP888】等你\nhttps://app.binance.com/uni-qr/C4esKaLh',
+    '⚡ 机会不等人。进【姓赵不宣VIP888】，实盘布局提前到位\nhttps://app.binance.com/uni-qr/C4esKaLh',
+    '💡 看懂了但没赚到钱，是因为你不在直播间——【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',
+    '🔥 下单前看一遍直播间，止损会少很多——【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',
+    '📊 每天梵天系统信号+实盘解读，进【姓赵不宣VIP888】不用自己猜\nhttps://app.binance.com/uni-qr/C4esKaLh',
+    '✅ 知道方向是第一步，知道在哪里进才是关键——VIP群每天告诉你\nhttps://app.binance.com/uni-qr/C4esKaLh \n【姓赵不宣VIP888】',
+    '🚀 今天这个位置，VIP群昨晚就说了——【姓赵不宣VIP888】加入等你\nhttps://app.binance.com/uni-qr/C4esKaLh',
+    '💰 合约真正赚钱靠的不是运气，靠的是系统——进来感受梵天\nhttps://app.binance.com/uni-qr/C4esKaLh \n【姓赵不宣VIP888】',
+    '👀 这种信号每周出现2~3次，错过一次就是白等——进VIP群第一时间收到\nhttps://app.binance.com/uni-qr/C4esKaLh',
+    '🏆 VIP群不卖课，只做实盘——【姓赵不宣VIP888】每天跟着系统走\nhttps://app.binance.com/uni-qr/C4esKaLh',
+    '⭐ 进来看看值不值，不满意随时退——【姓赵不宣VIP888】实盘说话\nhttps://app.binance.com/uni-qr/C4esKaLh',
+    '🎪 市场永远有机会，关键是你在不在正确的位置——VIP群等你\nhttps://app.binance.com/uni-qr/C4esKaLh',
+    '🔑 结构+流动性+方向，三合一才是高胜率——【姓赵不宣VIP888】每天拆解\nhttps://app.binance.com/uni-qr/C4esKaLh',
+]
+
+def _get_vip_cta() -> str:
+    """按小时轮转VIP CTA，同一天不同时段自然变化"""
+    import time as _t
+    idx = int(_t.time() // 7200) % len(VIP_CTA_POOL)  # 每2小时换一条
+    return VIP_CTA_POOL[idx]
 AI_WATERMARK = ''  # [2026-10-03 苏摩111] 禁止出现AI生成水印
 
 # 互动钩子库
@@ -590,8 +615,29 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         for _vl in _voice_lines:
             lines.append(_vl)
 
+    # [2026-11-28 苏摩111] 结尾升级：情绪钉子 + VIP引流CTA轮转
+    # 诊断根因：结尾只有签名，无号召力，读者看完就滑走
+    # 修复：「结论金句」→ VIP引流 → 互动CTA → 签名
+    import random as _rnd_e
+    _CLOSER_NAILS = [
+        '提前知道的人，和事后看的人，结果完全不同。',
+        '等的人往往赢最多——但等的前提是知道在等什么。',
+        '这种结构每周出现2~3次，错过一次等下一次——但要先进对的圈子。',
+        '行情不等人。今天看懂了，明天还是会错过——除非你在直播间里。',
+        '合约真正赚钱靠的不是运气，靠的是你比别人早知道在哪里。',
+        '下一个这样的位置，VIP群里提前推送。',
+        '系统说了，我说了，剩下的看你在不在。',
+    ]
+    _nail = _rnd_e.choice(_CLOSER_NAILS)
+    _vip_cta = _get_vip_cta()
+
     lines.extend([
         AI_WATERMARK,
+        '',
+        _nail,
+        '',
+        _vip_cta,
+        '',
         LIVE_CTA,
         f'{BRAND_SUFFIX}',
         f'',

@@ -375,12 +375,37 @@ def run(dry_run=False):
     ]
 
     # 根据体制生成操作建议段
+    # [2026-11-28 苏摩111] 操作建议补全：每种场景都有实质内容，消灭空白
+    import random as _rnd_v
     if btc_bias == 'SHORT' and eth_bias == 'SHORT':
-        action = '今天两个盘子都偏空。\n策略: 等反弹到止损墙附近收阴确认再看空，不追跌。\n止损放结构失效位，不是整数关口。'
+        action = (f'今天两个盘子都偏空。\n'
+                  f'策略：等反弹到止损墙附近收阴确认再看空，不追跌。\n'
+                  f'BTC止损墙${btc_wall:,.0f}是第一目标反弹位，ETH止损墙${eth_wall:,.2f}是参考。\n'
+                  f'止损放结构失效位——比进场价高2%以内。')
     elif btc_bias == 'LONG' and eth_bias == 'LONG':
-        action = '今天两个盘子都偏多。\n策略: 等回踩支撑池收阳确认再看多，不追高。\n真正的多单机会在回调，不在追涨。'
+        action = (f'今天两个盘子都偏多。\n'
+                  f'策略：等回踩支撑池收阳确认再看多，不追高。\n'
+                  f'BTC支撑池${btc_pool:,.0f}是回踩买点，ETH支撑池${eth_pool:,.2f}同步关注。\n'
+                  f'真正的多单机会在回调，不在追涨。')
+    elif btc_bias in ('SHORT','LONG') or eth_bias in ('SHORT','LONG'):
+        # 单边有信号
+        _sig_sym = 'BTC' if btc_bias in ('SHORT','LONG') else 'ETH'
+        _sig_dir = '空' if (btc_bias=='SHORT' or eth_bias=='SHORT') else '多'
+        _sig_wall = btc_wall if _sig_sym=='BTC' else eth_wall
+        _sig_pool = btc_pool if _sig_sym=='BTC' else eth_pool
+        action = (f'今天{_sig_sym}方向明确，另一边观望。\n'
+                  f'{_sig_sym}策略：{"等反弹到${:,.0f}止损墙附近确认".format(_sig_wall) if _sig_dir=="空" else "等回踩${:,.0f}支撑池确认".format(_sig_pool)}再入场。\n'
+                  f'只做方向清晰那一边，分歧盘面里两边都做是亏钱的开始。')
     else:
-        action = '今天两个盘子方向分歧，等方向明确再入场。\n分歧行情里强行入场，盈亏比天然吃亏。\n等哪个先出结构就跟哪个。'
+        # 双观望/等待——最常见但之前是空白的场景
+        _wait_actions = [
+            f'今天没有高确定性信号，空仓等待。\nBTC守${{btc_pool:,.0f}}看多，破${{btc_wall:,.0f}}看空；ETH同步参考。\n区间里做单盈亏比天然不占优——等边界突破再说。',
+            f'系统今天没给入场条件，不是没机会，是机会还没到位。\nBTC${{btc_wall:,.0f}}是上方阻力，${{btc_pool:,.0f}}是下方支撑。\n等哪个先破，跟哪个方向——不猜中间位置。',
+            f'今天两个盘子都在等方向，我也在等。\n空仓=最好的仓位，直到BTC突破${{btc_wall:,.0f}}或跌穿${{btc_pool:,.0f}}。\n等的过程很无聊，但比乱动亏钱强。',
+        ]
+        import time as _tv
+        action = _wait_actions[int(_tv.time()//3600) % len(_wait_actions)]
+        action = action.format(btc_pool=btc_pool, btc_wall=btc_wall)
 
     content_lines += [
         '【今日操作建议】',
@@ -392,11 +417,26 @@ def run(dry_run=False):
             '止损墙和支撑池，你觉得先触发哪个？评论投票',
         ]),
         '',
+        # [2026-11-28 苏摩111] 结尾加VIP引流（之前完全没有号召力）
+        _get_vip_cta() if False else None,  # placeholder
+    ]
+    # VIP引流轮转
+    import time as _tv2, sys as _sv2, random as _rv2
+    _V_VIP = [
+        '👇 想第一时间知道下一个机会？加入【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',
+        '📌 每天盘前布局+实盘直播——进【姓赵不宣VIP888】不用自己猜\nhttps://app.binance.com/uni-qr/C4esKaLh',
+        '🎯 结构出来之前VIP群先知道——【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',
+    ]
+    _vip_line = _V_VIP[int(_tv2.time()//7200) % len(_V_VIP)]
+    content_lines.pop()  # 移除placeholder
+    content_lines.extend([
+        _vip_line,
+        '',
         '关注我，每晚21:00直播+SMC教学',
         '',
         '🌿 姓赵不宣 | 仅供参考',
         '$BTC $ETH #BTC #ETH #合约交易 #永续合约',
-    ]
+    ])
     caption = '\n'.join(content_lines)
 
     # 去重

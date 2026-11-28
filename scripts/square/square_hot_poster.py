@@ -1053,11 +1053,28 @@ def build_pump_alert() -> str:
                     p = float(t['lastPrice'])
                     p_str = f'{p:,.0f}' if p > 100 else f'{p:.4f}'
                     mini_lines.append(f'  {s}  {p_str}U  {chg:+.1f}%')
+            # [2026-11-28 苏摩111] 结尾升级：套路句→轮转金句+VIP引流
+            import random as _rnd_ms, time as _t_ms
+            _MS_CLOSERS = [
+                '大方向没确认前，轻仓等信号是最贵的操作——也是最对的操作。',
+                '震荡盘里做单最贵，空仓观望最难——但这才是正确的选择。',
+                '等的不是机会，是确定性。高确定性出来之前，仓位越轻越好。',
+                '今天的横盘是在给方向选择积累势能——耐心等，不要抢。',
+                '没有方向不是坏事，是在告诉你：现在不是时候。',
+                '区间里做单，盈亏比天然不占优——等突破确认再动。',
+            ]
+            _MS_VIP = [
+                '\n👇 每天实盘布局提前知道，加入【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',
+                '\n📌 方向出来的时候，VIP群第一时间推送——【姓赵不宣VIP888】\nhttps://app.binance.com/uni-qr/C4esKaLh',
+                '\n🎯 进【姓赵不宣VIP888】，系统信号实时跟——不用自己猜\nhttps://app.binance.com/uni-qr/C4esKaLh',
+            ]
+            _closer = _MS_CLOSERS[int(_t_ms.time()//3600) % len(_MS_CLOSERS)]
+            _vip = _MS_VIP[int(_t_ms.time()//7200) % len(_MS_VIP)]
             mini_lines.extend(['',
-                '市场处于震荡消化阶段，等待方向信号出现。',
-                '波动率收缩通常意味着主力在蒸积能量，等一个方向就会出来。',
+                _closer,
+                _vip,
                 '',
-                '你现在是空仓等机会还是持仓扭着？',
+                '你现在是空仓等机会还是持仓扛着？',
                 '',
                 '#BTC #合约交易 #加密货币'])
             return '\n'.join(mini_lines)
@@ -1419,7 +1436,9 @@ def post_to_square(content: str, dry_run: bool = False) -> bool:
                 _pjt(_msg_t + '\n预览: ' + content[:150], priority='P1')
             except Exception: pass
             return False
-        _ip_ok, _violations, _warnings = check_zhao_ip(content)
+        # [2026-11-27 苏摩111] hot_poster类型传入，豁免data_list编号规则
+        _post_type_hp = getattr(__import__('sys'), '_hp_post_type', 'hot_poster')
+        _ip_ok, _violations, _warnings = check_zhao_ip(content, post_type=_post_type_hp)
         if not _ip_ok:
             _msg_i = f'🛡️ [hot_poster口味拦截] {_violations[0]}'
             print(_msg_i, file=sys.stderr)
@@ -1518,6 +1537,8 @@ def main():
             print(f'[poster] 随机延迟 {delay:.0f}秒')
         time.sleep(delay)
 
+    # [2026-11-27 苏摩111] 传post_type给guard，豁免data_list编号规则
+    import sys as _sys_hp; _sys_hp._hp_post_type = args.type
     if args.type == 'edu':
         content = build_education(args.edu_id)
     else:

@@ -138,6 +138,8 @@ FR {fr:.4f}%  |  散户多头 {lsr_l:.0f}%
 
 关注我，每晚21:00直播+SMC教学
 🌿 姓赵不宣 | 仅供参考
+👇 每天实盘布局+系统信号——加入【姓赵不宣VIP888】
+https://app.binance.com/uni-qr/C4esKaLh
 $BTC $ETH #BTC #ETH #合约交易 #永续合约"""
 
     return content
