@@ -1063,7 +1063,6 @@ def main():
                         _oi1h_chg = (_oi_now - _oi_1h_ago) / _oi_now * 100
                         _oi4h_chg = (_oi_now - _oi_4h_ago) / _oi_now * 100
                         _state_copy['oi_1h_chg'] = round(_oi1h_chg, 4)
-                        _state_copy['oi_4h_chg'] = round(_oi4h_chg, 4)
                         _oi_dir = str(_state_copy.get('oi_direction', '') or '')
                         if _oi4h_chg != 0:
                             _oi_rate = abs(_oi1h_chg) / (abs(_oi4h_chg) + 1e-9)
@@ -1080,6 +1079,13 @@ def main():
                                 _state_copy['oi_direction'] = 'DE_LEV'
                             else:
                                 _state_copy.setdefault('oi_direction', 'NEUTRAL')
+                                # [P0 2026-11-28 苏摩111] Fix3: oi_momentum推断写入
+                                # 根因: state有oi_1h_chg但无oi_momentum→N4永远NEUTRAL，刀2字符串扩充从未触发
+                                if _oi1h_chg < -0.5:   _state_copy['oi_momentum'] = 'LONG_UNWIND'
+                                elif _oi1h_chg > 0.5:  _state_copy['oi_momentum'] = 'LONG_BUILD'
+                                elif _oi1h_chg < -0.2: _state_copy['oi_momentum'] = 'DECREASING'
+                                elif _oi1h_chg > 0.2:  _state_copy['oi_momentum'] = 'INCREASING'
+                                else:                  _state_copy['oi_momentum'] = 'NEUTRAL'
             except Exception: pass
 
             # [P0-A 2026-11-18 苏摩111] 近期预判信号计算 — 梵天预判型升级
@@ -1548,6 +1554,13 @@ def main():
                         _state_copy['lsr_signal'] = 'SHORT'
                     else:
                         _state_copy['lsr_signal'] = 'NEUTRAL'
+                    # [P0 2026-11-28 苏摩111] Fix5: lsr_long_pct/long_short_ratio补写
+                    # 根因: state无long_short_ratio字段→N3读到不存在→永远用默认值50%
+                    _lsr_retail_raw = float(_state_copy.get('lsr_retail', 0) or _state_copy.get('lsr', 0) or 0)
+                    if _lsr_retail_raw > 0:
+                        _state_copy['lsr_long_pct'] = _lsr_retail_raw
+                        # long_short_ratio = 散户多头%（N3直接可读，不再是比值）
+                        _state_copy['long_short_ratio'] = _lsr_retail_raw
                 except Exception as _p3_warn_e:
                     _WARN_LEDGER[_sym if "_sym" in dir() else "?"] = _WARN_LEDGER.get(_sym if "_sym" in dir() else "?", {})  # noqa
                 # Taker信号（复用已有taker字段）

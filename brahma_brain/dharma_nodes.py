@@ -49,12 +49,16 @@ def evaluate_nodes(ms: dict, signal_dir: str, fg: int = 50) -> dict:
         elif not is_long and regime in ('BEAR_TREND', 'BEAR_EARLY', 'CHOP_MID'):
             if regime == 'CHOP_MID':
                 _rsi_1h_n1 = float((ms.get('momentum') or {}).get('rsi_1h', 50) or 50)
-                # CHOP体制做空：只有RSI_1H>55才通过（超买区/中位偏高）
+                # [P1 2026-11-28 苏摩111] 刀6优化: CHOP空单三档
+                # 超卖(<35)禁 / 中性(35~55)条件通(需score≥120) / 超买(>55)直通
                 if _rsi_1h_n1 > 55:
                     n1 = True
-                    details.append(f'N1_CHOP_RSI过关({_rsi_1h_n1:.0f}>55)')
+                    details.append(f'N1_CHOP_RSI过关({_rsi_1h_n1:.0f}>55 超买直通)')
+                elif _rsi_1h_n1 >= 35:
+                    n1 = True  # 允许，外部score≥120保护
+                    details.append(f'N1_CHOP_SHORT_中性({_rsi_1h_n1:.0f}=35~55 需score≥120)')
                 else:
-                    details.append(f'N1✗_CHOP_RSI拦截({_rsi_1h_n1:.0f}≤55禁止做空)')
+                    details.append(f'N1✗_CHOP_超卖禁空({_rsi_1h_n1:.0f}<35)')
             else:
                 n1 = True
         if n1 and not any('N1' in d for d in details):
@@ -67,7 +71,11 @@ def evaluate_nodes(ms: dict, signal_dir: str, fg: int = 50) -> dict:
 
         # ── N2: 资金费率方向 ────────────────────────────────────────
         try:
-            fr = ms['sentiment']['funding_rate']
+            # [P0 2026-11-28 苏摩111] Fix2: funding_rate字段名适配
+            # 根因: state写fr字段，N2读funding_rate=不存在→永远中性
+            fr = (ms['sentiment'].get('funding_rate')
+                  or ms.get('fr') or ms.get('funding')
+                  or ms['sentiment'].get('fr') or 0.0)
             # 正费率 → 多头付空头，空头有利；负费率 → 空头付多头，多头有利
             n2 = (is_long and fr < 0.0005) or (not is_long and fr > -0.0005)
             if n2:
@@ -80,7 +88,11 @@ def evaluate_nodes(ms: dict, signal_dir: str, fg: int = 50) -> dict:
 
         # ── N3: 多空比 ──────────────────────────────────────────────
         try:
-            lsr = ms['sentiment']['long_short_ratio']
+            # [P0 2026-11-28 苏摩111] Fix1: LSR字段名适配
+            # 根因: state写lsr/lsr_retail，N3读long_short_ratio=不存在→永远用默认值
+            lsr = (ms['sentiment'].get('long_short_ratio')
+                   or ms.get('lsr_retail') or ms.get('lsr')
+                   or ms['sentiment'].get('lsr') or 1.5)
             # LSR>1 → 多头偏多；做多时 LSR 不能过高（拥挤）
             if is_long:
                 n3 = 0.8 <= lsr <= 2.0
