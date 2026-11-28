@@ -314,10 +314,31 @@ def main():
                         _hm = _jl.loads(_hm_f.read_text())
                         _ns = float(_hm.get('nearest_short_liq', 0) or 0)
                         _nl = float(_hm.get('nearest_long_liq', 0) or 0)
+                        # [P0 2026-11-28 苏摩111] list格式heatmap解析
+                        # 根因: 文件是list格式，nearest_short/long_liq=None → 清算数据全量缺失
+                        # 修复: 从list实时计算最近上方空头/下方多头清算位
+                        if _ns == 0 or _nl == 0:
+                            try:
+                                _hm_list = _hm.get('heatmap', [])
+                                _px_hm = float(_hm.get('current_px', 0) or 0)
+                                if isinstance(_hm_list, list) and _px_hm > 0:
+                                    _above = sorted(
+                                        [(e['price'], e['short_oi']) for e in _hm_list
+                                         if e.get('price',0)>_px_hm and e.get('short_oi',0)>0],
+                                        key=lambda x: x[0])
+                                    _below = sorted(
+                                        [(e['price'], e['long_oi']) for e in _hm_list
+                                         if e.get('price',0)<_px_hm and e.get('long_oi',0)>0],
+                                        key=lambda x: -x[0])
+                                    if _above and _ns == 0: _ns = _above[0][0]
+                                    if _below and _nl == 0: _nl = _below[0][0]
+                            except Exception: pass
                         if _ns > 0 and not cleaned.get('liq_short'):
                             cleaned['liq_short'] = _ns
+                            cleaned['liq_up'] = _ns  # [P0 2026-11-28] 同步liq_up
                         if _nl > 0 and not cleaned.get('liq_long'):
                             cleaned['liq_long'] = _nl
+                            cleaned['liq_dn'] = _nl  # [P0 2026-11-28] 同步liq_dn
                 except Exception as _e:
                     pass
             # fvg_consensus [FIX P1-① 2026-11-18 苏摩111] 加权共识评分
