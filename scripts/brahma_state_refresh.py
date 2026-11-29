@@ -2278,11 +2278,31 @@ def _inject_gex_to_state():
                         _hm = _j.loads(_hm_f.read_text())
                         _ns = float(_hm.get('nearest_short_liq', 0) or 0)
                         _nl = float(_hm.get('nearest_long_liq', 0) or 0)
-                        _cur = float(_hm.get('price', 0) or 0)
+                        # [P0 2026-11-29 苏摩111] rt_inject层也需要list格式解析
+                        # 根因: 同一个bug在两处——cleaned层和rt_inject层都只读dict字段
+                        # 修复: 两处都加list解析，彻底根治
+                        if _ns == 0 or _nl == 0:
+                            try:
+                                _hm_list2 = _hm.get('heatmap', [])
+                                _px_hm2 = float(_hm.get('current_px', 0) or 0)
+                                if isinstance(_hm_list2, list) and _px_hm2 > 0:
+                                    _ab2 = sorted(
+                                        [(e['price'],e['short_oi']) for e in _hm_list2
+                                         if e.get('price',0)>_px_hm2 and e.get('short_oi',0)>0],
+                                        key=lambda x:x[0])
+                                    _bw2 = sorted(
+                                        [(e['price'],e['long_oi']) for e in _hm_list2
+                                         if e.get('price',0)<_px_hm2 and e.get('long_oi',0)>0],
+                                        key=lambda x:-x[0])
+                                    if _ab2 and _ns == 0: _ns = _ab2[0][0]
+                                    if _bw2 and _nl == 0: _nl = _bw2[0][0]
+                            except Exception: pass
                         if _ns > 0:
                             state['liq_short'] = _ns
+                            state['liq_up']    = _ns  # [P0] 同步liq_up
                         if _nl > 0:
                             state['liq_long'] = _nl
+                            state['liq_dn']   = _nl  # [P0] 同步liq_dn
                         # 同步写入short_liq_map杠杆分档
                         _slm = _hm.get('short_liq_map', {})
                         _llm = _hm.get('long_liq_map', {})
