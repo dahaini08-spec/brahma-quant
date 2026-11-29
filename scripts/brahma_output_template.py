@@ -54,6 +54,14 @@ def _build_liq_map(sym: str, price: float, liq_s: float, liq_l: float, d: dict) 
         # 3 
         nearest_s = lm.get('nearest_short_liq', liq_s)
         nearest_l = lm.get('nearest_long_liq', liq_l)
+        # [Fix P0-7 2026-11-29 苏摩111]
+        _hml3 = lm.get('heatmap', [])
+        if (not nearest_s or float(nearest_s or 0) <= price) and _hml3:
+            _ab3 = sorted([(e['price'],e.get('short_oi',0)) for e in _hml3 if e.get('price',0)>price and e.get('short_oi',0)>0], key=lambda x:x[0])
+            if _ab3: nearest_s = _ab3[0][0]
+        if (not nearest_l or float(nearest_l or 0) >= price) and _hml3:
+            _bw3 = sorted([(e['price'],e.get('long_oi',0)) for e in _hml3 if e.get('price',0)<price and e.get('long_oi',0)>0], key=lambda x:-x[0])
+            if _bw3: nearest_l = _bw3[0][0]
         bull_score = lm.get('liq_bull_score', 5)
         bear_score = lm.get('liq_bear_score', 5)
         bias = '🔴 空头清算更近，偏利空' if nearest_s < price*(1.03) else ('🟢 多头清算更近，偏利多' if nearest_l > price*0.97 else '⚖️ 双向均衡')
@@ -425,6 +433,22 @@ def format_full_report(sym: str, d: dict) -> str:
     if not d.get('sl') or float(d.get('sl') or 0) == 0:
         if _sig_dir == 'SHORT':
             d['sl'] = round(_p_now + _atr1h * 1.5, 1)   # 空单SL在上方
+    # [Fix P0-6 2026-11-29 苏摩111] SHORT SL方向验证：SL必须 > entry_hi
+    _sl_now = float(d.get('sl', 0) or 0)
+    _e_hi_now = float(d.get('entry_hi', 0) or d.get('entry_lo', 0) or 0)
+    _e_lo_now = float(d.get('entry_lo', 0) or 0)
+    if _sig_dir == 'SHORT' and _sl_now > 0 and _e_hi_now > 0 and _sl_now <= _e_hi_now:
+        # SL在入场区下方或等于，重算为swing_high + 1.5×ATR
+        _swh_fix = float(d.get('swing_high', 0) or 0)
+        if _swh_fix > _e_hi_now:
+            d['sl'] = round(_swh_fix + max(_atr1h * 1.5, float(d.get('atr_4h', _atr1h*2) or _atr1h*2) * 1.5), 1)
+        else:
+            d['sl'] = round(_e_hi_now + _atr1h * 1.5, 1)
+    if _sig_dir == 'LONG' and _sl_now > 0 and _e_lo_now > 0 and _sl_now >= _e_lo_now:
+        # SL在入场区上方或等于，重算为entry_lo - 1.5×ATR
+        d['sl'] = round(_e_lo_now - _atr1h * 1.5, 1)
+    if not d.get('tp') or float(d.get('tp') or 0) == 0:
+        if _sig_dir == 'SHORT':
             # SHORT TP: 优先用liq_long，要求TP至少在入场价下方2×ATR，否则用5%目标
             _tp_short = _liq_long_raw if (_liq_long_raw and _liq_long_raw < _p_now - _atr1h * 2) else round(_p_now * 0.95, 1)
             _tp_val = _tp_short
@@ -758,6 +782,7 @@ def format_full_report(sym: str, d: dict) -> str:
                    f' | WR={wr_est:.2f} {_wr_stars}(n={_n_trades})')
     else:
         ev_str = '—'
+        ev_val = 0.0  # [Fix P0-X 2026-11-29 苏摩111]
 
     lines = [
         # [预判系统 2026-10-11 苏摩111封印] 第一块永远是主力预判
