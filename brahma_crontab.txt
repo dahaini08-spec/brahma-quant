@@ -274,8 +274,8 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [2.0合并删除] 5 3 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/drift_checker.py >> logs/drift_checker.log 2>&1
 
 # [9.26苏摩111 P0-2] state_refresh挂回调度（entry SSOT，错开07,37/08,38/12,42/30 1|9）
-13 * * * * cd /root/.openclaw/workspace/trading-system && BRAHMA_NO_LLM=1 timeout 240 python3 scripts/brahma_state_refresh.py >> logs/state_refresh.log 2>&1  # [优化: 每30min→每1h, BRAHMA_NO_LLM防卡死]
-7 * * * * cd /root/.openclaw/workspace/trading-system && BRAHMA_NO_LLM=1 timeout 90 python3 scripts/brahma_state_refresh.py --symbols BTC ETH --no-push >> logs/state_refresh.log 2>&1  # [hourly保障 2026-11-10 苏摩111]
+13 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_sr.lock bash -c 'BRAHMA_NO_LLM=1 timeout 240 python3 scripts/brahma_state_refresh.py >> logs/state_refresh.log 2>&1  # [优化: 每30min→每1h, BRAHMA_NO_LLM防卡死]'
+7 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_sr.lock bash -c 'BRAHMA_NO_LLM=1 timeout 90 python3 scripts/brahma_state_refresh.py --symbols BTC ETH --no-push >> logs/state_refresh.log 2>&1  # [hourly保障 2026-11-10 苏摩111]'
 
 # [梵天2.0 T2 A/B对照盘 2026-09-27 苏摩111] 影子分歧报告+回放CI（每日23:50北京=15:50UTC复盘前）
 # 50 15 * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/divergence_report.py >> logs/t2_divergence.log 2>&1
@@ -355,7 +355,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # L2深度: 每30分钟，含方仓匹配，有信号推送
 # [降频 2026-10-28 苏摩111] 30min版42_monitor删除（15min版已覆盖） --mode signal >> logs/monitor_42.log 2>&1
 # [封印 2026-10-20 苏摩111] ①state_refresh两档刷新：43分=轻量（只GEX价格），13分=完整（含fangcang）
-23,43 * * * * cd /root/.openclaw/workspace/trading-system && BRAHMA_NO_LLM=1 timeout 60 python3 -c "import sys; sys.path.insert(0,'scripts'); sys.path.insert(0,'brahma_brain'); from brahma_state_refresh import _inject_gex_to_state; _inject_gex_to_state(); print('[quick_refresh] GEX done')" >> logs/state_refresh.log 2>&1  # [FIX 2026-11-18] +20min快速刷新
+23,43 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_sr.lock bash -c 'BRAHMA_NO_LLM=1 timeout 60 python3 -c "import sys; sys.path.insert(0,'scripts'); sys.path.insert(0,'brahma_brain'); from brahma_state_refresh import _inject_gex_to_state; _inject_gex_to_state(); print('[quick_refresh] GEX done')" >> logs/state_refresh.log 2>&1  # [FIX 2026-11-18] +20min快速刷新'
 # prediction_settler — 梵天3.0预测结算 [封印 2026-10-26 苏摩111]
 # 每4H:17分运行，检查OPEN预测，对照实时价格结算，自动写入方仓
 # [TRIM 2026-11-15 苏摩111 精简至35任务] 17 */4 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/prediction_settler.py --quiet >> logs/prediction_settler.log 2>&1

@@ -3540,6 +3540,21 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
     except Exception as _ce2:
         pass  # council接入失败静默降级，不影响主流程
 
+    # [P1-② 2026-11-29 苏摩111] 信号反馈回路：写入consecutive_wait/signal_dir到state
+    # 根因: 每次分析对上次结论完全无记忆，连续WAIT无法感知信号退化
+    # 修复: 写入历史字段，下次分析/推送可感知累积状态
+    try:
+        _prev_wait = int(d['bs'].get('consecutive_wait', 0) or 0)
+        d['bs']['consecutive_wait']     = _prev_wait + 1 if final_action == 'WAIT' else 0
+        d['bs']['signal_dir']           = final_direction if final_direction not in ('NONE','') else d['bs'].get('signal_dir','NONE')
+        d['bs']['last_action']          = final_action
+        d['bs']['last_council_verdict'] = council.get('verdict','N/A') if isinstance(council,dict) else 'N/A'
+        d['bs']['last_confidence']      = final_confidence
+        _cw = d['bs']['consecutive_wait']
+        if _cw >= 10:
+            print(f'[信号反馈] ⚠️ {sym}连续{_cw}次WAIT，建议人工审查信号退化')
+    except Exception: pass
+
     # ══ Phase 3修复 2026-09-18 苏摩111: 注入trader_brain方向到d ══
     # 让step10_vip能读到trader_brain的真实方向，不再各算各的
     d['_trader_brain_direction'] = final_direction
