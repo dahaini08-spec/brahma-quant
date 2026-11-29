@@ -595,6 +595,19 @@ def main():
             print(f"\n{'━'*52}")
             print(f"  {r['sym']} {fp(r['px'],2)}  {NOW}  aa={r['aa_age_h']:.1f}h")
             print(f"{'━'*52}")
+            # [P0 2026-11-29 苏摩111] full_reports无BTC/ETH时，从state实时生成完整格式
+            # 根因: cron跑EVAA/BULLA → full_reports无BTC/ETH → 兜底6行摘要（错误）
+            # 修复: 优先full_reports，无则从brahma_output_template实时生成
+            if not (_fr2 and len(_fr2) > 500):
+                try:
+                    import sys as _rasy; _rasy.path.insert(0, str(_dp(__file__).parent))
+                    from brahma_output_template import format_full_report as _fmt_ra
+                    _sp_ra = _dp(__file__).parent.parent / 'data' / f'brahma_state_{r["sym"].lower()}.json'
+                    if _sp_ra.exists():
+                        _sd_ra = _dj.loads(_sp_ra.read_text())
+                        _fr2 = _fmt_ra(r['sym'], _sd_ra)
+                except Exception as _era:
+                    pass  # 生成失败继续走摘要兜底
             if _fr2 and len(_fr2) > 500:
                 # 输出full_report完整内容（D0~D12+三方裁决）
                 print(_fr2)
