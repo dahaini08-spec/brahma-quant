@@ -209,8 +209,25 @@ def format_full_report(sym: str, d: dict) -> str:
 
     # ── [强制第一块] 主力预判（预判系统核心宪法 2026-10-11 苏摩111封印）──
     # 分析第一行永远是主力预判，不是体制确认
-    _liq_s_pre = d.get('liq_short', 0.0)
-    _liq_l_pre = d.get('liq_long', 0.0)
+    _liq_s_pre = float(d.get('liq_short', 0) or d.get('liq_up', 0) or 0)
+    _liq_l_pre = float(d.get('liq_long',  0) or d.get('liq_dn', 0) or 0)
+    # [P0 2026-11-29 苏摩111] liq=0时从liq_heatmap文件实时读取
+    if _liq_s_pre == 0 or _liq_l_pre == 0:
+        try:
+            import json as _lj, pathlib as _lp
+            _lhf = _lp.Path(__file__).parent.parent / 'data' / f'liq_heatmap_{sym.lower()}usdt.json'
+            if _lhf.exists():
+                _lhd = _lj.loads(_lhf.read_text())
+                _lpx = float(_lhd.get('current_px',0) or _lhd.get('price',0) or 0)
+                _lhm = _lhd.get('heatmap', [])
+                if isinstance(_lhm, list) and _lpx > 0:
+                    _lab = sorted([(e['price'],e.get('short_oi',0)) for e in _lhm
+                                   if e.get('price',0)>_lpx and e.get('short_oi',0)>0], key=lambda x:x[0])
+                    _lbw = sorted([(e['price'],e.get('long_oi',0)) for e in _lhm
+                                   if e.get('price',0)<_lpx and e.get('long_oi',0)>0], key=lambda x:-x[0])
+                    if _lab and _liq_s_pre == 0: _liq_s_pre = _lab[0][0]
+                    if _lbw and _liq_l_pre == 0: _liq_l_pre = _lbw[0][0]
+        except Exception: pass
     _cvd_pre   = float(d.get('cvd_1h', 0) or 0)
     _lsr_pre   = float(d.get('lsr_retail', 0) or 0)
     _gex_zf    = float(d.get('gex_zero_flip', 0) or 0)
@@ -383,8 +400,28 @@ def format_full_report(sym: str, d: dict) -> str:
     _p_now = float(d.get('price', 0) or 0)
     _atr1h = float(d.get('atr_1h', 500) or 500)
     _sig_dir = d.get('direction', d.get('signal_dir', 'LONG'))
-    _liq_short_raw = float(d.get('liq_short', 0) or 0)
-    _liq_long_raw  = float(d.get('liq_long', 0) or 0)
+    _liq_short_raw = float(d.get('liq_short', 0) or d.get('liq_up', 0) or 0)
+    _liq_long_raw  = float(d.get('liq_long',  0) or d.get('liq_dn', 0) or 0)
+    # [P0 2026-11-29 苏摩111] liq=0时从liq_heatmap实时兜底（统一入口）
+    if _liq_short_raw == 0 or _liq_long_raw == 0:
+        try:
+            import json as _lj2, pathlib as _lp2
+            _lhf2 = _lp2.Path(__file__).parent.parent / 'data' / f'liq_heatmap_{sym.lower()}usdt.json'
+            if _lhf2.exists():
+                _lhd2 = _lj2.loads(_lhf2.read_text())
+                _lpx2 = float(_lhd2.get('current_px',0) or _lhd2.get('price',0) or 0)
+                _lhm2 = _lhd2.get('heatmap', [])
+                if isinstance(_lhm2, list) and _lpx2 > 0:
+                    _lab2 = sorted([(e['price'],e.get('short_oi',0)) for e in _lhm2
+                                    if e.get('price',0)>_lpx2 and e.get('short_oi',0)>0], key=lambda x:x[0])
+                    _lbw2 = sorted([(e['price'],e.get('long_oi',0)) for e in _lhm2
+                                    if e.get('price',0)<_lpx2 and e.get('long_oi',0)>0], key=lambda x:-x[0])
+                    if _lab2 and _liq_short_raw == 0: _liq_short_raw = _lab2[0][0]
+                    if _lbw2 and _liq_long_raw == 0:  _liq_long_raw  = _lbw2[0][0]
+                    # 同步到 _liq_s_pre/_liq_l_pre
+                    if _liq_s_pre == 0: _liq_s_pre = _liq_short_raw
+                    if _liq_l_pre == 0: _liq_l_pre = _liq_long_raw
+        except Exception: pass
     if not d.get('sl') or float(d.get('sl') or 0) == 0:
         if _sig_dir == 'SHORT':
             d['sl'] = round(_p_now + _atr1h * 1.5, 1)   # 空单SL在上方
@@ -415,12 +452,8 @@ def format_full_report(sym: str, d: dict) -> str:
     # 2. extra.liq_snap.liq_short_5pct (liq_heatmap写入)
     # 3. extra.liq_snap.hl_liq_50x_short (备用)
     _liq_snap  = (d.get('extra') or {}).get('liq_snap') or {}
-    liq_s      = d.get('liq_short', 0.0) or \
-                 _liq_snap.get('liq_short_5pct', 0.0) or \
-                 _liq_snap.get('hl_liq_50x_short', 0.0)
-    liq_l      = d.get('liq_long', 0.0) or \
-                 _liq_snap.get('liq_long_5pct', 0.0) or \
-                 _liq_snap.get('hl_liq_50x_long', 0.0)
+    liq_s      = d.get('liq_short', 0.0) or                  _liq_snap.get('liq_short_5pct', 0.0) or                  _liq_snap.get('hl_liq_50x_short', 0.0) or                  _liq_short_raw  # [P0 2026-11-29] 兜底使用实时计算值
+    liq_l      = d.get('liq_long', 0.0) or                  _liq_snap.get('liq_long_5pct', 0.0) or                  _liq_snap.get('hl_liq_50x_long', 0.0) or                  _liq_long_raw   # [P0 2026-11-29] 兜底
     liq_s2     = d.get('liq_short2', 0.0)
     liq_l2     = d.get('liq_long2',  0.0)
     dist_s_pct = (liq_s - p) / p * 100 if liq_s > p else 0
