@@ -314,13 +314,13 @@ def main():
                         _hm = _jl.loads(_hm_f.read_text())
                         _ns = float(_hm.get('nearest_short_liq', 0) or 0)
                         _nl = float(_hm.get('nearest_long_liq', 0) or 0)
-                        # [P0 2026-11-28 苏摩111] list格式heatmap解析
-                        # 根因: 文件是list格式，nearest_short/long_liq=None → 清算数据全量缺失
-                        # 修复: 从list实时计算最近上方空头/下方多头清算位
+                        # [差距三 2026-11-29 苏摩111] nearest_*字段有值直接用，无需list解析
+                        # 根因: 新格式文件已直接提供nearest_short/long_liq，但heatmap list为空
+                        # 修复: nearest_*有值直接用，list解析仅作fallback
                         if _ns == 0 or _nl == 0:
                             try:
                                 _hm_list = _hm.get('heatmap', [])
-                                _px_hm = float(_hm.get('current_px', 0) or 0)
+                                _px_hm = float(_hm.get('current_px', 0) or _hm.get('price', 0) or 0)  # [P0 2026-11-29] current_px/price兼容
                                 if isinstance(_hm_list, list) and _px_hm > 0:
                                     _above = sorted(
                                         [(e['price'], e['short_oi']) for e in _hm_list
@@ -2278,13 +2278,14 @@ def _inject_gex_to_state():
                         _hm = _j.loads(_hm_f.read_text())
                         _ns = float(_hm.get('nearest_short_liq', 0) or 0)
                         _nl = float(_hm.get('nearest_long_liq', 0) or 0)
-                        # [P0 2026-11-29 苏摩111] rt_inject层也需要list格式解析
+                        # [差距三 2026-11-29 苏摩111] nearest_*字段优先，list解析作fallback
+                        # 根因: 新格式文件heatmap list为空，nearest_*字段已有正确值
                         # 根因: 同一个bug在两处——cleaned层和rt_inject层都只读dict字段
                         # 修复: 两处都加list解析，彻底根治
                         if _ns == 0 or _nl == 0:
                             try:
                                 _hm_list2 = _hm.get('heatmap', [])
-                                _px_hm2 = float(_hm.get('current_px', 0) or 0)
+                                _px_hm2 = float(_hm.get('current_px', 0) or _hm.get('price', 0) or 0)  # [P0 2026-11-29] 兼容
                                 if isinstance(_hm_list2, list) and _px_hm2 > 0:
                                     _ab2 = sorted(
                                         [(e['price'],e['short_oi']) for e in _hm_list2

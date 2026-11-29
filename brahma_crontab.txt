@@ -410,8 +410,10 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [方案A 2026-11-05] Qdrant预热（每小时第5分钟，state_refresh后）
 5 * * * * cd /root/.openclaw/workspace/trading-system && python3 -c "import sys; sys.path.insert(0,"brahma_brain"); from fangcang_engine import FangcangEngine; FangcangEngine()" >> logs/fangcang_warmup.log 2>&1
 # [TRIM 2026-11-15 苏摩111 精简至35任务] */2 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/market_snapshot.py >> logs/market_snapshot.log 2>&1  # [整治降频 2026-11-10 苏摩111] 1min→2min 每分钟1次过激进
-15 */4 * * * cd /root/.openclaw/workspace/trading-system && timeout 300 python3 scripts/vol_engine.py >> logs/vol_engine.log 2>&1  # [封印 2026-11-06 苏摩111] 统一波动率引擎
-3,33 * * * * cd /root/.openclaw/workspace/trading-system && timeout 90 python3 scripts/liq_engine.py >> logs/liq_engine.log 2>&1  # [封印 2026-11-06 苏摩111] 统一清算引擎
+# [自动注释 2026-11-29] 脚本vol_engine.py不存在
+# 15 */4 * * * cd /root/.openclaw/workspace/trading-system && timeout 300 python3 scripts/vol_engine.py >> logs/vol_engine.log 2>&1
+# [自动注释 2026-11-29] 脚本liq_engine.py不存在
+# 3,33 * * * * cd /root/.openclaw/workspace/trading-system && timeout 90 python3 scripts/liq_engine.py >> logs/liq_engine.log 2>&1
 
 # [梵天360 2026-11-07 苏摩111] 每日03:00 UTC自动安全扫描
 # [TRIM 2026-11-15 苏摩111 精简至35任务] 0 3 * * * cd /root/.openclaw/workspace/trading-system && python3 brahma_360/brahma_360.py --auto >> logs/brahma_360.log 2>&1
@@ -424,7 +426,8 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [2026-11-16 苏摩111] fcc-server 自动守护（Free Claude Code LLM代理）
 */5 * * * * pgrep -x fcc-server > /dev/null || (export PATH="$PATH:/root/.local/bin" && fcc-server >> /tmp/fcc-server.log 2>&1 &)
 
-*/30 * * * * cd /root/.openclaw/workspace/trading-system && timeout 20 python3 scripts/data_freshness_guard.py >> logs/freshness_guard.log 2>&1  # [2026-11-17 苏摩111] 数据过期告警
+# [自动注释 2026-11-29] 脚本data_freshness_guard.py不存在
+# */30 * * * * cd /root/.openclaw/workspace/trading-system && timeout 20 python3 scripts/data_freshness_guard.py >> logs/freshness_guard.log 2>&1
 
 # [P0修复 2026-11-20 苏摩111] CVD/liq实时刷新 — 每20分钟，错峰:02/:22/:42
 2,22,42 * * * * cd /root/.openclaw/workspace/trading-system && timeout 25 python3 scripts/gex_cvd_refresh.py --symbols BTC ETH >> logs/gex_cvd_refresh.log 2>&1

@@ -3553,6 +3553,20 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
         _cw = d['bs']['consecutive_wait']
         if _cw >= 10:
             print(f'[信号反馈] ⚠️ {sym}连续{_cw}次WAIT，建议人工审查信号退化')
+        # [差距二修复 2026-11-29 苏摩111] 反馈字段持久化到磁盘state文件
+        # 根因: d['bs']是内存对象，session重启后丢失，需写回state_{sym}.json
+        import json as _jfb, pathlib as _pfb
+        _sf = _pfb.Path(__file__).parent.parent / 'data' / f'brahma_state_{sym.lower()}.json'
+        if _sf.exists():
+            _st = _jfb.loads(_sf.read_text())
+            _st['consecutive_wait']     = d['bs']['consecutive_wait']
+            _st['signal_dir']           = d['bs']['signal_dir']
+            _st['last_action']          = d['bs']['last_action']
+            _st['last_council_verdict'] = d['bs']['last_council_verdict']
+            _st['last_confidence']      = d['bs']['last_confidence']
+            _tmp = _sf.with_suffix('.tmp')
+            _tmp.write_text(_jfb.dumps(_st, ensure_ascii=False))
+            _tmp.replace(_sf)
     except Exception: pass
 
     # ══ Phase 3修复 2026-09-18 苏摩111: 注入trader_brain方向到d ══
