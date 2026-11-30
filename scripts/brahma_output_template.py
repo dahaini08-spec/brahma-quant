@@ -1159,7 +1159,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
                 f'——— {sym} ${p:,.1f} ———',
                 f'🔴 空单（挂单等触发）｜挂单区 ${_e_lo:,.1f}~${_e_hi:,.1f}',
                 f'止损 ${_sl:,.1f}｜目标 ${_tp1:,.1f}→${_tp2:,.1f}',
-                f'杠杆 5x｜仓位 1%',
+                f'杠杆 参考5x｜仓位 苏摩自主',
                 f'⚠️ WAIT({reg}) | 止损墙做空 RR={_rr}',
                 f'🚫 破${_sl:,.1f}作废',
                 '🌿 姓赵不宣 | 不是建议',
@@ -1181,7 +1181,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
                 f'——— {sym} ${p:,.1f} ———',
                 f'🟢 多单（条件）｜支撑池 ${_e_lo:,.1f} 接多',
                 f'止损 ${_sl:,.1f}｜目标 ${_tp1:,.1f}→${_tp2:,.1f}',
-                f'杠杆 3x｜仓位 0.5%',
+                f'杠杆 参考3x｜仓位 苏摩自主',
                 f'触发: 4H收阳+CVD转正 | ⚠️ WAIT({reg}) | RR={_rr}',
                 f'🚫 破${_sl:,.1f}作废',
                 '🌿 姓赵不宣 | 不是建议',
@@ -1314,7 +1314,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
                 if _hf_mode else
                 [f'止损 ${_sl:,.1f}｜目标 ${_tp1:,.1f}→${_tp2:,.1f}→${_tp3:,.1f}']
             ),
-            f'杠杆 {lever}x｜仓位 {pos_size}%',
+            f'杠杆 参考{lever}x｜仓位 苏摩自主',
             f'⚠️ RR={_rr:.1f}（入场${_e_hi:,.0f}→目标${_tp1:,.0f}/止损${_sl:,.0f}）｜EV={ev:+.3f}%',
             f'🚫 破${_sl:,.1f}作废',
             '🌿 姓赵不宣 | 不是建议',
@@ -1439,7 +1439,7 @@ def format_vip_card(btc: dict, eth: dict, ts: str = '') -> str:
         return (
             f'{icon} {"空单" if sig=="SHORT" else "多单"}｜挂单区 ${e_lo:,.1f}~${e_hi:,.1f}\n'
             f'止损 ${sl:,.1f}｜目标 ${tp1:,.1f}→${tp2:,.1f}→${tp3:,.1f}\n'
-            f'杠杆 {lev}x｜仓位 {pos}%｜RR {rr:.1f}'
+            f'杠杆 参考{lev}x｜RR {rr:.1f} 苏摩自主仓位'
         )
 
     btc_block = _dir_block('BTC', btc)

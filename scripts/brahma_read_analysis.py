@@ -187,7 +187,7 @@ def mode_vip(results: list, NOW: str):
         if _ns_valid:  # SMC结构判断：挂单区有效+RR>=1.0
             print(f"🔴 空单｜挂单区 {fp(r['ns_lo'],0)}~{fp(r['ns_hi'],0)}")
             print(f"止损 {fp(r['ns_sl'],0)}｜目标 {tp_str}")
-            print(f"杠杆 5x｜仓位 {r['pos']}  RR={r['ns_rr']:.2f}")
+            print(f"RR={r['ns_rr']:.2f}  SL={r['ns_sl']:,.0f}")  # [Fix-NoPos] 仓位由苏摩判断，梵天只输出策略
         elif r['ns_lo'] > 0 and r['ns_lo'] <= r['px'] * 1.0005:
             print(f"⏳ 挂单区${r['ns_lo']:,.0f}低于现价${r['px']:,.0f} → 等主链刷新")
             # [Fix-SMC 2026-11-30 苏摩111] 挂单区低于现价时强制输出SMC关键位
@@ -239,7 +239,7 @@ def mode_vip(results: list, NOW: str):
                         print(f"  🟢 多单｜市价附近入场 ${_fao_px:,.1f}")
                         print(f"  止损 ${_fao_sl:,.1f}（1.5×ATR_1H=${_fao_atr1:.0f}）")
                         print(f"  目标 ${_fao_tp:,.1f}  RR={_fao_rr:.1f} {_hf_tier}")
-                        print(f"  仓位×0.5（备用信号）")
+                        pass  # [Fix-NoPos] 仓位苏摩判断
                 # 条件2: RSI_1H极度超买(>75) 或 RSI_4H超买(>65) → 强制输出空单备用策略
                 elif _fao_rsi1 > 75 or _fao_rsi4 > 65:
                     _fao_sl = round(_fao_px + _fao_atr1 * 1.5, 1)
@@ -253,7 +253,7 @@ def mode_vip(results: list, NOW: str):
                         print(f"  🔴 空单｜市价附近入场 ${_fao_px:,.1f}")
                         print(f"  止损 ${_fao_sl:,.1f}（1.5×ATR_1H=${_fao_atr1:.0f}）")
                         print(f"  目标 ${_fao_tp:,.1f}  RR={_fao_rr:.1f} {_hf_tier}")
-                        print(f"  仓位×0.5（备用信号）")
+                        pass  # [Fix-NoPos] 仓位苏摩判断
             except Exception:
                 pass
         # [LiqPoolSweep 2026-11-21 苏摩111] 清算反转多单信号追加输出
