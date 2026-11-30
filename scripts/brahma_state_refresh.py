@@ -2404,7 +2404,13 @@ def _inject_macro_lsr_to_state():
     import json as _j, pathlib as _pl
     BASE = _pl.Path(__file__).parent.parent
     macro_f = BASE / 'data' / 'macro_real.json'
-    for sym_key in ('BTC', 'ETH'):
+    # [Fix-AllSyms 2026-11-30 苏摩111] 从BTC/ETH扩展到全量L1
+    try:
+        _ac_fix = __import__('json').loads((BASE/'data'/'asset_config.json').read_text())
+        _l1_keys = [k for k,v in _ac_fix.items() if not k.startswith('_') and v.get('tier')=='L1']
+    except Exception:
+        _l1_keys = ['BTC','ETH']
+    for sym_key in _l1_keys:
         state_f = BASE / 'data' / f'brahma_state_{sym_key.lower()}.json'
         if not state_f.exists():
             continue
@@ -2626,7 +2632,13 @@ def _inject_realtime_fields_to_state():
     import json as _j, urllib.request as _ur, ssl as _ssl, time as _t
     BASE = Path(__file__).resolve().parent.parent
 
-    for sym_key in ['BTC', 'ETH']:
+    # [Fix-AllSyms 2026-11-30 苏摩111] 从['BTC','ETH']扩展到全量L1
+    try:
+        _ac_rt = __import__('json').loads((BASE/'data'/'asset_config.json').read_text())
+        _l1_rt = [k for k,v in _ac_rt.items() if not k.startswith('_') and v.get('tier')=='L1']
+    except Exception:
+        _l1_rt = ['BTC','ETH']
+    for sym_key in _l1_rt:
         state_f = BASE / 'data' / f'brahma_state_{sym_key.lower()}.json'
         if not state_f.exists():
             continue
@@ -3070,7 +3082,7 @@ def _inject_realtime_fields_to_state():
 
                 # BB布林带1H（强制覆盖）
                 _cl20=[float(k[4]) for k in _k1h[-20:]]
-                _mid=sum(_cl20)/20; _std=(_sum:=sum((c-_mid)**2 for c in _cl20)/20)**0.5
+                _mid=sum(_cl20)/20; _var=sum((c-_mid)**2 for c in _cl20)/20; _std=_var**0.5  # [Fix-BB 2026-11-30] 移除walrus:=避免Python3.11作用域报错
                 state['bb_mid_1h']   = round(_mid,2)
                 state['bb_upper_1h'] = round(_mid+2*_std,2)
                 state['bb_lower_1h'] = round(_mid-2*_std,2)

@@ -13,4 +13,4 @@ def run(*a, **kw): return {}
 def evaluate_veteran_rules(result=None, extra_data=None, ms=None):
     """兼容包装：brahma_core L2540调用的入口 [Fix 2026-11-30 苏摩111]"""
     # analyze()返回{}不含score_adj，直接返回标准格式避免KeyError
-    return {'score_adj': 0, 'breakdown': {}, 'risk_flags': []}
+    return {'score_adj': 0, 'breakdown': {}, 'risk_flags': [], 'summary': '兼容模式·无规则触发'}
