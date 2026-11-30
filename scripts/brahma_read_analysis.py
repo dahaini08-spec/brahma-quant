@@ -246,6 +246,46 @@ def mode_vip(results: list, NOW: str):
             print(f"⏳ {_reject_msg} → 等WR确认后入场")
         else:
             print(f"⏳ 暂无信号  cf={r['cf']}  score={r['score']}")
+            # [Fix-AlwaysOutput 2026-11-30 苏摩111] 梵天不是等待系统
+            # 主链SKIP时，全周期关键技术位依然强制输出备用策略
+            try:
+                import json as _fao_j; from pathlib import Path as _fao_p
+                _fao_st = _fao_j.loads((_fao_p(__file__).parent.parent/'data'/f'brahma_state_{r["sym"].lower()}.json').read_text())
+                _fao_px = float(r.get('px', 0) or 0)
+                _fao_rsi1 = float(_fao_st.get('rsi_1h', 50) or 50)
+                _fao_rsi4 = float(_fao_st.get('rsi_4h', 50) or 50)
+                _fao_atr1 = float(_fao_st.get('atr_1h', _fao_px * 0.005) or _fao_px * 0.005)
+                _fao_swh  = float(_fao_st.get('swing_high', 0) or 0)
+                _fao_swl  = float(_fao_st.get('swing_low', 0) or 0)
+                _fao_sig  = _fao_st.get('signal_dir', 'NEUTRAL')
+                # 条件1: RSI_1H极度超卖(<25) 或 RSI_4H超卖(<35) → 强制输出多单备用策略
+                if _fao_rsi1 < 25 or _fao_rsi4 < 35:
+                    _fao_sl = round(_fao_px - _fao_atr1 * 1.5, 1)
+                    _fao_tp = _fao_swh if _fao_swh > _fao_px * 1.01 else round(_fao_px * 1.04, 1)
+                    _fao_rr = round((_fao_tp - _fao_px) / (_fao_px - _fao_sl), 1) if _fao_px > _fao_sl > 0 else 0
+                    if _fao_rr >= 1.0:
+                        print(f"")
+                        print(f"⚡ 备用策略·RSI超卖反弹（全周期关键位）")
+                        print(f"  RSI_1H={_fao_rsi1:.0f} RSI_4H={_fao_rsi4:.0f} → 超卖区间多单机会")
+                        print(f"  🟢 多单｜市价附近入场 ${_fao_px:,.1f}")
+                        print(f"  止损 ${_fao_sl:,.1f}（1.5×ATR_1H=${_fao_atr1:.0f}）")
+                        print(f"  目标 ${_fao_tp:,.1f}  RR={_fao_rr:.1f}{'✅' if _fao_rr>=1.5 else '⚠️'}")
+                        print(f"  ⚠️ 主链score不足，仓位×0.5（高频小仓）")
+                # 条件2: RSI_1H极度超买(>75) 或 RSI_4H超买(>65) → 强制输出空单备用策略
+                elif _fao_rsi1 > 75 or _fao_rsi4 > 65:
+                    _fao_sl = round(_fao_px + _fao_atr1 * 1.5, 1)
+                    _fao_tp = _fao_swl if _fao_swl < _fao_px * 0.99 and _fao_swl > 0 else round(_fao_px * 0.96, 1)
+                    _fao_rr = round((_fao_px - _fao_tp) / (_fao_sl - _fao_px), 1) if _fao_sl > _fao_px > _fao_tp > 0 else 0
+                    if _fao_rr >= 1.0:
+                        print(f"")
+                        print(f"⚡ 备用策略·RSI超买回落（全周期关键位）")
+                        print(f"  RSI_1H={_fao_rsi1:.0f} RSI_4H={_fao_rsi4:.0f} → 超买区间空单机会")
+                        print(f"  🔴 空单｜市价附近入场 ${_fao_px:,.1f}")
+                        print(f"  止损 ${_fao_sl:,.1f}（1.5×ATR_1H=${_fao_atr1:.0f}）")
+                        print(f"  目标 ${_fao_tp:,.1f}  RR={_fao_rr:.1f}{'✅' if _fao_rr>=1.5 else '⚠️'}")
+                        print(f"  ⚠️ 主链score不足，仓位×0.5（高频小仓）")
+            except Exception:
+                pass
         # [LiqPoolSweep 2026-11-21 苏摩111] 清算反转多单信号追加输出
         try:
             import sys as _sys_ra; import pathlib as _pl_ra
