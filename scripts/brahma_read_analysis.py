@@ -107,13 +107,34 @@ def fp(v, digits=0):
 
 # ══ 核心数据提取 ══════════════════════════════════════════
 def _filter_fr(text):
-    """[Fix-FilterCache 2026-12-01] 过滤缓存旧格式限制性输出"""
+    """[Fix-FilterCache-v2 2026-12-01 苏摩111] 全量过滤缓存旧格式限制性输出
+    梵天只输出：入场区/SL/TP/RR/信号/清算/SMC关键位
+    梵天不输出：仓位建议/封禁信息/作废条件/系统拒绝理由
+    """
+    # 整行过滤关键词（含这些词的行完全移除）
+    LINE_FILTERS = [
+        '仓位系数',          # 仓位系数×0.54 / 仓位系数：×
+        '系统拒绝入场原因',   # ⚠️ 系统拒绝入场原因(4条)
+        'GEX封禁',           # ⚠️ GEX封禁(dist=X%)
+        '仓位控制',          # ⚠️ 达摩院X/8，仓位控制
+        '杠杆 5x｜仓位',     # 杠杆 5x｜仓位 X%（xxx）
+        '杠杆 参考',         # 杠杆 参考5x｜仓位 苏摩自主
+        '× 铁律',            # × 铁律1(OI三周期)未触发
+        '× RR不足',          # × RR不足: 多=X❌
+        '仓位 苏摩自主',     # 仓位 苏摩自主
+    ]
+    # 🚫破XXX作废（特殊匹配）
     out = []
     for l in text.split('\n'):
-        if '仓位系数' in l: continue  # 含「仓位系数×」和「仓位系数：×」
-        if '系统拒绝入场原因' in l: continue
-        if '🚫 破' in l and '作废' in l: continue
-        out.append(l)
+        skip = False
+        for kw in LINE_FILTERS:
+            if kw in l:
+                skip = True
+                break
+        if '🚫 破' in l and '作废' in l:
+            skip = True
+        if not skip:
+            out.append(l)
     return '\n'.join(out)
 
 def extract(sym: str, st: dict, steps: dict, aa_age_h: float) -> dict:
