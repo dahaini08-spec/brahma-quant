@@ -365,7 +365,7 @@ def mode_full(results: list, NOW: str):
             print(f"\n{'─'*58}")
             print(f"  以上为主链完整输出 | state核心字段:")
             print(f"  score={r['score']} cf={r['cf']} s11={r['s11v']} RF={r['rf']}")
-            print(f"  GEX={r['gex']:.3f}% {'✅' if r['gex']>=0.5 else '⛔'}  达摩院={r['nodes']}/8")
+            print(f"  GEX={r['gex']:.3f}% {'✅' if r['gex']>=0.5 else '⚠️'}  达摩院={r['nodes']}/8")
             print(f"  挂单区 {fp(r['ns_lo'],0)}~{fp(r['ns_hi'],0)}  SL={fp(r['ns_sl'],0)}  RR={r['ns_rr']:.2f}")
             # [Layer4 BAI二级裁决 2026-11-21 苏摩111]
             try:
@@ -493,7 +493,7 @@ def mode_full(results: list, NOW: str):
         for k in ['gex_dist','zero_flip','gex_signal','regime','wall','put_wall','call_wall']:
             v = s10.get(k)
             if v not in (None,'',0): print(f"  {k}={v}")
-        print(f"  GEX dist={r['gex']:.3f}%  {'✅可入' if r['gex']>=0.5 else '⛔封禁'}  ZeroFlip={fp(r['zf'],0)}")
+        print(f"  GEX dist={r['gex']:.3f}%  {'✅可入' if r['gex']>=0.5 else '⚠️近ZF'}  ZeroFlip={fp(r['zf'],0)}")
 
         # S11 裁判
         print(f"\n▌ S11 达摩院多维裁判")
@@ -557,7 +557,7 @@ def mode_audit(results: list, NOW: str, aa: dict):
         if not risks: print(f"  ✅ 无高风险项")
 
         # 操作裁决
-        level = '⛔高风险' if len(risks)>=3 else '⚠️中风险' if risks else '✅低风险'
+        level = '⚠️注意' if len(risks)>=3 else '⚠️中风险' if risks else '✅低风险'
         print(f"\n【{sym} 操作裁决】  {level}")
         if r['ns_lo']>0:
             pos_desc = f"挂单区 {fp(r['ns_lo'],0)}~{fp(r['ns_hi'],0)}"
@@ -656,7 +656,7 @@ def main():
                 macd_desc = '双金叉' if r['mh1']>0 and r['mh4']>0 else '1H金叉' if r['mh1']>0 else '双死叉' if r['mh1']<0 and r['mh4']<0 else '1H死叉'
                 print(f"体制={r['regime']}  score={r['score']}  Hurst={r['hurst']:.2f}")
                 print(f"cf={r['cf']}  s11={r['s11v']}  RF={r['rf']}({r['rfp']:.0%})")
-                print(f"达摩院={r['nodes']}/8  GEX={r['gex']:.3f}% {'✅' if r['gex']>=0.5 else '⛔'}")
+                print(f"达摩院={r['nodes']}/8  GEX={r['gex']:.3f}% {'✅' if r['gex']>=0.5 else '⚠️'}")
                 print(f"RSI 1H={r['rsi_1h']}  1D={r['rsi_1d']} {rsi_warn}")
                 print(f"MACD 1H={r['mh1']:+.1f}  4H={r['mh4']:+.1f}  → {macd_desc}")
                 print(f"CVD={r['cvd']}({r['cvd1']:+.0f})  OI={r['oi_dir']}")
