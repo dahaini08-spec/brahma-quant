@@ -166,21 +166,8 @@ def extract(sym: str, st: dict, steps: dict, aa_age_h: float) -> dict:
 # ══ 模式1: VIP卡片 ════════════════════════════════════════
 def mode_vip(results: list, NOW: str):
     # [修复 2026-11-21 苏摩111] 信号冲突检测 — 防止near_short与三方方向矛盾
-    import json as _vj
-    from pathlib import Path as _vp
-    _aa_v=_vj.loads((_vp(__file__).parent.parent/'data'/'auto_analysis_latest.json').read_text())
-    for _rv in results:
-        _s11_v=_aa_v.get('cycles',{}).get(_rv['sym'],{}).get('steps',{}).get('s11',{})
-        _bear_pct=int(_s11_v.get('bear_pct',50) or 50)
-        _bull_pct=100-_bear_pct
-        # 达摩院EV检测
-        _fr_v=_aa_v.get('full_reports',{}).get(_rv['sym'],'')
-        import re as _re
-        _ev_neg=bool(_re.search(r'EV负|EV.*?❌|EV=.*?-',_fr_v[:5000]))
-        if _ev_neg:
-            print(f"⚠️ [{_rv['sym']}] 达摩院EV为负 — 以达摩院裁决为准，本信号仅参考")
-        if _bull_pct>=55 and _rv['cf'] in ('ENTER_SHORT','ENTER'):
-            print(f"⚠️ [{_rv['sym']}] s11多头{_bull_pct}% vs near_short做空 — 方向分歧，仓位减半")
+    # [Fix-CutConflict 2026-11-30 苏摩111] 移除s11方向冲突→仓位减半警告
+    # 梵天只输出分析策略，不做迷惑性仓位干预
     syms_str = '+'.join(r['sym'] for r in results)
     print(f"🌿 姓赵不宣 | {syms_str}布局  {NOW}")
     print("━"*42)
@@ -194,50 +181,10 @@ def mode_vip(results: list, NOW: str):
             r['ns_lo'] > r['px'] * 1.0005 and  # 空单entry必须>现价（价格需上涨触发，0.05%缓冲）
             r['ns_rr'] >= 1.0                   # RR最低1.0
         )
-        _ev_ok = True  # 默认通过，EV检测在下方
-        try:
-            import re as _re_ev
-            import json as _je; from pathlib import Path as _pe
-            _aa_ev=_je.loads((_pe(__file__).parent.parent/'data'/'auto_analysis_latest.json').read_text())
-            _fr_ev=_aa_ev.get('full_reports',{}).get(r['sym'],'')
-            _ev_neg=bool(_re_ev.search(r'EV负|EV.*?❌', _fr_ev[:6000]))
-            _wr_matrix=_je.loads((_pe(__file__).parent.parent/'data'/'wr_matrix_live.json').read_text()).get('matrix',{})
-            _regime_key=f"{r.get('regime','CHOP_MID')}:SHORT"
-            _wr_val=float((_wr_matrix.get(_regime_key) or {}).get('wr') or 0)
-            # WR=1.0时EV永远正（修复后），WR<0.4时才真正EV负
-            if _ev_neg and _wr_val < 0.4:
-                _ev_ok = False
-            # [P0 2026-11-27 苏摩111] 刀4: EV最小门槛（ATR自适应）
-            # 根因: EV=+$4噪声信号被当作有效信号输出
-            # 修复: MIN_EV = max(ATR_1H×0.5, 30)，低于门槛→WAIT
-            try:
-                _ev_match = _re_ev.search(r'EV[=:]\s*[\+\-]?\$?([\d\.]+)', _fr_ev[:6000])
-                _atr_1h_ev = float(r.get('atr_1h', 0) or 0)
-                if _atr_1h_ev <= 0:
-                    # 从state读atr_1h
-                    import json as _jj_ev; from pathlib import Path as _pp_ev
-                    _st_p = _pp_ev(__file__).parent.parent/'data'/f'brahma_state_{r["sym"].lower()}usdt.json' if 'USDT' not in r['sym'] else _pp_ev(__file__).parent.parent/'data'/f'brahma_state_{r["sym"].lower()}.json'
-                    if not _st_p.exists():
-                        _st_p = _pp_ev(__file__).parent.parent/'data'/f'brahma_state_{r["sym"].lower()}usdt.json'
-                    if _st_p.exists():
-                        _st_ev = _jj_ev.loads(_st_p.read_text())
-                        _atr_1h_ev = float(_st_ev.get('atr_1h', 0) or 0)
-                _min_ev = max(_atr_1h_ev * 0.5, 30) if _atr_1h_ev > 0 else 30
-                if _ev_match:
-                    _ev_val = float(_ev_match.group(1))
-                    if _ev_val < _min_ev:
-                        _ev_ok = False
-                        _ev_reject_reason = f'EV=${_ev_val:.0f}<门槛${_min_ev:.0f}(ATR×0.5)'
-                    else:
-                        _ev_reject_reason = ''
-                else:
-                    _ev_reject_reason = ''
-            except Exception:
-                _ev_reject_reason = ''
-        except Exception:
-            pass
-            _ev_reject_reason = ''
-        if _ns_valid and _ev_ok:
+        # [Fix-CutEV 2026-11-30 苏摩111] 梵天只负责分析策略输出，EV仅参考不封锁
+        # 切除：EV负封锁、MIN_EV门槛、WR矩阵依赖、auto_analysis_latest stale数据
+        # 保留：SMC结构(_ns_valid)作为唯一出单门控
+        if _ns_valid:  # SMC结构判断：挂单区有效+RR>=1.0
             print(f"🔴 空单｜挂单区 {fp(r['ns_lo'],0)}~{fp(r['ns_hi'],0)}")
             print(f"止损 {fp(r['ns_sl'],0)}｜目标 {tp_str}")
             print(f"杠杆 5x｜仓位 {r['pos']}  RR={r['ns_rr']:.2f}")
@@ -264,9 +211,7 @@ def mode_vip(results: list, NOW: str):
                     print(f"  📍 SMC关键位: {' | '.join(parts)}")
             except Exception:
                 pass
-        elif not _ev_ok:
-            _reject_msg = _ev_reject_reason if '_ev_reject_reason' in dir() and _ev_reject_reason else 'EV负门控拦截'
-            print(f"⏳ {_reject_msg} → 等WR确认后入场")
+        # [Fix-CutEV] EV封锁已移除
         else:
             print(f"⏳ 暂无信号  cf={r['cf']}  score={r['score']}")
             # [Fix-AlwaysOutput 2026-11-30 苏摩111] 梵天不是等待系统
