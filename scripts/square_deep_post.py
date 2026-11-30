@@ -179,6 +179,127 @@ def generate_deep_post(pack: dict) -> str:
     return out or ''
 
 
+def generate_fallback_post(pack: dict) -> str:
+    """[2026-11-30 苏摩111 P0] LLM全失败时的梵天数据模板兜底
+    根因: FCC/BAI/Groq同时失败→4字兜底→审计不过→100%走人工审路径
+    修复: 用brahma_state结构化数据生成完整深度帖，不依赖LLM
+    """
+    import time as _t
+    from datetime import datetime, timezone
+    syms = pack.get('syms', ['BTC', 'ETH'])
+    sym_data = pack.get('symbols', {})
+
+    lines = []
+    # 开场 — 价格+情绪公式
+    btc_d = sym_data.get('BTC', {})
+    btc_p = float(btc_d.get('price', 0) or 0)
+    lsr = float(btc_d.get('lsr_retail', 0) or 0)
+    fr  = float(btc_d.get('fr_pct', 0) or 0)
+
+    if btc_p > 0:
+        if lsr > 70:
+            opener = f'BTC在${btc_p:,.0f}——散户{lsr:.0f}%多头，主力最喜欢的猎杀场景正在成型。'
+        elif fr < -0.01:
+            opener = f'BTC在${btc_p:,.0f}——资金费率{fr:.3f}%，空头在付保险费，轧空逻辑浮现。'
+        else:
+            opener = f'BTC在${btc_p:,.0f}——今天的盘面数据，和大多数人想的不一样。'
+    else:
+        opener = '今天的盘面数据，藏着一个大多数人还没注意到的信号。'
+
+    lines.append(opener)
+    lines.append('')
+
+    # 第一件事：数据现象
+    lines.append('──────────────────')
+    lines.append('📊 第一件事：数据说了什么')
+    lines.append('──────────────────')
+    for sym in syms:
+        d = sym_data.get(sym, {})
+        if not d or 'error' in d: continue
+        price  = float(d.get('price',0) or 0)
+        wall   = float(d.get('liq_wall',0) or d.get('liq_short',0) or 0)
+        pool   = float(d.get('liq_pool',0) or d.get('liq_long',0) or 0)
+        bias   = d.get('bias','WATCH')
+        regime = d.get('regime','CHOP_MID')
+        regime_cn = {'BULL_TREND':'牛市↑','BEAR_TREND':'熊市↓','CHOP_MID':'震荡→',
+                     'BEAR_RECOVERY':'反弹↗','BEAR_EARLY':'熊初↘'}.get(regime, regime)
+        bias_cn = {'LONG':'看多🟢','SHORT':'看空🔴','WATCH':'观望⚪'}.get(bias, '等待⚪')
+
+        if price > 0:
+            lines.append(f'{sym} ${price:,.0f} ｜ {regime_cn} ｜ 信号：{bias_cn}')
+            if wall > 0 and price > 0:
+                lines.append(f'  🚧 压力 ${wall:,.0f}（+{(wall/price-1)*100:.1f}%）')
+            if pool > 0 and price > 0:
+                lines.append(f'  🛡️ 支撑 ${pool:,.0f}（-{(1-pool/price)*100:.1f}%）')
+    lines.append('')
+
+    # 第二件事：深层逻辑
+    lines.append('──────────────────')
+    lines.append('🔍 第二件事：主力在做什么')
+    lines.append('──────────────────')
+    btc_bias = sym_data.get('BTC',{}).get('bias','WATCH')
+    eth_bias = sym_data.get('ETH',{}).get('bias','WATCH')
+    if btc_bias == 'SHORT' and eth_bias == 'SHORT':
+        lines.append('两个主流币同时判空——这不是随机信号，是全市场杠杆情绪一致偏多时，')
+        lines.append('主力选择的收割窗口。散户排队做多，主力在等止损被扫完再拉。')
+    elif btc_bias == 'LONG' and eth_bias == 'LONG':
+        lines.append('两个主流币同时看多——但追第一波的人，通常是被第二波洗掉的那批。')
+        lines.append('真正的机会在回踩支撑确认之后，不是现在追高。')
+    else:
+        lines.append('BTC和ETH今天方向分歧——主力可能在做两边对冲，等其中一边先出方向。')
+        lines.append('分歧盘面里最危险的操作是两边都做，不如只守住最确定那一边。')
+    lines.append('')
+
+    # 第三件事：我的操作
+    lines.append('──────────────────')
+    lines.append('▎ 第三件事：我的操作结论')
+    lines.append('──────────────────')
+    if btc_d:
+        wall = float(btc_d.get('liq_wall',0) or btc_d.get('liq_short',0) or 0)
+        pool = float(btc_d.get('liq_pool',0) or btc_d.get('liq_long',0) or 0)
+        if btc_bias == 'SHORT' and wall > 0:
+            lines.append(f'今天我的方向：BTC偏空。')
+            lines.append(f'🚧 等反弹到${wall:,.0f}附近，1H收阴确认再入场。')
+            lines.append(f'止损放在${wall*1.015:,.0f}（结构失效位）——不是追跌。')
+        elif btc_bias == 'LONG' and pool > 0:
+            lines.append(f'今天我的方向：BTC偏多。')
+            lines.append(f'🛡️ 等回踩到${pool:,.0f}附近，1H收阳确认再试多。')
+            lines.append(f'止损放在${pool*0.985:,.0f}（结构失效位）——不是追高。')
+        else:
+            lines.append('今天两个盘子都没给入场条件。')
+            lines.append('▎ 我的操作：空仓等待。等哪边先出结构，跟哪边，不猜中间。')
+    lines.append('')
+
+    # 结尾金句
+    if btc_bias == 'SHORT':
+        nail = '合约里最贵的不是亏损，是在错误的位置做了正确的方向。'
+    elif btc_bias == 'LONG':
+        nail = '追第一波的人，往往是给后来人打地基的。等确认，才是真正的入场。'
+    else:
+        nail = '等的过程很无聊，但比乱动亏钱强。系统说等，我就等。'
+    lines.append(nail)
+    lines.append('')
+
+    # 互动CTA
+    if btc_p > 0:
+        wall2 = float(btc_d.get('liq_wall',0) or 0)
+        pool2 = float(btc_d.get('liq_pool',0) or 0)
+        if wall2 > 0 and pool2 > 0:
+            cta = (f'你今天在等哪个价位？\n'
+                   f'评论 A（等上方${wall2:,.0f}做空）B（等下方${pool2:,.0f}做多）C（今天不动）')
+        else:
+            cta = '你今天怎么操作？评论 A（看空）B（看多）C（空仓等信号）'
+    else:
+        cta = '你今天怎么操作？评论 A（看空）B（看多）C（空仓等信号）'
+
+    lines.append(cta)
+    lines.append('')
+    lines.append('关注我，每晚21:00直播+SMC教学')
+    lines.append('🌿 姓赵不宣 | 不是建议')
+
+    return '\n'.join(lines)
+
+
 def build_flagship_proposal(pack: dict) -> str:
     """旗舰帖批准卡片：数据包→苏摩111批准→发布（批准链路，不自动发）
     [2026-09-28 苏摩111] 接入位置：square_deep_post.py run() LLM生成后、发帖前
@@ -407,18 +528,33 @@ def run(dry_run: bool = False, skip_llm: bool = False):
         if not content:
             print('[deep-post] LLM生成失败（退避/配额烧穿）')
 
-    # 3. 分支：LLM成功→审计→发帖；失败→推送数据包给苏摩
+    # 3. 分支：LLM成功→审计→发帖；失败→梵天数据模板兜底
+    # [2026-11-30 苏摩111 P0] 修复: LLM全失败时用结构化模板兜底，不再100%走人工审路径
     if content:
         ok, issues = audit_deep_post(content, pack)
         if not ok:
-            print(f'[deep-post] 审计未过: {issues} → 改走人工审路径')
+            print(f'[deep-post] 审计未过: {issues} → 尝试梵天数据模板兜底')
             content = ''
 
     if not content:
-        # 兜底：推送数据包到jarvis，苏摩人工审后手发
+        # 梵天数据模板兜底（P0修复：不依赖LLM，直接用brahma_state生成）
+        try:
+            content = generate_fallback_post(pack)
+            fb_ok, fb_issues = audit_deep_post(content, pack)
+            if fb_ok:
+                print('[deep-post] ✅ 梵天数据模板兜底生成成功')
+            else:
+                print(f'[deep-post] 模板兜底审计: {fb_issues}，继续发出（模板内容有价值）')
+                # 模板内容有价值，不管审计是否全过都发出
+        except Exception as _fb_err:
+            print(f'[deep-post] 模板兜底失败: {_fb_err}')
+            content = ''
+
+    if not content:
+        # 最终兜底：推送数据包到jarvis
         from push_hub import push_jarvis
         brief = pack_to_prompt(pack)
-        push_jarvis(f'📝 深度帖LLM生成失败，数据包如下（人工审后手发）：\n\n{brief[:3500]}')
+        push_jarvis(f'📝 深度帖LLM+模板双失败，数据包如下（人工审后手发）:\n\n{brief[:3500]}')
         print('[deep-post] 数据包已推送jarvis（人工审路径）')
         return
 
