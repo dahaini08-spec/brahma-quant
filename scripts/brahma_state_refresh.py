@@ -2372,16 +2372,19 @@ def _inject_macro_lsr_to_state():
                 # fg_index别名
                 if not state.get('fg_index') and state.get('fear_greed'):
                     state['fg_index'] = state['fear_greed']; changed = True
-            # lsr_big_acct: 从lsr_big推算
-            if not state.get('lsr_big_acct') and state.get('lsr_big'):
-                state['lsr_big_acct'] = float(state['lsr_big']); changed = True
-            # lsr_big_trend: 大户vs散户分歧
-            if not state.get('lsr_big_trend'):
-                _lb = float(state.get('lsr_big', 0) or 0)
-                _lr = float(state.get('lsr_retail', _lb) or _lb)
-                if _lb > 0 and _lr > 0:
-                    state['lsr_big_trend'] = 'REDUCING_LONG' if _lb < _lr - 5 else 'ADDING_LONG' if _lb > _lr + 5 else 'NEUTRAL'
-                    changed = True
+            # lsr_big_acct: 从lsr_big推算（强制覆盖，防止后续写入清空）
+            _lb = float(state.get('lsr_big', 0) or 0)
+            _lr = float(state.get('lsr_retail', 0) or state.get('long_short_ratio', 0) or 0)
+            if _lb > 0:
+                state['lsr_big_acct'] = _lb; changed = True
+            elif _lr > 0:
+                state['lsr_big_acct'] = _lr; changed = True
+            # lsr_big_trend
+            if _lb > 0 and _lr > 0:
+                state['lsr_big_trend'] = 'REDUCING_LONG' if _lb < _lr - 5 else 'ADDING_LONG' if _lb > _lr + 5 else 'NEUTRAL'
+                changed = True
+            elif _lb > 0:
+                state['lsr_big_trend'] = 'NEUTRAL'; changed = True
             if changed:
                 state_f.write_text(_j.dumps(state, ensure_ascii=False))
         except Exception as _e:
