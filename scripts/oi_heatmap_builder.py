@@ -33,9 +33,11 @@ def build_heatmap(symbol: str, bucket_pct: float = 0.3) -> dict:
         sym += 'USDT'
 
     # 拉取1H K线（96根 = 4天）
-    klines = _fetch(f"https://fapi.binance.com/fapi/v1/klines?symbol={sym}&interval=1h&limit=96")
-    # 拉取1H OI历史（96根）
-    oi_hist = _fetch(f"https://fapi.binance.com/futures/data/openInterestHist?symbol={sym}&period=1h&limit=96")
+    # [Fix-LiqRange 2026-11-30 苏摩111] 扩展历史到500根(≈20天)，覆盖$63K~$65K历史清算区
+    # 根因：96根只覆盖4天价格范围≈$57K~$61K，$63K~$64K主清算区无法建模
+    klines = _fetch(f"https://fapi.binance.com/fapi/v1/klines?symbol={sym}&interval=1h&limit=500")
+    # 拉取1H OI历史（fapi最大500根）
+    oi_hist = _fetch(f"https://fapi.binance.com/futures/data/openInterestHist?symbol={sym}&period=1h&limit=500")
     # 当前价
     px_data = _fetch(f"https://fapi.binance.com/fapi/v1/ticker/price?symbol={sym}")
     current_px = float(px_data['price']) if px_data else 0
