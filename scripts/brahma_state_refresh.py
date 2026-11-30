@@ -1928,6 +1928,12 @@ def main():
     except Exception as _fe:
         print(f'[state_refresh] fangcang inject err: {_fe}')
 
+    # [Fix D10 2026-11-30 苏摩111] 果蝇bw_c1/c2/c3注入state
+    try:
+        _inject_breakout_watch_to_state()
+    except Exception as _bwe:
+        print(f'[state_refresh] breakout_watch inject err: {_bwe}')
+
     # [封印 2026-11-02 苏摩111] 实时字段补注入：lsr_big/lsr_retail/fr/oi_signal
     try:
         _inject_realtime_fields_to_state()
@@ -2330,6 +2336,41 @@ def _inject_gex_to_state():
             print(f'[gex_inject] {sym_key}: {_e}')
 
     print(f'[state_refresh] GEX注入完成: BTC zf={gex_all.get("BTC",{}).get("zero_flip","?")} ETH zf={gex_all.get("ETH",{}).get("zero_flip","?")}')
+
+
+def _inject_breakout_watch_to_state():
+    """
+    [Fix D10 2026-11-30 苏摩111] breakout_watch_latest.json → brahma_state_*.json
+    根因: bw_c1/bw_c2/bw_c3/bw_score 从未写入state，D10全显示0.00x
+    """
+    import json as _j, pathlib as _pl
+    BASE = _pl.Path(__file__).parent.parent
+    bw_file = BASE / 'data' / 'breakout_watch_latest.json'
+    if not bw_file.exists():
+        return
+    try:
+        bw_all = _j.loads(bw_file.read_text())
+        results = bw_all.get('results', {})
+        for sym_key in ('BTC', 'ETH'):
+            sym_usdt = sym_key + 'USDT'
+            bw_sym = results.get(sym_usdt, {})
+            if not bw_sym:
+                continue
+            state_f = BASE / 'data' / f'brahma_state_{sym_key.lower()}.json'
+            if not state_f.exists():
+                continue
+            state = _j.loads(state_f.read_text())
+            c1 = bw_sym.get('c1_volume', {})
+            c2 = bw_sym.get('c2_lsr', {})
+            c3 = bw_sym.get('c3_spring', {})
+            state['bw_score'] = int(bw_sym.get('score', 0))
+            state['bw_c1']    = {'ok': bool(c1.get('ok')), 'vol_ratio': float(c1.get('vol_ratio', 0) or 0)}
+            state['bw_c2']    = {'ok': bool(c2.get('ok')), 'retail_short': float(c2.get('retail_short', 0) or 0), 'smart_long': float(c2.get('smart_long', 0) or 0)}
+            state['bw_c3']    = {'ok': bool(c3.get('ok')), 'range_pct': float(c3.get('range_pct', 0) or 0)}
+            state_f.write_text(_j.dumps(state, ensure_ascii=False))
+        print(f'[state_refresh] 果蝇D10注入完成: BTC score={results.get("BTCUSDT",{}).get("score","?")} ETH score={results.get("ETHUSDT",{}).get("score","?")}')
+    except Exception as _e:
+        print(f'[state_refresh] 果蝇注入失败: {_e}')
 
 
 def _inject_fangcang_to_state():
