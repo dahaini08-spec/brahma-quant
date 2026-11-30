@@ -275,6 +275,30 @@ def main():
                 if _fvg_tf_list:
                     _nearest = min(_fvg_tf_list, key=lambda x: abs(x.get('mid',0) - cleaned.get('price',0)))
                     cleaned[_fvg_field] = float(_nearest.get('mid', 0))
+            # [P2高频 2026-11-30 苏摩111] fvg_15m/fvg_1h方向从fvg_votes提取
+            _fvg_votes = cleaned.get('fvg_votes', {}) or {}
+            for _fvg_vote_tf, _fvg_vote_key in [('15M','fvg_15m'),('1H','fvg_1h'),
+                                                  ('4H','fvg_4h'),('1D','fvg_1d')]:
+                if not cleaned.get(_fvg_vote_key):
+                    _fvg_dir = _fvg_votes.get(_fvg_vote_tf, 'NONE')
+                    if _fvg_dir and _fvg_dir != 'NONE':
+                        cleaned[_fvg_vote_key] = _fvg_dir
+
+            # [P4高频 2026-11-30 苏摩111] Hurst趋势档 → 解除CHOP体制保守
+            # hurst>0.6持续=趋势市，自动切换标准/高频体制
+            _h_val = float(cleaned.get('hurst', 0.5) or 0.5)
+            _regime_now = cleaned.get('regime', 'CHOP_MID')
+            if _h_val >= 0.6 and 'CHOP' in str(_regime_now):
+                # Hurst高于0.6但regime仍在CHOP → 趋势信号升档
+                cleaned['hurst_trend_signal'] = 'TRENDING'
+                cleaned['hurst_upgrade'] = True
+            elif _h_val < 0.5:
+                cleaned['hurst_trend_signal'] = 'MEAN_REVERT'
+                cleaned['hurst_upgrade'] = False
+            else:
+                cleaned['hurst_trend_signal'] = 'RANDOM'
+                cleaned['hurst_upgrade'] = False
+
             # [修复 2026-10-21 苏摩111] 补齐展示层必需字段到顶层
             _ms = cleaned.get('momentum', {}) or {}
             _smc = cleaned.get('smc', {}) or {}

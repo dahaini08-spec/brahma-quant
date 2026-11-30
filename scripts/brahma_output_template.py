@@ -673,12 +673,22 @@ def format_full_report(sym: str, d: dict) -> str:
     # P1: Taker>1.5动能加成（最多+0.3）
     if _taker15m >= 1.5:
         _freq_coef = min(2.0, _freq_coef + 0.3)
+    # P4: Hurst趋势升档 [2026-11-30 苏摩111] hurst>0.6自动解除CHOP保守
+    _hurst_upgrade = bool(d.get('hurst_upgrade', False))
+    _hurst_signal  = d.get('hurst_trend_signal', 'RANDOM')
+    if _hurst_upgrade and _freq_coef < 1.0:
+        _freq_coef = min(1.0, _freq_coef * 1.3)   # 升档但不超过标准档
+    # P2: 15M FVG接入 — fvg_15m有效时精度标记
+    _fvg_15m = d.get('fvg_15m', 'NONE')
+    _fvg_15m_mag = float(d.get('fvg_15m_magnet', 0) or 0)
     pos_size = round(float(pos_size or 1) * _freq_coef, 2)
 
     # ── Hurst 信号文字 ──
     h_icon = '🔥强趋势' if h >= 0.6 else '⚠️趋势隐现' if h >= 0.55 else '随机游走'
     # [P0高频档位标签 2026-11-30 苏摩111]
     _freq_label = f'🚀高频档(ATR<$200)' if _atr1h_gate < 200 else f'📊标准档(ATR<$400)' if _atr1h_gate < 400 else f'🐢保守档(ATR=${_atr1h_gate:.0f}≥$400)'
+    _hurst_label = f'📈Hurst={float(d.get("hurst",0.5) or 0.5):.3f}{"🔥趋势升档" if _hurst_upgrade else "⚠️随机游走" if float(d.get("hurst",0.5) or 0.5)<=0.5 else ""}'
+    _fvg15m_label = f'FVG15M={_fvg_15m}{"@$"+str(int(_fvg_15m_mag)) if _fvg_15m_mag>0 else ""}'
     kap_icon = '🔴Put需求强(看跌对冲)' if kappa > 0.05 else '中性' if kappa > -0.05 else '🟢Call需求强(看涨)'
     iv_icon = '🔴极高-大波动临近' if iv_rank > 80 else '⚠️偏高' if iv_rank > 50 else '极低-突破无缓冲'
 
@@ -1074,7 +1084,7 @@ def format_full_report(sym: str, d: dict) -> str:
         '',
         f'**果蝇总分：{bw_score}/3 → {"🚀触发！" if bw_score>=3 else "⚠️准备" if bw_score>=2 else "NORMAL，未触发"}**',
         '',
-        f'**【高频档位】{_freq_label} | 仓位系数×{_freq_coef:.1f} | Taker15M={_taker15m:.3f}{"✅动能" if _taker15m>=1.5 else ""} | 连续信号={_consec_w}次**',
+        f'**【高频档位】{_freq_label} | 仓位系数×{_freq_coef:.1f} | {_hurst_label} | Taker15M={_taker15m:.3f}{"✅动能" if _taker15m>=1.5 else ""} | {_fvg15m_label} | 连续信号={_consec_w}次**',
         '',
         '---',
         '',
