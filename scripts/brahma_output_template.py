@@ -1203,7 +1203,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
             ]
     else:
         icon = '🔴' if signal_dir == 'SHORT' else '🟢'
-        dir_cn = '空单' if signal_dir == 'SHORT' else '多单'
+        dir_cn = '空单' if signal_dir == 'SHORT' else ('多单' if signal_dir == 'LONG' else '等待')  # [P0 2026-11-30 苏摩111] NEUTRAL兜底
         # [封印 2026-10-07 苏摩111] entry/sl为0时用清算地图补充
         _atr1h = d.get('atr_1h', 0) or (p * 0.004)
         _atr4h = d.get('atr_4h', 0) or (p * 0.008)
