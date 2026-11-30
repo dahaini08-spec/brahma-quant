@@ -1108,6 +1108,7 @@ def main():
                         _oi1h_chg = (_oi_now - _oi_1h_ago) / _oi_now * 100
                         _oi4h_chg = (_oi_now - _oi_4h_ago) / _oi_now * 100
                         _state_copy['oi_1h_chg'] = round(_oi1h_chg, 4)
+                        _state_copy['oi_1h'] = round(_oi1h_chg, 4)  # [Fix 2026-11-30 苏摩111] 铁律/感知统一读oi_1h
                         _oi_dir = str(_state_copy.get('oi_direction', '') or '')
                         if _oi4h_chg != 0:
                             _oi_rate = abs(_oi1h_chg) / (abs(_oi4h_chg) + 1e-9)

@@ -51,15 +51,15 @@ DATA_SOURCES = [
     ('liq_btc',     'data/liq_heatmap_btcusdt.json',  14400, 'liq'),
     ('liq_eth',     'data/liq_heatmap_ethusdt.json',  14400, 'liq'),
     ('macro_state', 'data/macro_state.json',         86400, 'macro'),
-    ('circuit',     'data/circuit_breaker.json',       3600, 'circuit'),
+    ('circuit',     'data/circuit_breaker.json',       7200, 'circuit'),  # [Fix 2026-11-30 苏摩111] 2h TTL防临界抖动
     ('drawdown',    'data/drawdown_state.json',        3600, 'drawdown'),
     ('antifragile', 'data/antifragile_state.json',    86400, 'antifragile'),
     ('regime_state','data/regime_state.json',          3600, 'regime'),
     # [9.22苏摩111] 新增3个按需数据源
     ('funding_btc', 'data/funding_rate_btcusdt.json', 28800, 'funding'),  # 8h TTL
     ('funding_eth', 'data/funding_rate_ethusdt.json', 28800, 'funding'),
-    ('orderbook_btc','data/orderbook_btcusdt.json',    300, 'orderbook'),  # 5min TTL
-    ('orderbook_eth','data/orderbook_ethusdt.json',     300, 'orderbook'),
+    ('orderbook_btc','data/orderbook_btcusdt.json',   1800, 'orderbook'),  # [Fix 2026-11-30 苏摩111] 30min TTL，与brahma_robot频次匹配
+    ('orderbook_eth','data/orderbook_ethusdt.json',    1800, 'orderbook'),
 ]
 
 # ── 进程配置：进程名, 启动命令 ──
