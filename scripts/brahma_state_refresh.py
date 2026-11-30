@@ -3099,6 +3099,21 @@ def _inject_realtime_fields_to_state():
                 state['stochrsi_k'] = round(_sk1h, 2)
                 state['stochrsi_d'] = round(_sd1h, 2)
 
+                # OI动量补全（确保23/23全绿）
+                try:
+                    _oi_url = f'https://fapi.binance.com/futures/data/openInterestHist?symbol={sym_usdt}&period=1h&limit=5'
+                    _oi_hist = _j.loads(_ur.urlopen(_oi_url, timeout=5, context=_ctx).read())
+                    if isinstance(_oi_hist, list) and len(_oi_hist) >= 2:
+                        _oi_now = float(_oi_hist[-1]['sumOpenInterest'])
+                        _oi_1h  = float(_oi_hist[-2]['sumOpenInterest'])
+                        _oi_4h  = float(_oi_hist[-5]['sumOpenInterest']) if len(_oi_hist) >= 5 else _oi_1h
+                        _chg1 = round((_oi_now - _oi_1h) / _oi_1h * 100, 4)
+                        state['oi_1h_chg']   = _chg1
+                        state['oi_4h_chg']   = round((_oi_now - _oi_4h) / _oi_4h * 100, 4)
+                        state['oi_momentum'] = ('LONG_BUILD' if _chg1 > 0.1
+                                                else 'SHORT_BUILD' if _chg1 < -0.1 else 'NEUTRAL')
+                except Exception: pass
+
                 print(f'[rt_inject_v2] {sym_key}: RSI_1H={state["rsi_1h"]} BB_up={state["bb_upper_1h"]} VWAP={state["vwap_24h"]} macd_dif={state.get("macd_dif_1h")}')
             except Exception as _ve:
                 print(f'[rt_inject_v2] {sym_key} v2_err: {_ve}')
