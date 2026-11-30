@@ -106,6 +106,16 @@ def fp(v, digits=0):
     return f'${float(v):,.{digits}f}'
 
 # ══ 核心数据提取 ══════════════════════════════════════════
+def _filter_fr(text):
+    """[Fix-FilterCache 2026-12-01] 过滤缓存旧格式限制性输出"""
+    out = []
+    for l in text.split('\n'):
+        if '仓位系数' in l: continue  # 含「仓位系数×」和「仓位系数：×」
+        if '系统拒绝入场原因' in l: continue
+        if '🚫 破' in l and '作废' in l: continue
+        out.append(l)
+    return '\n'.join(out)
+
 def extract(sym: str, st: dict, steps: dict, aa_age_h: float) -> dict:
     sym = sym.upper()
     px      = float(gf(st,'price',default=0) or 0)
@@ -361,7 +371,24 @@ def mode_full(results: list, NOW: str):
         # 优先输出full_report（完整文本，含D0~D12全维度）
         _fr_text = _fr_map.get(sym, '')
         if _fr_text and len(_fr_text) > 500:
-            print(_fr_text)
+            # [Fix-FilterCache 2026-12-01 苏摩111] 过滤缓存旧格式中的限制性输出
+            # auto_analysis_latest.json可能包含旧版「仓位系数」「🚫作废」「系统拒绝」
+            _filter_patterns = [
+                '仓位系数×', '仓位控制', 'GEX封禁', '系统拒绝入场原因',
+                '达摩院', '不足', '🚫 破',  # 只过滤🚫 破XXX作废行
+            ]
+            _clean_lines = []
+            for _frl in _fr_text.split('\n'):
+                # 保留达摩院的分析内容（D6维度），只过滤「仓位控制」「不足」等限制语
+                _skip = False
+                for _fp in ['仓位系数×', '系统拒绝入场原因']:
+                    if _fp in _frl:
+                        _skip = True; break
+                if '🚫 破' in _frl and '作废' in _frl:
+                    _skip = True
+                if not _skip:
+                    _clean_lines.append(_frl)
+            print(_filter_fr('\n'.join(_clean_lines)))
             print(f"\n{'─'*58}")
             print(f"  以上为主链完整输出 | state核心字段:")
             print(f"  score={r['score']} cf={r['cf']} s11={r['s11v']} RF={r['rf']}")
@@ -649,7 +676,7 @@ def main():
                     pass  # 生成失败继续走摘要兜底
             if _fr2 and len(_fr2) > 500:
                 # 输出full_report完整内容（D0~D12+三方裁决）
-                print(_fr2)
+                print(_filter_fr(_fr2))
             else:
                 # 兜底：摘要模式
                 rsi_warn = '🚨极端超卖' if r['rsi_1d']<15 else '⚠️超卖' if r['rsi_1d']<30 else '中性'
