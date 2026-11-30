@@ -3099,6 +3099,23 @@ def _inject_realtime_fields_to_state():
                 state['stochrsi_k'] = round(_sk1h, 2)
                 state['stochrsi_d'] = round(_sd1h, 2)
 
+                # [P1-SSOT 2026-11-30 苏摩111] entry_lo/entry_hi同步到swing结构位
+                # 根因：robot直接读state.entry_lo（旧缓存），绕过format_full_report重算
+                # 修复：rt_inject_v2写state前同步entry_lo = swing_high（SHORT）/ swing_low（LONG）
+                try:
+                    _swh_e = float(state.get('swing_high', 0) or 0)
+                    _swl_e = float(state.get('swing_low', 0) or 0)
+                    _px_e  = float(state.get('price', 0) or 0)
+                    _sig_e = state.get('signal_dir', '')
+                    if _sig_e == 'SHORT' and _swh_e > _px_e * 1.005 and _swh_e < _px_e * 1.08:
+                        # swing有效 → entry_lo = swing_high（与format_full_report一致）
+                        state['entry_lo'] = round(_swh_e, 1)
+                        state['entry_hi'] = round(_swh_e * 1.005, 1)
+                    elif _sig_e == 'LONG' and _swl_e > _px_e * 0.92 and _swl_e < _px_e * 0.995:
+                        state['entry_lo'] = round(_swl_e * 0.995, 1)
+                        state['entry_hi'] = round(_swl_e, 1)
+                except Exception: pass
+
                 # OI动量补全（确保23/23全绿）
                 try:
                     _oi_url = f'https://fapi.binance.com/futures/data/openInterestHist?symbol={sym_usdt}&period=1h&limit=5'
@@ -3113,6 +3130,55 @@ def _inject_realtime_fields_to_state():
                         state['oi_momentum'] = ('LONG_BUILD' if _chg1 > 0.1
                                                 else 'SHORT_BUILD' if _chg1 < -0.1 else 'NEUTRAL')
                 except Exception: pass
+
+                # [P1-SSOT 2026-11-30 苏摩111] 同步entry_lo/entry_hi到swing>OB>liq优先级
+                # 根因：state.entry_lo可能是旧缓存，与format_full_report的入场区优先级不一致
+                # 修复：rt_inject_v2末尾根据相同优先级逻辑覆盖写入entry_lo/entry_hi
+                try:
+                    _sig   = state.get('signal_dir', '')
+                    _px_rt = float(state.get('price', 0) or 0)
+                    _swh   = float(state.get('swing_high', 0) or 0)
+                    _swl   = float(state.get('swing_low', 0) or 0)
+                    _liq_s = float(state.get('liq_short', 0) or 0)
+                    _liq_l = float(state.get('liq_long', 0) or 0)
+                    _obs   = state.get('ob_list', [])
+                    _valid_obs = [o for o in _obs if isinstance(o, dict)
+                                  and o.get('valid', False) and o.get('age', 99) < 50]
+                    _bear_obs = sorted([o for o in _valid_obs
+                                        if str(o.get('type','') or o.get('side','')).upper() in ('BEAR',)],
+                                       key=lambda x: x.get('age', 99))
+                    _bull_obs = sorted([o for o in _valid_obs
+                                        if str(o.get('type','') or o.get('side','')).upper() in ('BULL',)],
+                                       key=lambda x: x.get('age', 99))
+                    if _px_rt > 0 and _sig in ('SHORT', 'LONG'):
+                        _swing_ok_s = _swh > _px_rt * 1.005 and _swh < _px_rt * 1.08
+                        _swing_ok_l = _swl > _px_rt * 0.92  and _swl < _px_rt * 0.995
+                        if _sig == 'SHORT':
+                            if _swing_ok_s:
+                                state['entry_lo'] = round(_swh * 1.000, 1)
+                                state['entry_hi'] = round(_swh * 1.005, 1)
+                            elif _bear_obs:
+                                _ob = _bear_obs[0]
+                                _olo = float(_ob.get('lo', 0))
+                                _ohi = float(_ob.get('hi', 0))
+                                if _olo > _px_rt * 0.995:
+                                    state['entry_lo'] = round(_olo, 1)
+                                    state['entry_hi'] = round(_ohi, 1)
+                            # else: 保留旧entry_lo（liq兜底由format_full_report处理）
+                        elif _sig == 'LONG':
+                            if _swing_ok_l:
+                                state['entry_lo'] = round(_swl * 0.995, 1)
+                                state['entry_hi'] = round(_swl * 1.000, 1)
+                            elif _bull_obs:
+                                _ob = _bull_obs[0]
+                                _olo = float(_ob.get('lo', 0))
+                                _ohi = float(_ob.get('hi', 0))
+                                if _ohi < _px_rt * 1.005:
+                                    state['entry_lo'] = round(_olo, 1)
+                                    state['entry_hi'] = round(_ohi, 1)
+                        print(f'[rt_inject_v2] {sym_key} entry_ssot: sig={_sig} entry_lo={state.get("entry_lo")} swing_h={_swh} swing_l={_swl}')
+                except Exception as _ee:
+                    print(f'[rt_inject_v2] {sym_key} entry_ssot_err: {_ee}')
 
                 print(f'[rt_inject_v2] {sym_key}: RSI_1H={state["rsi_1h"]} BB_up={state["bb_upper_1h"]} VWAP={state["vwap_24h"]} macd_dif={state.get("macd_dif_1h")}')
             except Exception as _ve:
