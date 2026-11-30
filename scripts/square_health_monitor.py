@@ -33,9 +33,15 @@ def main():
     today = datetime.now(timezone.utc).strftime('%m-%d')
     print(f'[health] {today} 今日发帖: {count}条 | {types}')
 
-    if count < 10:
+    # [2026-11-30 苏摩111 P1] 阈值10→8，低量早预警
+    # 加帖型覆盖率检查：关键帖型(morning_macro/battlefield/hot_poster)必须有
+    _critical = {'morning_macro', 'battlefield', 'hot_poster'}
+    _missing = _critical - set(types.keys())
+    if count < 8 or _missing:
+        _miss_str = f'缺失关键帖型: {",".join(_missing)}\n' if _missing else ''
         msg = (f'⚠️ 广场发帖健康告警 {today}\n'
                f'今日发帖: {count}条（目标15-21条）\n'
+               f'{_miss_str}'
                f'帖型分布: {types}\n'
                f'可能原因：guard误杀/LLM失败/cron断掉')
         try:

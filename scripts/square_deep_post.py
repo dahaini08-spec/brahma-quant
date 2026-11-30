@@ -217,8 +217,9 @@ def generate_fallback_post(pack: dict) -> str:
         d = sym_data.get(sym, {})
         if not d or 'error' in d: continue
         price  = float(d.get('price',0) or 0)
-        wall   = float(d.get('liq_wall',0) or d.get('liq_short',0) or 0)
-        pool   = float(d.get('liq_pool',0) or d.get('liq_long',0) or 0)
+        # [2026-11-30 苏摩111 P2] 优先用liq_short/liq_long（距离更远，更有参考价值）
+        wall   = float(d.get('liq_short',0) or d.get('liq_wall',0) or 0)
+        pool   = float(d.get('liq_long',0)  or d.get('liq_pool',0)  or 0)
         bias   = d.get('bias','WATCH')
         regime = d.get('regime','CHOP_MID')
         regime_cn = {'BULL_TREND':'牛市↑','BEAR_TREND':'熊市↓','CHOP_MID':'震荡→',
@@ -227,9 +228,10 @@ def generate_fallback_post(pack: dict) -> str:
 
         if price > 0:
             lines.append(f'{sym} ${price:,.0f} ｜ {regime_cn} ｜ 信号：{bias_cn}')
-            if wall > 0 and price > 0:
+            # [2026-11-30 苏摩111 P2] 价位<1%距离不显示（数据紧贴异常过滤）
+            if wall > 0 and price > 0 and (wall/price-1)*100 >= 1.0:
                 lines.append(f'  🚧 压力 ${wall:,.0f}（+{(wall/price-1)*100:.1f}%）')
-            if pool > 0 and price > 0:
+            if pool > 0 and price > 0 and (1-pool/price)*100 >= 1.0:
                 lines.append(f'  🛡️ 支撑 ${pool:,.0f}（-{(1-pool/price)*100:.1f}%）')
     lines.append('')
 
@@ -255,8 +257,13 @@ def generate_fallback_post(pack: dict) -> str:
     lines.append('▎ 第三件事：我的操作结论')
     lines.append('──────────────────')
     if btc_d:
-        wall = float(btc_d.get('liq_wall',0) or btc_d.get('liq_short',0) or 0)
-        pool = float(btc_d.get('liq_pool',0) or btc_d.get('liq_long',0) or 0)
+        # [2026-11-30 苏摩111 P2] 优先用liq_short/liq_long作为操作结论价位
+        wall = float(btc_d.get('liq_short',0) or btc_d.get('liq_wall',0) or 0)
+        pool = float(btc_d.get('liq_long',0)  or btc_d.get('liq_pool',0)  or 0)
+        btc_p_ref = float(btc_d.get('price',0) or 0)
+        # [2026-11-30 苏摩111 P2] 价位<1%时降级为空仓等待表述
+        if btc_p_ref > 0 and wall > 0 and (wall/btc_p_ref-1)*100 < 1.0: wall = 0
+        if btc_p_ref > 0 and pool > 0 and (1-pool/btc_p_ref)*100 < 1.0: pool = 0
         if btc_bias == 'SHORT' and wall > 0:
             lines.append(f'今天我的方向：BTC偏空。')
             lines.append(f'🚧 等反弹到${wall:,.0f}附近，1H收阴确认再入场。')
@@ -282,8 +289,8 @@ def generate_fallback_post(pack: dict) -> str:
 
     # 互动CTA
     if btc_p > 0:
-        wall2 = float(btc_d.get('liq_wall',0) or 0)
-        pool2 = float(btc_d.get('liq_pool',0) or 0)
+        wall2 = float(btc_d.get('liq_short',0) or btc_d.get('liq_wall',0) or 0)
+        pool2 = float(btc_d.get('liq_long',0)  or btc_d.get('liq_pool',0)  or 0)
         if wall2 > 0 and pool2 > 0:
             cta = (f'你今天在等哪个价位？\n'
                    f'评论 A（等上方${wall2:,.0f}做空）B（等下方${pool2:,.0f}做多）C（今天不动）')
