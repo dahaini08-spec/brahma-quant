@@ -590,9 +590,13 @@ def format_full_report(sym: str, d: dict) -> str:
         if diff_pct > 0.1:  return 'LONG_BUILD'
         if diff_pct < -0.1: return 'SHORT_BUILD'
         return 'NEUTRAL'
-    _oi_15m = d.get('oi_15m') or _oi_dir_from_seq(oi_seq, 1)
-    _oi_1h  = d.get('oi_1h')  or _oi_dir_from_seq(oi_seq, 4)
-    _oi_4h  = d.get('oi_4h')  or _oi_dir_from_seq(oi_seq, 8)
+    # [Fix-OI-str 2026-11-30 苏摩111] oi_Xh字段可能是float（变化量），确保为字符串方向标签
+    def _oi_str(raw, seq_bars):
+        if isinstance(raw, str) and raw.strip(): return raw.strip()
+        return _oi_dir_from_seq(oi_seq, seq_bars)
+    _oi_15m = _oi_str(d.get('oi_15m'), 1)
+    _oi_1h  = _oi_str(d.get('oi_1h'),  4)
+    _oi_4h  = _oi_str(d.get('oi_4h'),  8)
 
     # ── LSR ──
     lsr_big    = d.get('lsr_big', 0.0)       # 大户账户LSR（账户数）

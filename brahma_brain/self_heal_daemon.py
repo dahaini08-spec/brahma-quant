@@ -64,8 +64,8 @@ DATA_SOURCES = [
 
 # ── 进程配置：进程名, 启动命令 ──
 PROCESSES = [
-    ('cvd_ws_collector',     'python3 scripts/cvd_ws_collector.py'),
-    ('liq_multi_exchange',   'python3 scripts/liq_multi_exchange_collector.py'),
+    # [Fix 2026-11-30 苏摩111] cvd_ws_collector/liq_multi_exchange脚本不存在，移出监控
+    # CVD由cron的cvd_ws_collector替代，liq_heatmap由oi_heatmap_builder+liq_data_keeper维护
     ('supercronic',          './supercronic brahma_crontab.txt'),
 ]
 
