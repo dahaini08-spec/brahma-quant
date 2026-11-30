@@ -2385,6 +2385,31 @@ def _inject_macro_lsr_to_state():
                 changed = True
             elif _lb > 0:
                 state['lsr_big_trend'] = 'NEUTRAL'; changed = True
+            # fvg_magnet: 优先fvg_1h_magnet，降级用fvg_4h_magnet
+            if not state.get('fvg_magnet') or float(state.get('fvg_magnet') or 0) == 0:
+                _fm = float(state.get('fvg_1h_magnet') or state.get('fvg_4h_magnet') or 0)
+                if _fm > 0:
+                    state['fvg_magnet'] = _fm; changed = True
+
+            # drawdown_pct / loss_streak: 从drawdown_state.json读取
+            _dd_f = BASE / 'data' / 'drawdown_state.json'
+            if _dd_f.exists():
+                try:
+                    _dd = _j.loads(_dd_f.read_text())
+                    if state.get('drawdown_pct') is None:
+                        state['drawdown_pct'] = float(_dd.get('drawdown_pct', 0) or 0); changed = True
+                    if state.get('loss_streak') is None:
+                        state['loss_streak'] = int(_dd.get('loss_streak', 0) or 0); changed = True
+                except Exception: pass
+
+            # tp兜底: tp=None时从tp1/swing_low/liq_dn推算
+            if not state.get('tp') or float(state.get('tp') or 0) == 0:
+                _tp_v = (float(state.get('tp1') or 0) or
+                         float(state.get('swing_low') or 0) or
+                         float(state.get('liq_dn') or 0))
+                if _tp_v > 0:
+                    state['tp'] = round(_tp_v, 1); changed = True
+
             if changed:
                 state_f.write_text(_j.dumps(state, ensure_ascii=False))
         except Exception as _e:
