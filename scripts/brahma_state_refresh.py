@@ -1934,11 +1934,7 @@ def main():
     except Exception as _bwe:
         print(f'[state_refresh] breakout_watch inject err: {_bwe}')
 
-    # [Fix D0+D6+D8 2026-11-30 苏摩111] macro/lsr_big字段注入state
-    try:
-        _inject_macro_lsr_to_state()
-    except Exception as _mle:
-        print(f'[state_refresh] macro_lsr inject err: {_mle}')
+    # [Fix D0+D6+D8] macro_lsr注入已移至GEX注入完成后（见_inject_macro_lsr调用）
 
     # [封印 2026-11-02 苏摩111] 实时字段补注入：lsr_big/lsr_retail/fr/oi_signal
     try:
@@ -2342,6 +2338,12 @@ def _inject_gex_to_state():
             print(f'[gex_inject] {sym_key}: {_e}')
 
     print(f'[state_refresh] GEX注入完成: BTC zf={gex_all.get("BTC",{}).get("zero_flip","?")} ETH zf={gex_all.get("ETH",{}).get("zero_flip","?")}')
+
+    # [Fix 2026-11-30 苏摩111] macro+lsr_big+P1字段最终注入（在GEX最后写state之后）
+    try:
+        _inject_macro_lsr_to_state()
+    except Exception as _mle:
+        print(f'[state_refresh] macro_lsr inject err: {_mle}')
 
 
 def _inject_macro_lsr_to_state():
