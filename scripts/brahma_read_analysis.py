@@ -144,8 +144,10 @@ def extract(sym: str, st: dict, steps: dict, aa_age_h: float) -> dict:
     rr_calc = round((ns_lo-ns_tp)/(ns_sl-ns_lo),2) if ns_sl>ns_lo and ns_tp>0 else 0
 
     # 仓位建议
-    if gex<0.5 and nodes<4:   pos,pflag = '2%（GEX封禁+达摩不足）','⛔'
-    elif gex<0.5:              pos,pflag = '2.5%（GEX封禁）','⛔'
+    # [Fix-GEX 2026-11-30 苏摩111] GEX封禁=仅降仓，不封单
+    # 合约视角：GEX只影响波动预期，不代表信号无效
+    if gex<0.5 and nodes<4:   pos,pflag = '1.5%（GEX近ZF+达摩低）','⚠️'
+    elif gex<0.5:              pos,pflag = '2%（GEX近ZeroFlip）','⚠️'
     elif nodes<4:              pos,pflag = f'3%（达摩院{nodes}/8）','⚠️'
     else:                      pos,pflag = '5%','✅'
 
@@ -241,6 +243,27 @@ def mode_vip(results: list, NOW: str):
             print(f"杠杆 5x｜仓位 {r['pos']}  RR={r['ns_rr']:.2f}")
         elif r['ns_lo'] > 0 and r['ns_lo'] <= r['px'] * 1.0005:
             print(f"⏳ 挂单区${r['ns_lo']:,.0f}低于现价${r['px']:,.0f} → 等主链刷新")
+            # [Fix-SMC 2026-11-30 苏摩111] 挂单区低于现价时强制输出SMC关键位
+            try:
+                import json as _smc_j; from pathlib import Path as _smc_p
+                _smc_st = _smc_j.loads((_smc_p(__file__).parent.parent/'data'/f'brahma_state_{r["sym"].lower()}.json').read_text())
+                _smc_swh = float(_smc_st.get('swing_high',0) or 0)
+                _smc_swl = float(_smc_st.get('swing_low',0) or 0)
+                _smc_lw  = float(_smc_st.get('liq_wall',0) or _smc_st.get('liq_short',0) or 0)
+                _smc_lp  = float(_smc_st.get('liq_pool',0) or _smc_st.get('liq_long',0) or 0)
+                _smc_fvg = _smc_st.get('fvg_4h','NONE')
+                _smc_fvgm= float(_smc_st.get('fvg_magnet',0) or 0)
+                _smc_px  = float(r.get('px',0) or 0)
+                parts = []
+                if _smc_swh > _smc_px*1.005: parts.append(f"SwingH=${_smc_swh:,.1f}(+{(_smc_swh/_smc_px-1)*100:.1f}%)")
+                if _smc_swl > 0 and _smc_swl < _smc_px*0.995: parts.append(f"SwingL=${_smc_swl:,.1f}({(_smc_swl/_smc_px-1)*100:.1f}%)")
+                if _smc_lw > _smc_px*1.001: parts.append(f"清算墙=${_smc_lw:,.1f}(+{(_smc_lw/_smc_px-1)*100:.1f}%)")
+                if _smc_lp > 0 and _smc_lp < _smc_px*0.999: parts.append(f"清算池=${_smc_lp:,.1f}({(_smc_lp/_smc_px-1)*100:.1f}%)")
+                if _smc_fvg != 'NONE' and _smc_fvgm > 0: parts.append(f"FVG4H={_smc_fvg}磁铁=${_smc_fvgm:,.1f}")
+                if parts:
+                    print(f"  📍 SMC关键位: {' | '.join(parts)}")
+            except Exception:
+                pass
         elif not _ev_ok:
             _reject_msg = _ev_reject_reason if '_ev_reject_reason' in dir() and _ev_reject_reason else 'EV负门控拦截'
             print(f"⏳ {_reject_msg} → 等WR确认后入场")
@@ -263,27 +286,29 @@ def mode_vip(results: list, NOW: str):
                     _fao_sl = round(_fao_px - _fao_atr1 * 1.5, 1)
                     _fao_tp = _fao_swh if _fao_swh > _fao_px * 1.01 else round(_fao_px * 1.04, 1)
                     _fao_rr = round((_fao_tp - _fao_px) / (_fao_px - _fao_sl), 1) if _fao_px > _fao_sl > 0 else 0
-                    if _fao_rr >= 1.0:
+                    if _fao_rr >= 1.0:  # [高频合约视角] RR>=1.0即可入场
+                        _hf_tier = '高频锁利✅' if _fao_rr >= 1.5 else '高频可入⚠️'
                         print(f"")
                         print(f"⚡ 备用策略·RSI超卖反弹（全周期关键位）")
                         print(f"  RSI_1H={_fao_rsi1:.0f} RSI_4H={_fao_rsi4:.0f} → 超卖区间多单机会")
                         print(f"  🟢 多单｜市价附近入场 ${_fao_px:,.1f}")
                         print(f"  止损 ${_fao_sl:,.1f}（1.5×ATR_1H=${_fao_atr1:.0f}）")
-                        print(f"  目标 ${_fao_tp:,.1f}  RR={_fao_rr:.1f}{'✅' if _fao_rr>=1.5 else '⚠️'}")
-                        print(f"  ⚠️ 主链score不足，仓位×0.5（高频小仓）")
+                        print(f"  目标 ${_fao_tp:,.1f}  RR={_fao_rr:.1f} {_hf_tier}")
+                        print(f"  仓位×0.5（备用信号）")
                 # 条件2: RSI_1H极度超买(>75) 或 RSI_4H超买(>65) → 强制输出空单备用策略
                 elif _fao_rsi1 > 75 or _fao_rsi4 > 65:
                     _fao_sl = round(_fao_px + _fao_atr1 * 1.5, 1)
                     _fao_tp = _fao_swl if _fao_swl < _fao_px * 0.99 and _fao_swl > 0 else round(_fao_px * 0.96, 1)
                     _fao_rr = round((_fao_px - _fao_tp) / (_fao_sl - _fao_px), 1) if _fao_sl > _fao_px > _fao_tp > 0 else 0
-                    if _fao_rr >= 1.0:
+                    if _fao_rr >= 1.0:  # [高频合约视角] RR>=1.0即可入场
+                        _hf_tier = '高频锁利✅' if _fao_rr >= 1.5 else '高频可入⚠️'
                         print(f"")
                         print(f"⚡ 备用策略·RSI超买回落（全周期关键位）")
                         print(f"  RSI_1H={_fao_rsi1:.0f} RSI_4H={_fao_rsi4:.0f} → 超买区间空单机会")
                         print(f"  🔴 空单｜市价附近入场 ${_fao_px:,.1f}")
                         print(f"  止损 ${_fao_sl:,.1f}（1.5×ATR_1H=${_fao_atr1:.0f}）")
-                        print(f"  目标 ${_fao_tp:,.1f}  RR={_fao_rr:.1f}{'✅' if _fao_rr>=1.5 else '⚠️'}")
-                        print(f"  ⚠️ 主链score不足，仓位×0.5（高频小仓）")
+                        print(f"  目标 ${_fao_tp:,.1f}  RR={_fao_rr:.1f} {_hf_tier}")
+                        print(f"  仓位×0.5（备用信号）")
             except Exception:
                 pass
         # [LiqPoolSweep 2026-11-21 苏摩111] 清算反转多单信号追加输出

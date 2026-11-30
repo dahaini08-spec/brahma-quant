@@ -1106,7 +1106,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
         f'当前score={score:.1f}（raw={raw_score:.1f}，达摩院IC降权后）',
         '```',
         '',
-        f'> 📐 达摩院：{"score=" + f"{score:.0f}" + "，94维IC降权诚实结果，不是系统故障。" if score < 20 else "score达标。"}',
+        f'> 📐 达摩院：{"score=" + f"{score:.0f}" + "（IC参考权重，不影响SMC/清算/RSI信号有效性）" if score < 20 else "score达标。"}',
         '',
         '---',
         '',
