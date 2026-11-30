@@ -2173,6 +2173,10 @@ def _inject_gex_to_state():
                 state['gex_zero_flip'] = zf
                 state['zero_flip']     = zf
                 state['gex_zf']        = zf  # [修复 2026-10-29 苏摩111] 统一字段名
+                state['gex_zeroflip']  = zf  # [Fix 2026-11-30 苏摩111] format_full_report读gex_zeroflip
+                # gex_total从gs写入（如有）
+                _gt = gs.get('gex_total', gs.get('total_gex', 0))
+                if _gt: state['gex_total'] = float(_gt)
                 # [BugFix 2026-11-20 苏摩111] 同步计算 gex_magnet_dist_pct
                 # 根因：P1-③块在_state_copy路径计算但state写入后没有回填
                 _px_gex = float(state.get('price', 0) or 0)
