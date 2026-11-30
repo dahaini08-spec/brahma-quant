@@ -217,10 +217,12 @@ def find_fvg(highs: list, lows: list, closes: list, lookback: int = 500, atr_1h:
     bear_fvg = []   # 看空FVG（K1低 > K3高）
 
     # [P2a] ATR动态门槛计算
-    _gap_min_pct = 0.15  # 静态兜底 0.15%
+    # [Fix-FVG 2026-11-30 苏摩111] 上限封顶0.3%，防止震荡期ATR偏大导致FVG全被过滤
+    # 根因：BTC ATR_1H=$600 → _atr_pct=1.01% → 门槛0.505% → 所有<0.5%的FVG被过滤→全NONE
+    _gap_min_pct = 0.10  # 静态兜底 0.10%（原0.15%，降低保证捕捉小缺口）
     if atr_1h > 0 and price > 0:
         _atr_pct = atr_1h / price * 100  # ATR转百分比
-        _gap_min_pct = max(0.15, 0.5 * _atr_pct)  # max(静态, 0.5×ATR%)
+        _gap_min_pct = max(0.10, min(0.3, 0.3 * _atr_pct))  # 封顶0.3%，防震荡期全NONE
 
     start = max(0, len(closes) - lookback)
 
