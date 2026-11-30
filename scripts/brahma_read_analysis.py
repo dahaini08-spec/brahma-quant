@@ -652,7 +652,7 @@ def main():
                 print(f"CVD={r['cvd']}({r['cvd1']:+.0f})  OI={r['oi_dir']}")
                 if r['ns_lo']>0:
                     print(f"策略: 空单区 {fp(r['ns_lo'],0)}~{fp(r['ns_hi'],0)}  SL={fp(r['ns_sl'],0)}")
-                    print(f"      RR={r['ns_rr']:.2f}  SL={r['sl_atr']:.2f}×ATR {'✅' if r['sl_atr']>=1.5 else '⚠️'}  距离{r['dist_pct']:+.1f}%")
+                    print(f"      RR={r['ns_rr']:.2f}  SL={r['sl_atr']:.2f}×ATR {'✅' if r['sl_atr']>=1.5 else '⚠️'}  距离{r.get('dist_pct',0.0):+.1f}%")  # [Fix-KeyError 2026-11-30]
         print()
         mode_vip(results, NOW)
 
