@@ -1961,11 +1961,8 @@ def main():
 
     # [Fix D0+D6+D8] macro_lsr注入已移至GEX注入完成后（见_inject_macro_lsr调用）
 
-    # [封印 2026-11-02 苏摩111] 实时字段补注入：lsr_big/lsr_retail/fr/oi_signal
-    try:
-        _inject_realtime_fields_to_state()
-    except Exception as _rte:
-        print(f'[state_refresh] rt_inject err: {_rte}')
+    # [Fix-Order 2026-11-30 苏摩111] rt_inject已移至GEX+macro_lsr之后执行
+    # 根因：在此调用会被后续macro_lsr写state覆盖 → 移至最末位
 
     # [P0① 2026-10-30 苏摩111] vip_snapshot实时化：每次state刷新同步更新
     # 根因：deep_analysis每60min跑一次 → vip_snapshot最老45min → 神经感知推陈旧VIP
@@ -2369,6 +2366,13 @@ def _inject_gex_to_state():
         _inject_macro_lsr_to_state()
     except Exception as _mle:
         print(f'[state_refresh] macro_lsr inject err: {_mle}')
+
+    # [Fix-Order 2026-11-30 苏摩111] rt_inject_v2最后执行（覆盖所有缓存旧值）
+    # 必须在macro_lsr之后，确保bb/vwap/stochrsi/fr_trend不被覆盖
+    try:
+        _inject_realtime_fields_to_state()
+    except Exception as _rte:
+        print(f'[state_refresh] rt_inject err: {_rte}')
 
 
 def _inject_macro_lsr_to_state():
