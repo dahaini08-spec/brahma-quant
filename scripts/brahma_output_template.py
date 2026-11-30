@@ -1202,12 +1202,15 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
                 '```',
             ]
     else:
+        # [Fix-P0 2026-11-30] 全路径兜底初始化，防止NEUTRAL/WAIT路径未定义变量
         icon = '🔴' if signal_dir == 'SHORT' else '🟢'
         dir_cn = '空单' if signal_dir == 'SHORT' else ('多单' if signal_dir == 'LONG' else '等待')  # [P0 2026-11-30 苏摩111] NEUTRAL兜底
         # [封印 2026-10-07 苏摩111] entry/sl为0时用清算地图补充
         _atr1h = d.get('atr_1h', 0) or (p * 0.004)
         _atr4h = d.get('atr_4h', 0) or (p * 0.008)
         _e_lo, _e_hi = entry_lo, entry_hi
+        _hf_mode = (_atr1h < 200)  # [Fix-P0 2026-11-30] 兜底初始化防UnboundLocalError
+        _tp_short = round(p - _atr1h * 3, 1)  # 高频锁利兜底
         _sl, _tp1, _tp2, _tp3, _rr = sl, tp1, tp2, tp3, rr
         # [2026-11-17 苏摩111] P1-C入场区优先后强制重算SL/TP/RR
         # 根因: swing_high入场区 vs step10旧SL不匹配，导致SL<入场价
@@ -1284,6 +1287,20 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
             '```',
         ]
     else:
+        # [Fix-P0 2026-11-30 苏摩111] 兜底：signal_dir=NEUTRAL时icon/dir_cn/变量未定义
+        _atr1h_fb = float(d.get('atr_1h', p * 0.004) or p * 0.004)
+        if 'icon' not in dir(): icon = '🔴' if signal_dir == 'SHORT' else ('🟢' if signal_dir == 'LONG' else '⚪')
+        if 'dir_cn' not in dir(): dir_cn = '空单' if signal_dir == 'SHORT' else ('多单' if signal_dir == 'LONG' else '等待')
+        if '_hf_mode' not in dir(): _hf_mode = (_atr1h_fb < 200)
+        if '_tp_short' not in dir(): _tp_short = round(p - _atr1h_fb * 3, 1)
+        if '_e_lo' not in dir() or _e_lo == 0: _e_lo = float(d.get('near_short_entry_lo', d.get('entry_lo', p)) or p)
+        if '_e_hi' not in dir() or _e_hi == 0: _e_hi = round(_e_lo * 1.005, 1)
+        if '_sl' not in dir() or _sl == 0: _sl = round(_e_hi * 1.025, 1)
+        if '_tp1' not in dir() or _tp1 == 0: _tp1 = float(d.get('swing_low', round(p * 0.97, 1)) or round(p * 0.97, 1))
+        if '_tp2' not in dir() or _tp2 == 0: _tp2 = round(_tp1 - _atr1h_fb * 2, 1)
+        if '_tp3' not in dir() or _tp3 == 0: _tp3 = round(_tp1 - _atr1h_fb * 4, 1)
+        if '_rr' not in dir() or _rr == 0:
+            _rr = round((_e_lo - _tp1) / (_sl - _e_lo), 1) if _sl > _e_lo > _tp1 > 0 else 0
         lines += [
             '```',
             f'🌿 姓赵不宣 | {sym} 今日布局',
