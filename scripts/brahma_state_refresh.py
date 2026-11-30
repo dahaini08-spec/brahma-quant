@@ -3015,6 +3015,90 @@ def _inject_realtime_fields_to_state():
             if _lsr5b > 0:
                 state['long_short_ratio'] = _lsr5b
                 state['lsr_long_pct']     = _lsr5b
+
+            # [融合升级 2026-11-30 苏摩111] BB/VWAP/FR趋势/RSI精确实时注入
+            # 覆盖旧值，避免双重输出和缓存脏数据
+            try:
+                # 拉取1H/4H K线
+                _k1h_url = f'https://fapi.binance.com/fapi/v1/klines?symbol={sym_usdt}&interval=1h&limit=100'
+                _k4h_url = f'https://fapi.binance.com/fapi/v1/klines?symbol={sym_usdt}&interval=4h&limit=60'
+                _k1h = _j.loads(_ur.urlopen(_k1h_url, timeout=6, context=_ctx).read())
+                _k4h = _j.loads(_ur.urlopen(_k4h_url, timeout=6, context=_ctx).read())
+
+                # RSI精确计算（强制覆盖state缓存）
+                def _rsi(kl, p=14):
+                    cl=[float(k[4]) for k in kl]
+                    g=[max(cl[i]-cl[i-1],0) for i in range(1,len(cl))]
+                    l=[max(cl[i-1]-cl[i],0) for i in range(1,len(cl))]
+                    ag=sum(g[-p:])/p; al=sum(l[-p:])/p
+                    return round(100-100/(1+ag/al),2) if al>0 else 100.0
+                state['rsi_1h'] = _rsi(_k1h)
+                state['rsi_4h'] = _rsi(_k4h)
+
+                # ATR精确计算
+                def _atr(kl, p=14):
+                    trs=[]
+                    for i in range(1,len(kl)):
+                        h,l2,pc=float(kl[i][2]),float(kl[i][3]),float(kl[i-1][4])
+                        trs.append(max(h-l2,abs(h-pc),abs(l2-pc)))
+                    return round(sum(trs[-p:])/p, 2)
+                state['atr_1h'] = _atr(_k1h)
+                state['atr_4h'] = _atr(_k4h)
+
+                # BB布林带1H（强制覆盖）
+                _cl20=[float(k[4]) for k in _k1h[-20:]]
+                _mid=sum(_cl20)/20; _std=(_sum:=sum((c-_mid)**2 for c in _cl20)/20)**0.5
+                state['bb_mid_1h']   = round(_mid,2)
+                state['bb_upper_1h'] = round(_mid+2*_std,2)
+                state['bb_lower_1h'] = round(_mid-2*_std,2)
+                state['bb_width_1h'] = round(_std*2/_mid*100,4)
+                state['bb_upper']    = state['bb_upper_1h']  # 兼容旧字段
+                state['bb_lower']    = state['bb_lower_1h']
+                state['bb_width']    = state['bb_width_1h']
+
+                # VWAP_24H
+                _k24=[float(k[7]) for k in _k1h[-24:]]
+                _tp24=[((float(k[2])+float(k[3])+float(k[4]))/3) for k in _k1h[-24:]]
+                _vols=[float(k[5]) for k in _k1h[-24:]]
+                _vwap=round(sum(t*v for t,v in zip(_tp24,_vols))/sum(_vols),2) if sum(_vols)>0 else 0
+                _px_now=float(state.get('price',0) or 0)
+                state['vwap_24h']     = _vwap
+                state['vwap_signal']  = 'ABOVE' if _px_now>_vwap else 'BELOW'
+
+                # FR趋势历史
+                _fr_url = f'https://fapi.binance.com/fapi/v1/fundingRate?symbol={sym_usdt}&limit=8'
+                _fr_hist = _j.loads(_ur.urlopen(_fr_url, timeout=5, context=_ctx).read())
+                _frs=[float(f['fundingRate'])*100 for f in _fr_hist]
+                state['fr_trend_8h'] = ('POSITIVE' if all(f>0 for f in _frs)
+                                        else 'NEGATIVE' if all(f<0 for f in _frs) else 'MIXED')
+                state['fr_avg_8h'] = round(sum(_frs)/len(_frs),5)
+
+                # Swing High/Low（4H 20根，强制更新）
+                state['swing_high'] = round(max(float(k[2]) for k in _k4h[-20:]),2)
+                state['swing_low']  = round(min(float(k[3]) for k in _k4h[-20:]),2)
+
+                # Hurst截断铁律（防止>1）
+                _h = float(state.get('hurst',0.5) or 0.5)
+                state['hurst'] = round(min(1.0,max(0.0,_h)),4)
+
+                # [B-融合 2026-11-30 苏摩111] MACD/StochRSI别名注入
+                # 根因: 分析脚本同时读macd_dif_1h(MACD线)和macd_line_1h，需双写别名
+                _ml1h = float(state.get('macd_line_1h',0) or 0)
+                _ms1h = float(state.get('macd_signal_1h',0) or 0)
+                _mh1h = float(state.get('macd_hist_1h',0) or 0)
+                if _ml1h != 0:
+                    state['macd_dif_1h'] = round(_ml1h, 4)   # DIF = MACD线
+                    state['macd_dea_1h'] = round(_ms1h, 4)   # DEA = Signal线
+                # StochRSI顶层别名（部分读取路径只读stochrsi_k而非stochrsi_k_1h）
+                _sk1h = float(state.get('stochrsi_k_1h', state.get('stochrsi_k', 50)) or 50)
+                _sd1h = float(state.get('stochrsi_d_1h', state.get('stochrsi_d', 50)) or 50)
+                state['stochrsi_k'] = round(_sk1h, 2)
+                state['stochrsi_d'] = round(_sd1h, 2)
+
+                print(f'[rt_inject_v2] {sym_key}: RSI_1H={state["rsi_1h"]} BB_up={state["bb_upper_1h"]} VWAP={state["vwap_24h"]} macd_dif={state.get("macd_dif_1h")}')
+            except Exception as _ve:
+                print(f'[rt_inject_v2] {sym_key} v2_err: {_ve}')
+
             tmp.write_text(_j.dumps(state, ensure_ascii=False))
             tmp.replace(state_f)
             print(f'[rt_inject] {sym_key}: lsr_big={state.get("lsr_big")} fr_now={state.get("fr_now")} oi_signal={state.get("oi_signal")}')
