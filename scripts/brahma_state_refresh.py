@@ -1934,6 +1934,12 @@ def main():
     except Exception as _bwe:
         print(f'[state_refresh] breakout_watch inject err: {_bwe}')
 
+    # [Fix D0+D6+D8 2026-11-30 苏摩111] macro/lsr_big字段注入state
+    try:
+        _inject_macro_lsr_to_state()
+    except Exception as _mle:
+        print(f'[state_refresh] macro_lsr inject err: {_mle}')
+
     # [封印 2026-11-02 苏摩111] 实时字段补注入：lsr_big/lsr_retail/fr/oi_signal
     try:
         _inject_realtime_fields_to_state()
@@ -2336,6 +2342,51 @@ def _inject_gex_to_state():
             print(f'[gex_inject] {sym_key}: {_e}')
 
     print(f'[state_refresh] GEX注入完成: BTC zf={gex_all.get("BTC",{}).get("zero_flip","?")} ETH zf={gex_all.get("ETH",{}).get("zero_flip","?")}')
+
+
+def _inject_macro_lsr_to_state():
+    """
+    [Fix D0+D6+D8 2026-11-30 苏摩111]
+    macro_real.json → state: fed_rate/fear_greed/qqq_change_1d/xau_change_1d/btc_dominance
+    lsr_big_acct/lsr_big_trend → 从state.lsr_big/lsr_retail推算
+    根因: format_full_report读state.fed_rate等 → None → D0/D8显示异常
+    """
+    import json as _j, pathlib as _pl
+    BASE = _pl.Path(__file__).parent.parent
+    macro_f = BASE / 'data' / 'macro_real.json'
+    for sym_key in ('BTC', 'ETH'):
+        state_f = BASE / 'data' / f'brahma_state_{sym_key.lower()}.json'
+        if not state_f.exists():
+            continue
+        try:
+            state = _j.loads(state_f.read_text())
+            changed = False
+            # macro字段
+            if macro_f.exists():
+                md = _j.loads(macro_f.read_text())
+                for fld in ('fed_rate','fear_greed','qqq_change_1d','xau_change_1d',
+                            'btc_dominance','fg_index','nasdaq_change','gold_change'):
+                    val = md.get(fld)
+                    if val is not None and not state.get(fld):
+                        state[fld] = val; changed = True
+                # fg_index别名
+                if not state.get('fg_index') and state.get('fear_greed'):
+                    state['fg_index'] = state['fear_greed']; changed = True
+            # lsr_big_acct: 从lsr_big推算
+            if not state.get('lsr_big_acct') and state.get('lsr_big'):
+                state['lsr_big_acct'] = float(state['lsr_big']); changed = True
+            # lsr_big_trend: 大户vs散户分歧
+            if not state.get('lsr_big_trend'):
+                _lb = float(state.get('lsr_big', 0) or 0)
+                _lr = float(state.get('lsr_retail', _lb) or _lb)
+                if _lb > 0 and _lr > 0:
+                    state['lsr_big_trend'] = 'REDUCING_LONG' if _lb < _lr - 5 else 'ADDING_LONG' if _lb > _lr + 5 else 'NEUTRAL'
+                    changed = True
+            if changed:
+                state_f.write_text(_j.dumps(state, ensure_ascii=False))
+        except Exception as _e:
+            pass
+    print(f'[state_refresh] macro+lsr_big注入完成')
 
 
 def _inject_breakout_watch_to_state():
