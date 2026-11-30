@@ -1068,8 +1068,18 @@ def build_pump_alert() -> str:
                 '区间里做单，盈亏比天然不占优——等突破确认再动。',
             ]
             _closer = _MS_CLOSERS[int(_t_ms.time()//3600) % len(_MS_CLOSERS)]
+            # [2026-11-30 苏摩111] 加价位型互动CTA
+            import time as _tms2
+            _cta_pool = [
+                f'你今天怎么操作？评论 A（做多等反弹）B（做空等下破）C（空仓等信号）',
+                f'今天BTC这个走势，你是追还是等？评论 A（追，方向清晰）B（等，等更好的入场点）C（今天不动）',
+                f'现在持仓的说说你在哪个方向？评论 A（持多）B（持空）C（空仓中）',
+            ]
+            _ms_cta = _cta_pool[int(_tms2.time()//3600) % len(_cta_pool)]
             mini_lines.extend(['',
                 _closer,
+                '',
+                _ms_cta,
                 '',
                 '你现在是空仓等机会还是持仓扛着？',
                 '',

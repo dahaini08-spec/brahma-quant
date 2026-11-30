@@ -269,11 +269,16 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
             hook += f'  今天ETH系统判空，BTC系统偏多。我的选择：只看空ETH。'
             hook += f'  （BTC系统为多信号，优先跟随BTC方向为主）'
     elif n_bear == 2:
+        # [2026-11-30 苏摩111] 升级hook：价格数字+情绪疑问公式
+        _btc_p_now = float(analysis_by_sym.get('BTC',{}).get('price',0) or 0)
+        _p_str = f'BTC在${_btc_p_now:,.0f}' if _btc_p_now > 0 else 'BTC今天'
         _bear_hooks = [
-            f'今天两个盘子都没给多信号。不是机会没来——是这种盘面做多的人，大概率是在给空头送钱。',
+            f'{_p_str}——散户还在等反弹，但数据说的是另一件事。',
             f'系统今天判空。很多人问我为什么不做多：因为大多数时候，抗拒方向才是亏钱的开始。',
-            f'双空信号。我知道有人在等反弹抄底——散户{_lsr_max:.0f}%多头拥挤，主力最爱的就是这种场景。',
+            f'{_p_str}——散户{_lsr_max:.0f}%多头，主力最喜欢的猎杀场景。',
             f'两个盘子都判空了。这不是悲观，这是系统在读懂主力正在做什么。',
+            f'止损墙就在头上，但还有人在追多——是谁给了他们勇气？',
+            f'大多数人今天在等反弹做多，但数据说的是另一件事。',
         ]
         hook = _rnd_hook.choice(_bear_hooks)
     elif n_bull == 2:
@@ -285,11 +290,16 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         ]
         hook = _rnd_hook.choice(_bull_hooks)
     else:
+        # [2026-11-30 苏摩111] WAIT hook升级：制造悬念感
+        _btc_p_wait = float(analysis_by_sym.get('BTC',{}).get('price',0) or 0)
+        _pw_str = f'BTC在${_btc_p_wait:,.0f}' if _btc_p_wait > 0 else 'BTC今天'
         _wait_hooks = [
             f'{_period_str}，系统还没给方向。这不是坏事——没有高确定性机会的时候，空仓就是最好的仓位。',
-            f'今天两个盘子都没有触发信号。我做了5年合约，最难学会的一件事就是：等。',
-            f'{_period_str}最值得注意的不是价格，是两侧都没有给入场条件——这种时候手痒才是最大的风险。',
+            f'{_pw_str}——两个盘子都在积累势能，方向出来会很快，但还没出来。',
+            f'今天没有入场点，这个判断需要勇气。',
             f'系统今天的答案是：等。不是等不起，是这种盘面做单的胜率根本不支持进场。',
+            f'{_pw_str}——区间里做单=在无人区搏方向，今天最贵的操作是手痒。',
+            f'两个盘子同时沉默。历史规律：盘整越久，突破越快——但方向还没选好。',
         ]
         hook = _rnd_hook.choice(_wait_hooks)
 
