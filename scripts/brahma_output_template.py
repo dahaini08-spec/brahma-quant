@@ -202,7 +202,7 @@ def _get_cross_market_block(d: dict) -> list:
         return [f'> 跨市场数据获取失败: {_ex}']
 
 
-def format_full_report(sym: str, d: dict) -> str:
+def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
     """
     标准三方联合输出格式（预判系统版 2026-10-11 苏摩111封印）
     d = 分析结果字典，包含所有维度数据
@@ -213,6 +213,9 @@ def format_full_report(sym: str, d: dict) -> str:
     import time as _t_age
     _analysis_age_h = (_t_age.time() - float(d.get('ts', _t_age.time()))) / 3600
     p   = d.get('price', 0)
+    # [Fix-LivePx 2026-11-30 苏摩111] 实时价覆盖：五问始终基于最新价，不受state快照影响
+    if live_px and float(live_px) > 0:
+        p = float(live_px)
     reg = d.get('regime', 'CHOP_MID')
 
     # ── [强制第一块] 主力预判（预判系统核心宪法 2026-10-11 苏摩111封印）──
