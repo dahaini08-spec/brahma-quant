@@ -605,7 +605,16 @@ def main():
                     _sp_ra = _dp(__file__).parent.parent / 'data' / f'brahma_state_{r["sym"].lower()}.json'
                     if _sp_ra.exists():
                         _sd_ra = _dj.loads(_sp_ra.read_text())
-                        _fr2 = _fmt_ra(r['sym'], _sd_ra)
+                        # [Fix-LivePx 2026-11-30 苏摩111] 实时价传入，五问基于最新价
+                        try:
+                            import urllib.request as _ura2, json as _jlp2
+                            _lpx_r2 = _jlp2.loads(_ura2.urlopen(
+                                f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={r["sym"]}USDT',
+                                timeout=4).read())
+                            _live_px2 = float(_lpx_r2.get('price', 0))
+                        except Exception:
+                            _live_px2 = 0.0
+                        _fr2 = _fmt_ra(r['sym'], _sd_ra, live_px=_live_px2)
                 except Exception as _era:
                     pass  # 生成失败继续走摘要兜底
             if _fr2 and len(_fr2) > 500:
