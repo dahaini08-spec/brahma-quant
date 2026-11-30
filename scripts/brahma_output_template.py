@@ -1217,20 +1217,32 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
         _atr4h_v = float(d.get('atr_4h', p * 0.012) or p * 0.012)
         if signal_dir == 'SHORT' and _swh_e > p * 1.001:
             # swing_high有效 → 重算SHORT SL/TP/RR
+            # [Fix-HF-RR 2026-11-30 苏摩111] 高频档(ATR_1H<$200)用ATR_1H作SL基准
             _e_lo = round(_swh_e * 1.000, 1)
             _e_hi = round(_swh_e * 1.005, 1)
-            _sl   = round(_e_hi + max(_e_hi * 0.025, _atr4h_v * 1.5), 1)
-            _tp1  = round(_swl_e, 1) if _swl_e > 0 else round(p - _atr4h_v * 2, 1)
+            _hf_mode = _atr1h_v < 200  # 高频档：ATR_1H<$200（ETH/SOL/美股代币）
+            if _hf_mode:
+                _sl = round(_e_hi + max(_e_hi * 0.015, _atr1h_v * 1.5), 1)  # 高频：1.5×ATR_1H
+            else:
+                _sl = round(_e_hi + max(_e_hi * 0.025, _atr4h_v * 1.5), 1)  # 趋势：1.5×ATR_4H
+            _tp1  = round(_swl_e, 1) if _swl_e > 0 else round(p - _atr4h_v * 2, 1)  # 趋势目标
+            _tp_short = round(_e_lo - _atr1h_v * 3, 1)  # 高频近端目标（3×ATR_1H）
             _tp2  = round(_tp1 - _atr1h_v * 2, 1)
             _tp3  = round(_tp2 - _atr1h_v * 2, 1)
             _e_mid = (_e_lo + _e_hi) / 2
             _rr   = round((_e_mid - _tp1) / (_sl - _e_mid), 1) if _sl > _e_mid > _tp1 else 0
         elif signal_dir == 'LONG' and _swl_e < p * 0.999 and _swl_e > 0:
             # swing_low有效 → 重算LONG SL/TP/RR
+            # [Fix-HF-RR 2026-11-30 苏摩111] 高频档用ATR_1H作SL基准
             _e_lo = round(_swl_e * 0.995, 1)
             _e_hi = round(_swl_e * 1.000, 1)
-            _sl   = round(_e_lo - max(_e_lo * 0.02, _atr4h_v * 1.5), 1)
-            _tp1  = round(_swh_e, 1) if _swh_e > p else round(p + _atr4h_v * 2, 1)
+            _hf_mode = _atr1h_v < 200
+            if _hf_mode:
+                _sl = round(_e_lo - max(_e_lo * 0.015, _atr1h_v * 1.5), 1)  # 高频：1.5×ATR_1H
+            else:
+                _sl = round(_e_lo - max(_e_lo * 0.02, _atr4h_v * 1.5), 1)   # 趋势：1.5×ATR_4H
+            _tp1  = round(_swh_e, 1) if _swh_e > p else round(p + _atr4h_v * 2, 1)  # 趋势目标
+            _tp_short = round(_e_hi + _atr1h_v * 3, 1)  # 高频近端目标
             _tp2  = round(_tp1 + _atr1h_v * 2, 1)
             _tp3  = round(_tp2 + _atr1h_v * 2, 1)
             _e_mid = (_e_lo + _e_hi) / 2
@@ -1279,7 +1291,12 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
             f'{icon} {dir_cn}｜挂单区 ${_e_lo:,.1f}~${_e_hi:,.1f}',
             f'触发条件: {"价格进入区间 + 1H收阴确认" if signal_dir=="SHORT" else "价格进入区间 + 1H收阳确认"}',
             f'[{"逆势短多(大方向SHORT,顺势=空)" if signal_dir=="SHORT" else "顺势做多" if signal_dir=="LONG" else "WAIT方向未确认"}｜时框:1H-4H反弹]',
-            f'止损 ${_sl:,.1f}｜目标 ${_tp1:,.1f}→${_tp2:,.1f}→${_tp3:,.1f}',
+            *(
+                [f'🎯 高频锁利 ${_tp_short:,.1f}（3×ATR_1H，震荡出场）',
+                 f'📈 趋势目标 ${_tp1:,.1f}→${_tp2:,.1f}→${_tp3:,.1f}（波段持仓）']
+                if _hf_mode else
+                [f'止损 ${_sl:,.1f}｜目标 ${_tp1:,.1f}→${_tp2:,.1f}→${_tp3:,.1f}']
+            ),
             f'杠杆 {lever}x｜仓位 {pos_size}%',
             f'⚠️ RR={_rr:.1f}（入场${_e_hi:,.0f}→目标${_tp1:,.0f}/止损${_sl:,.0f}）｜EV={ev:+.3f}%',
             f'🚫 破${_sl:,.1f}作废',
