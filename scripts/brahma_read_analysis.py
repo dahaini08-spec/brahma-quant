@@ -276,12 +276,12 @@ def mode_vip(results: list, NOW: str):
     # 警告
     warns = set()
     for r in results:
-        if r['rsi_1d']<15: warns.add(f"RSI 1D={r['rsi_1d']}极度超卖，不追空")
-        if r['gex']<0.5:   warns.add(f"{r['sym']} GEX封禁(dist={r['gex']:.3f}%)")
-        if r['nodes']<4:   warns.add(f"达摩院{r['nodes']}/8，仓位控制")
+        # [Fix-CleanWarn 2026-12-01 苏摩111] 移除达摩院仓位控制+GEX封禁警告
+        # 梵天不管仓位，这些警告干扰苏摩判断
+        if r['rsi_1d']<15: warns.add(f"RSI 1D极度超卖({r['rsi_1d']:.0f})，注意反弹")
     for w in sorted(warns): print(f"⚠️ {w}")
     sls = [f"{r['sym']}破{fp(r['ns_sl'],0)}" for r in results if r['ns_sl']>0]
-    if sls: print(f"🚫 {' / '.join(sls)} 作废")
+    # [Fix-CleanWarn] 🚫作废条件移除：梵天提供分析，苏摩判断是否入场
 
     # [P2 2026-11-27 苏摩111] 刀9: VIP三层分频输出（蓝1H/黄4H/红1D）
     # 根因: 单一卡片遮蔽周期分歧，苏摩看到「入场」以为所有周期同意
@@ -545,13 +545,13 @@ def mode_audit(results: list, NOW: str, aa: dict):
         print(f"\n【{sym} 高风险项】")
         risks = []
         if r['rsi_1d']<15:           risks.append(f"RSI 1D={r['rsi_1d']}极端超卖，大反弹随时")
-        if r['gex']<0.5:             risks.append(f"GEX封禁dist={r['gex']:.3f}%")
+        # [Fix-CleanRisk] GEX仅参考，不影响分析策略输出
         if r['zf']>0 and abs(r['px']-r['zf'])<200:
             risks.append(f"价格距ZeroFlip仅${abs(r['px']-r['zf']):.0f}，SL极易被扫")
-        if r['nodes']<4:             risks.append(f"达摩院{r['nodes']}/8不足")
+        # [Fix-CleanRisk] 达摩院nodes仅参考，不限制梵天输出
         s11_data = r['steps'].get('s11',{})
         bp = s11_data.get('bear_pct',50)
-        if int(bp)<50:               risks.append(f"s11多头更强({100-int(bp)}%)，不宜做空")
+        # [Fix-CleanRisk] s11方向参考，苏摩自主决策
         for i,risk in enumerate(risks,1):
             print(f"  ⚠️ {i}. {risk}")
         if not risks: print(f"  ✅ 无高风险项")

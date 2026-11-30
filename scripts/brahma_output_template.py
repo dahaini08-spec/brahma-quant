@@ -1073,7 +1073,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
         '```',
         f'熔断器：{"✅ 绿灯" if cb_ok else "🔴 触发"}',
         f'回撤：{drawdown:.1f}%  连亏：{d.get("loss_streak",0)}笔',
-        f'仓位系数：×{pos_coef:.2f}',
+        f'苏摩自主决策仓位',
         f'BTC+ETH相关性：{corr:.2f} → 同时开两仓=实际风险×{1+corr:.2f}',
         '```',
         '',
@@ -1091,7 +1091,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
         '',
         f'**果蝇总分：{bw_score}/3 → {"🚀触发！" if bw_score>=3 else "⚠️准备" if bw_score>=2 else "NORMAL，未触发"}**',
         '',
-        f'**【高频档位】{_freq_label} | 仓位系数×{_freq_coef:.1f} | {_hurst_label} | Taker15M={_taker15m:.3f}{"✅动能" if _taker15m>=1.5 else ""} | {_fvg15m_label} | 连续信号={_consec_w}次**',
+        f'**【高频档位】{_freq_label} | {_hurst_label} | Taker15M={_taker15m:.3f}{"✅动能" if _taker15m>=1.5 else ""} | {_fvg15m_label} | 连续信号={_consec_w}次**',
         '',
         '---',
         '',
@@ -1391,29 +1391,8 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
         _rr_s = round((_p-_tp_s)/(_sl_s-_p),2) if _sl_s>_p and _p>_tp_s else 0
         lines.append(f"\n[P0-A SL铁律 1.5×ATR={round(_atr*1.5,2):.2f}点]")
         lines.append(f"  多: 入场区${_swl:,.{_fmt0}f} SL${_sl_l:,.{_fmt0}f}(SwL-1.5×ATR) TP${_tp_l:,.{_fmt0}f} RR={_rr_l}{'✅' if _rr_l>=1.0 else '❌'}")
-        lines.append(f"  空: 入场区${_swh:,.{_fmt0}f} SL${_sl_s:,.{_fmt0}f}(SwH+1.5×ATR) TP${_tp_s:,.{_fmt0}f} RR={_rr_s}{'✅' if _rr_s>=1.0 else '❌'}")
-
-        # ── ⚠️ 系统拒绝入场原因（v5.0核心） ──
-        _reject = []
-        _miss_oi = []
-        _o15m = float(d.get('oi_15m_chg', 0) or 0)
-        if _o15m >= -0.03: _miss_oi.append(f"15M={_o15m:+.4f}%")
-        if _o1h >= -0.05:  _miss_oi.append(f"1H={_o1h:+.4f}%")
-        if _o4h >= -0.05:  _miss_oi.append(f"4H={_o4h:+.4f}%")
-        if _miss_oi: _reject.append(f"铁律1(OI三周期)未触发: {' / '.join(_miss_oi)} 需<-0.05%")
-        if not _r2_ok: _reject.append(f"铁律2(砸穿≥0.1%)未触发: {_breach:.4f}%需≥0.1%")
-        if _dp >= -8:  _reject.append(f"铁律4(大户分歧)未触发: 仓位分歧={_dp:+.1f}pt需<-8pt")
-        if _rr_l < 1.0 and _rr_s < 1.0: _reject.append(f"RR不足: 多={_rr_l}❌ 空={_rr_s}❌ 中间区域0EV")
-            # [体制废除 2026-11-11 苏摩111] 体制门控已移除，铁律4条是唯一裁判
-        lines.append(f"\n⚠️ 系统拒绝入场原因({len(_reject)}条):")
-        if _reject:
-            for _r in _reject: lines.append(f"  × {_r}")
-        else:
-            lines.append(f"  ✅ 无拒绝原因 → 等触发价到位即可入场")
-        lines.append(f"★ 最终裁决: {_verdict} | 铁律门槛={_min_iron}/4 | 三角共振={_tri}/3")
-    except Exception as _v5e:
-        lines.append(f"[WARN] v5.0三角共振注入失败: {_v5e}")
-
+    except Exception:
+        pass  # [Fix-CleanOutput 2026-12-01 苏摩111] 拒绝入场原因块已移除
 
     return '\n'.join(lines)
 
