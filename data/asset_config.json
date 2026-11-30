@@ -26,13 +26,14 @@
     },
     "vip_valid_h": 8,
     "recheck_min": 15,
-    "liq_short": 59927.8,
-    "liq_long": 59214.4,
-    "gex_zf": 59272.58,
+    "liq_short": 59971.3,
+    "liq_long": 59434.2,
+    "gex_zf": 59626.69,
     "invalidate_long": 81000,
     "invalidate_short": 87000,
     "corr_leader": true,
-    "lead_lag_min": 15
+    "lead_lag_min": 15,
+    "group": "A"
   },
   "ETH": {
     "symbol": "ETH",
@@ -57,13 +58,14 @@
     },
     "vip_valid_h": 12,
     "recheck_min": 15,
-    "liq_short": 1683.9,
-    "liq_long": 1639.2,
-    "gex_zf": 1651.64,
+    "liq_short": 1712.9,
+    "liq_long": 1643.0,
+    "gex_zf": 1663.06,
     "invalidate_long": 2413,
     "invalidate_short": 2600,
     "corr_leader": false,
-    "lead_lag_min": 15
+    "lead_lag_min": 15,
+    "group": "A"
   },
   "SOL": {
     "symbol": "SOL",
@@ -94,7 +96,8 @@
     "invalidate_long": 0,
     "invalidate_short": 0,
     "corr_leader": false,
-    "lead_lag_min": 0
+    "lead_lag_min": 0,
+    "group": "A"
   },
   "BNB": {
     "symbol": "BNB",
@@ -189,7 +192,8 @@
     "invalidate_long": 0,
     "invalidate_short": 0,
     "corr_leader": false,
-    "lead_lag_min": 0
+    "lead_lag_min": 0,
+    "group": "A"
   },
   "NVDA": {
     "symbol": "NVDA",
@@ -220,7 +224,8 @@
     "invalidate_long": 0,
     "invalidate_short": 0,
     "corr_leader": false,
-    "lead_lag_min": 0
+    "lead_lag_min": 0,
+    "group": "B"
   },
   "SKHYNIX": {
     "symbol": "SKHYNIX",
@@ -251,7 +256,8 @@
     "invalidate_long": 0,
     "invalidate_short": 0,
     "corr_leader": false,
-    "lead_lag_min": 0
+    "lead_lag_min": 0,
+    "group": "B"
   },
   "SOXL": {
     "symbol": "SOXL",
@@ -282,7 +288,8 @@
     "invalidate_long": 0,
     "invalidate_short": 0,
     "corr_leader": false,
-    "lead_lag_min": 0
+    "lead_lag_min": 0,
+    "group": "B"
   },
   "SNDK": {
     "symbol": "SNDK",
@@ -313,7 +320,8 @@
     "invalidate_long": 0,
     "invalidate_short": 0,
     "corr_leader": false,
-    "lead_lag_min": 0
+    "lead_lag_min": 0,
+    "group": "B"
   },
   "SKHY": {
     "symbol": "SKHY",
@@ -344,7 +352,8 @@
     "invalidate_long": 0,
     "invalidate_short": 0,
     "corr_leader": false,
-    "lead_lag_min": 0
+    "lead_lag_min": 0,
+    "group": "B"
   },
   "XAG": {
     "symbol": "XAG",
@@ -375,6 +384,7 @@
     "invalidate_long": 0,
     "invalidate_short": 0,
     "corr_leader": false,
-    "lead_lag_min": 0
+    "lead_lag_min": 0,
+    "group": "A"
   }
 }

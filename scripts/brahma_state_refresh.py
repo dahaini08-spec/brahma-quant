@@ -46,15 +46,34 @@ SIGNAL_TTL_HOURS  = 4
 # 分析标的列表（方向由体制自动决定）
 # [asset_config SSOT 2026-10-09]  L1
 import json as _srj, pathlib as _srp
-def _load_symbols():
+def _load_symbols(group=None):
+    # [拆组 2026-11-30 苏摩111] --group A/B 分组运行，解除sr 30s满载风险
+    # group=None → 全量L1（兼容旧调用）
+    # group='A'  → 加密+贵金属（BTC/ETH/SOL/XAU/XAG）
+    # group='B'  → 科技股（NVDA/SKHYNIX/SOXL/SNDK/SKHY）
     _f = _srp.Path(__file__).parent.parent / 'data' / 'asset_config.json'
     try:
         _ac = _srj.loads(_f.read_text())
-        return [v['full_symbol'] for k,v in _ac.items()
-                if not k.startswith('_') and v.get('tier','L2')=='L1']
+        syms = [v['full_symbol'] for k,v in _ac.items()
+                if not k.startswith('_') and v.get('tier','L2')=='L1'
+                and (group is None or v.get('group') == group)]
+        return syms if syms else ['BTCUSDT', 'ETHUSDT']
     except Exception:
         return ['BTCUSDT', 'ETHUSDT']
-SYMBOLS = _load_symbols()
+
+# [拆组 2026-11-30] 读取命令行--group参数
+import sys as _sys_sr, re as _re_sr
+_sr_group = None
+for _si, _sv in enumerate(_sys_sr.argv):
+    if _sv == '--group' and _si+1 < len(_sys_sr.argv):
+        _sr_group = _sys_sr.argv[_si+1].upper()
+        break
+    m = _re_sr.match(r'--group=([AB])', _sv)
+    if m: _sr_group = m.group(1); break
+
+SYMBOLS = _load_symbols(group=_sr_group)
+if _sr_group:
+    import sys as _sys2; _sys2.stderr.write(f'[state_refresh] 拆组模式: group={_sr_group} symbols={SYMBOLS}\n')
 
 # ── 体制 → 推荐方向映射 ──────────────────────────────────────────
 REGIME_DIRECTION = {

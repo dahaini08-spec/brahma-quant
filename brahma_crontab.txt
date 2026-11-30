@@ -274,7 +274,11 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [2.0合并删除] 5 3 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/drift_checker.py >> logs/drift_checker.log 2>&1
 
 # [9.26苏摩111 P0-2] state_refresh挂回调度（entry SSOT，错开07,37/08,38/12,42/30 1|9）
-13 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_sr.lock bash -c 'BRAHMA_NO_LLM=1 timeout 240 python3 scripts/brahma_state_refresh.py >> logs/state_refresh.log 2>&1  # [优化: 每30min→每1h, BRAHMA_NO_LLM防卡死]'
+# [拆组 2026-11-30 苏摩111] A/B两组错开30min，解除sr 30s满载风险
+# A组：加密+贵金属（BTC/ETH/SOL/XAU/XAG）每小时13分
+13 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_sr_a.lock bash -c 'BRAHMA_NO_LLM=1 timeout 120 python3 scripts/brahma_state_refresh.py --group A >> logs/state_refresh.log 2>&1'
+# B组：科技股（NVDA/SKHYNIX/SOXL/SNDK/SKHY）每小时43分（错开30min）
+43 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_sr_b.lock bash -c 'BRAHMA_NO_LLM=1 timeout 120 python3 scripts/brahma_state_refresh.py --group B >> logs/state_refresh.log 2>&1'
 7 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_sr.lock bash -c 'BRAHMA_NO_LLM=1 timeout 90 python3 scripts/brahma_state_refresh.py --symbols BTC ETH --no-push >> logs/state_refresh.log 2>&1  # [hourly保障 2026-11-10 苏摩111]'
 
 # [梵天2.0 T2 A/B对照盘 2026-09-27 苏摩111] 影子分歧报告+回放CI（每日23:50北京=15:50UTC复盘前）
