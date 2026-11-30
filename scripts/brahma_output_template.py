@@ -287,21 +287,48 @@ def format_full_report(sym: str, d: dict) -> str:
               '卖方主动进攻' if _cvd_pre < -200 else '双方观望')
     _q1        = f'{_q1_liq}，CVD={_cvd_pre:.0f}（{_q1_cvd}）'
 
-    # 第二问：散户在哪里（LSR）
-    _q2_lsr    = (_lsr_pre)
-    _q2_side   = ('极度偏多' if _q2_lsr > 70 else '极度偏空' if _q2_lsr < 30 else '中性')
-    _q2_fuel   = ('做空燃料充足→主力向下猎杀多头止损' if _q2_lsr > 70 else
-              '轧空燃料充足→主力向上轧空空头止损' if _q2_lsr < 30 else '无极端信号')
+    # 第二问：散户在哪里（LSR）+ 大户对比 [Fix 2026-11-30 苏摩111]
+    _q2_lsr     = (_lsr_pre)
+    _q2_big     = float(d.get('lsr_big', 0) or d.get('lsr_big_acct', 0) or 0)
+    _q2_side    = ('极度偏多' if _q2_lsr > 70 else '极度偏空' if _q2_lsr < 30 else '中性')
+    # 关键修复：大户同向偏多时不是猎杀燃料，而是共同做多信号
+    _q2_smart_gap = _q2_big - _q2_lsr if _q2_big > 0 else 0
+    if _q2_lsr > 70 and _q2_big > 0:
+        if _q2_big > _q2_lsr:
+            _q2_fuel = f'大户{_q2_big:.0f}%>散户{_q2_lsr:.0f}%→双方向多，做空燃料不足，等大户减多再看空'
+        elif _q2_big < _q2_lsr - 8:
+            _q2_fuel = f'大户{_q2_big:.0f}%<散户{_q2_lsr:.0f}%→聪明钱提前离场，做空燃料激活'
+        else:
+            _q2_fuel = f'大户{_q2_big:.0f}%≈散户{_q2_lsr:.0f}%→方向分歧，等CVD/OI确认'
+    elif _q2_lsr > 70:
+        _q2_fuel = '做空燃料充足→主力向下猎杀多头止损'
+    elif _q2_lsr < 30:
+        _q2_fuel = '轧空燃料充足→主力向上轧空空头止损'
+    else:
+        _q2_fuel = '无极端信号'
     _q2        = f'散户{_q2_lsr:.0f}%多头（{_q2_side}），{_q2_fuel}'
 
-    # 第三问：最省力路径（清算密度决定）
-    _q3_near   = ('上方清算墙' if _liq_s_pct > 0 and (_liq_s_pct < _liq_l_pct or _liq_l_pct == 0)
-              else '下方清算池' if _liq_l_pct > 0 else '方向待确认')
-    _q3_target = (f'${_liq_s_pre:,.0f}(+{_liq_s_pct:.1f}%)' if '上方' in _q3_near
-              else f'${_liq_l_pre:,.0f}(-{_liq_l_pct:.1f}%)' if '下方' in _q3_near else '—')
-    # [P1-④ 2026-11-06 苏摩111] Q3补全反向坐标，方向链完整
-    _q3_back   = (f'下方清算池${_liq_l_pre:,.0f}' if '上方' in _q3_near and _liq_l_pre > 0
-              else f'上方清算墙${_liq_s_pre:,.0f}' if '下方' in _q3_near and _liq_s_pre > 0
+    # 第三问：最省力路径 [Fix 2026-11-30 苏摩111] OI密度最大桶+全周期
+    import json as _jq3, pathlib as _plq3
+    _sym_lower_q3 = sym.lower()
+    _hm_f_q3 = _plq3.Path(__file__).parent.parent / 'data' / f'liq_heatmap_{_sym_lower_q3}usdt.json'
+    _liq_max_above_p, _liq_max_below_p = _liq_s_pre, _liq_l_pre
+    if _hm_f_q3.exists():
+        try:
+            _hml_q3 = _jq3.loads(_hm_f_q3.read_text()).get('heatmap', [])
+            _ab = [(e['price'],e.get('short_oi',0)) for e in _hml_q3 if e.get('price',0)>p and e.get('short_oi',0)>0]
+            _bw = [(e['price'],e.get('long_oi',0))  for e in _hml_q3 if e.get('price',0)<p and e.get('long_oi',0)>0]
+            if _ab: _liq_max_above_p = max(_ab, key=lambda x:x[1])[0]
+            if _bw: _liq_max_below_p = max(_bw, key=lambda x:x[1])[0]
+        except: pass
+    _liq_ms_pct = (_liq_max_above_p - p)/p*100 if p>0 and _liq_max_above_p>p else _liq_s_pct
+    _liq_ml_pct = (p - _liq_max_below_p)/p*100  if p>0 and _liq_max_below_p>0 and _liq_max_below_p<p else _liq_l_pct
+    _q3_near   = ('上方清算墙' if _liq_ms_pct > 0 and (_liq_ms_pct < _liq_ml_pct or _liq_ml_pct == 0)
+              else '下方清算池' if _liq_ml_pct > 0 else '方向待确认')
+    _q3_target = (f'${_liq_max_above_p:,.0f}(+{_liq_ms_pct:.1f}%)' if '上方' in _q3_near
+              else f'${_liq_max_below_p:,.0f}(-{_liq_ml_pct:.1f}%)' if '下方' in _q3_near else '—')
+    _q3_back   = (f'下方OI密集区${_liq_max_below_p:,.0f}' if '上方' in _q3_near and _liq_max_below_p>0
+              else f'上方OI密集区${_liq_max_above_p:,.0f}' if '下方' in _q3_near and _liq_max_above_p>0
               else '另一侧清算区')
     _q3        = f'最省力路径→先去{_q3_near}{_q3_target}触发连锁清算，再反向拉{_q3_back}'
 
@@ -312,10 +339,12 @@ def format_full_report(sym: str, d: dict) -> str:
               else f'B线：等价格突破阻力OB区间确认 → 入场')
     _q4        = f'{_q4_a} | {_q4_b}'
 
-    # 第五问：错了怎么办（ATR止损）
+    # 第五问：错了怎么办 [Fix 2026-11-30 苏摩111] 加ATR_4H参考
+    _atr4h_pre = float(d.get('atr_4h', _atr1h_pre * 2) or _atr1h_pre * 2)
     _q5_sl     = f'SL铁律≥1.5×ATR1H=${_sl_min:.0f}，结构失效立即出'
     _q5_rule   = 'GEX负Gamma区跌破ZF加速→不扛单' if p < _gex_zf else '正Gamma锁价→正常SL即可'
-    _q5        = f'{_q5_sl}，{_q5_rule}'
+    _q5_period = f'周期对齐：1H入场但4H方向优先，ATR4H=${_atr4h_pre:.0f}'
+    _q5        = f'{_q5_sl}，{_q5_rule}，{_q5_period}'
 
     _five_q_block = f"""## 🧠 五问决策树（40年实战推理链）
     | 问题 | 数据推理 |
