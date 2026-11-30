@@ -25,8 +25,28 @@ WORKDIR  = Path(__file__).parent.parent
 MAX_AGE_H = 3.0
 
 # ══ 数据加载 ══════════════════════════════════════════════
+# [Fix-StateFile 2026-11-30 苏摩111] full_symbol→asset_config_key映射
+# 根因：NVDAUSDT.lower()=nvdausdt，但文件名是nvda.json（asset_config的key）
+def _sym_to_fname(sym: str) -> str:
+    """将full_symbol映射到实际state文件名（asset_config key）"""
+    try:
+        _ac = json.loads((WORKDIR / 'data/asset_config.json').read_text())
+        for k, v in _ac.items():
+            if not k.startswith('_') and v.get('full_symbol','').upper() == sym.upper():
+                return k.lower()  # e.g. 'nvda'
+    except Exception:
+        pass
+    # fallback: 去掉USDT后缀小写
+    s = sym.upper()
+    if s.endswith('USDT'): s = s[:-4]
+    return s.lower()
+
 def load_state(sym: str) -> dict:
-    p = WORKDIR / f'data/brahma_state_{sym.lower()}.json'
+    fname = _sym_to_fname(sym)
+    p = WORKDIR / f'data/brahma_state_{fname}.json'
+    # fallback: 尝试原始sym.lower()
+    if not p.exists():
+        p = WORKDIR / f'data/brahma_state_{sym.lower()}.json'
     st = json.loads(p.read_text()) if p.exists() else {}
     # [P0修复 2026-11-22 苏摩111] 实时覆盖层：RSI/ATR/清算热图基准价校正
     # 防止缓存偏差导致挂单区/SL计算错误
