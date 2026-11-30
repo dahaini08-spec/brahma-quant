@@ -56,11 +56,10 @@ INTERACTION_HOOKS = {
     # [2026-10-20 苏摩111] 新规则升级：互动奖励金按周结算，每条评论=真实收益
     # 核心原则：A/B/C强迫选择 > 开放式提问；具体场景 > 泛泛而谈；承诺回应 > 单向输出
     'battlefield': (
-        # [2026-11-10 苏摩111] IP烙印版：从「今天BTC打哪边」→「你最难学会的交易技能」
-        # 原则：让读者说出自己的问题 > 让读者猜价格方向；情感共鸣 > 价格博弈
-        '做合约最难学会的一件事是什么？\n'
-        '评论 A（等——有信号不敢进）B（等——没信号忍不住进）C（止损——总想着会反弹）D（持仓——赚了就跑亏了死扛）\n'
-        '——说的就是你，不用假装没事。选完我告诉你每种情况怎么破。'
+        # [2026-11-30 苏摩111 P0] 升级为价位型站队，热度更高
+        '你今天怎么看？\n'
+        '评论 A（偏空，等反弹做空）B（偏多，等回踩做多）C（方向不明，空仓等）\n'
+        '——说说你的关键价位，我来评。'
     ),
     'deep_analysis': (
         '你现在的操作是？评论 A（空仓等信号）B（已持多）C（已持空）D（做了反方向）\n'
@@ -312,7 +311,10 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
             if parts:
                 seg = f'{sym}：系统判空。' + '，'.join(parts) + '。'
             else:
-                seg = f'{sym}：系统判空。等反弹到阻力位再评估空。'
+                _d = analysis_by_sym.get(sym, {})
+                _w = float(_d.get('liq_wall',0) or _d.get('liq_short',0) or 0)
+                seg = (f'{sym}：系统判空。🚧 等反弹到${_w:,.0f}附近收阴再入场。'
+                       if _w > 0 else f'{sym}：系统判空。等反弹到止损墙收阴确认再入场。')
         elif b == 'LONG':
             parts = []
             if pool_s:
@@ -322,7 +324,10 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
             if parts:
                 seg = f'{sym}：系统看多。' + '，'.join(parts) + '。'
             else:
-                seg = f'{sym}：系统看多。等回调到支撑位再评估多。'
+                _d = analysis_by_sym.get(sym, {})
+                _p = float(_d.get('liq_pool',0) or _d.get('liq_long',0) or 0)
+                seg = (f'{sym}：系统看多。🛡️ 等回踩${_p:,.0f}收阳确认再试多。'
+                       if _p > 0 else f'{sym}：系统看多。等回踩支撑收阳确认再试多。')
         else:
             # [2026-11-28 苏摩111] WAIT场景加价位emoji视觉强调
             if wall_s and pool_s:
@@ -664,9 +669,10 @@ def _generate_viewpoint(sym, regime, score, fvg_dir, fvg_magnet, price,
     # === 交易员大脑=LONG ===
     if tb_dir == 'LONG':
         if oi_signal == 'SHORT_BUILD':
-            return (f'{sym}在${price:,.0f}，空头在堆仓位，但系统看多。'
-                    f'下方支撑池${liq_pool:,.0f}有多头止损堆积，到了可能被猎杀后反弹。'
-                    f'等支撑池企稳+1H收阳再评估试多。')
+            return (f'{sym} ${price:,.0f} ｜ 信号：看多 🟢\n'
+                    f'  🛡️ 支撑 ${liq_pool:,.0f}（-{(1-liq_pool/price)*100:.1f}%）→ 回踩买点\n'
+                    f'  🎯 目标 ${liq_wall:,.0f}（+{(liq_wall/price-1)*100:.1f}%）→ 多单第一目标\n'
+                    f'等${liq_pool:,.0f}企稳+1H收阳确认再试多。')
         else:
             return (f'{sym} ${price:,.0f} ｜ 信号：看多 🟢\n'
                     f'  🛡️ 支撑 ${liq_pool:,.0f}  →  回踩买点，等这里收阳\n'

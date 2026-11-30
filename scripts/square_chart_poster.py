@@ -386,9 +386,10 @@ def build_and_post_chart(syms=('BTC', 'ETH'), dry_run=False) -> bool:
             'score': 0,
         }
 
+    # [2026-11-30 苏摩111 P0] Square API不支持base64图片，改走纯文字路径
+    # chart_post = 技术面快照纯文字帖，不依赖图片
     if not images_b64:
-        print('[chart] 无有效图表，退出')
-        return False
+        print('[chart] 图表生成失败，走纯文字战场帖路径')
 
     # 生成文字内容
     text_content = build_battlefield_report_combined(analysis_by_sym)
@@ -409,10 +410,9 @@ def build_and_post_chart(syms=('BTC', 'ETH'), dry_run=False) -> bool:
         print('[chart DRY-RUN] ✅')
         return True
 
-    # 发布图文帖
+    # [2026-11-30 苏摩111 P0] 只用bodyTextOnly，images字段Square不支持base64
     payload = json.dumps({
         'bodyTextOnly': text_content,
-        'images': images_b64[:4],  # Square最多4张
     }).encode()
     req = urllib.request.Request(
         SQUARE_URL, data=payload,

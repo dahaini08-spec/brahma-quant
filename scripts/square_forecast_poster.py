@@ -102,27 +102,35 @@ def _build_verify_post(forecast: dict, prices_now: dict, week_str: str) -> str:
 
     verdict = '✅ 区间内' if btc_in_range else ('📈 突破上方' if btc_now > btc_pred_hi else '📉 跌破下方')
 
-    return f"""上周预测对照 · {week_str}
+    # [2026-11-30 苏摩111 P1] forecast验证升级：表格式对比+反思+强互动
+    _verdict_icon = '✅' if btc_in_range else ('🔺' if btc_now > btc_pred_hi else '🔻')
+    _result_txt = ('判断正确' if btc_in_range else
+                   f'判断偏{"多" if btc_now > btc_pred_hi else "空"}，走势超出预期')
+    _lesson = ('区间震荡判断准确，说明当时的结构读取到位。' if btc_in_range else
+               f'{"上方突破"if btc_now>btc_pred_hi else "下方跌破"}说明当时低估了{"多头"if btc_now>btc_pred_hi else "空头"}力量。真正的进步来自承认——下次遇到相似结构会更谨慎。')
 
-上周一存档的判断：
-BTC区间 ${btc_pred_lo:,.0f}~${btc_pred_hi:,.0f}（基准 ${btc_base:,.0f}）
+    return f"""我说对了吗？上周判断 vs 实际 | {week_str}
 
-本周实际收盘：
-BTC ${btc_now:,.0f}（{btc_chg:+.1f}%）{verdict}
-ETH ${eth_now:,.2f}（{eth_chg:+.1f}%）
+──────────────────
+📋 预测 vs 实际对照
+──────────────────
+         预测              实际
+BTC  ${btc_pred_lo:,.0f}~${btc_pred_hi:,.0f}   ${btc_now:,.0f}（{btc_chg:+.1f}%）{_verdict_icon}
+ETH  基准${eth_base:,.2f}        ${eth_now:,.2f}（{eth_chg:+.1f}%）
+──────────────────
 
-复盘结论：
-{('判断正确——区间震荡走势与预测一致。' if btc_in_range else f'判断{"偏多" if btc_now > btc_pred_hi else "偏空"}——实际走出了{"更强的上涨" if btc_now > btc_pred_hi else "更深的下跌"}，说明看到的结构还不够清晰。')}
+{_result_txt}。
 
-不管对错，最重要的是：
-把判断写下来 → 回来对照 → 找到误判原因 → 下次更准。
+{_lesson}
 
-你上周的判断对了吗？评论说说——A（对了）B（错了）C（我根本没做判断）
+把判断写下来，然后回来核对——这个习惯比任何技术指标都值钱。我每周都做，不管对错都发出来。
 
-下周一09:00我会发新一轮存档。
+你上周有没有做方向判断？
+评论 A（做了，对了）B（做了，错了）C（没做，纯看盘）
+——选B的说说你的误判原因，最能帮到其他人。
 
 关注我，每晚21:00直播+SMC教学
-$BTC $ETH #BTC #ETH #合约交易 #永续合约
+$BTC #合约交易 #BTC
 🌿 姓赵不宣 | 仅供参考"""
 
 

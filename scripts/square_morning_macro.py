@@ -94,7 +94,22 @@ def _build_content(data: dict) -> str:
         core = f'今天FR {fr:.4f}%，负值。空头在付费维持仓位——轧空逻辑存在，但不是追多的理由，是注意反转的信号。'
         signal = 'FR负值'
     elif lsr_l > 72:
-        core = f'今天散户多头比例 {lsr_l:.0f}%。超过70%意味着什么？意味着绝大多数人站在同一边——主力最喜欢的猎杀场景。'
+        # [2026-11-30 苏摩111 P1] 连续相同值差异化叙事
+        try:
+            import json as _jm2
+            from pathlib import Path as _Pm2
+            _lsr_hp = _Pm2('data/morning_lsr_history.json')
+            _hist = json.loads(_lsr_hp.read_text()) if _lsr_hp.exists() else []
+            _consec = sum(1 for v in reversed(_hist[-5:]) if abs(v - lsr_l) < 3)
+            _hist.append(lsr_l); _hist = _hist[-7:]
+            _lsr_hp.write_text(json.dumps(_hist))
+        except Exception:
+            _consec = 0
+        if _consec >= 2:
+            core = (f'散户多头已连续{_consec+1}天维持在{lsr_l:.0f}%附近。'
+                    f'主力在等散户彻底站好队，然后一次性清场——连续拥挤越久，清场力度越大。')
+        else:
+            core = f'今天散户多头比例 {lsr_l:.0f}%。超过70%意味着什么？意味着绝大多数人站在同一边——主力最喜欢的猎杀场景。'
         signal = '多头拥挤'
     elif lsr_l < 45:
         core = f'今天散户多头比例降到 {lsr_l:.0f}%。这是少有的多空均衡状态——意味着市场共识分歧最大，往往是方向变化前的信号。'
