@@ -437,10 +437,11 @@ def format_full_report(sym: str, d: dict) -> str:
     _sl_now = float(d.get('sl', 0) or 0)
     _e_hi_now = float(d.get('entry_hi', 0) or d.get('entry_lo', 0) or 0)
     _e_lo_now = float(d.get('entry_lo', 0) or 0)
-    if _sig_dir == 'SHORT' and _sl_now > 0 and _e_hi_now > 0 and _sl_now <= _e_hi_now:
+    _e_ref_now = _e_hi_now if _e_hi_now > 0 else _e_lo_now  # entry_hi=0时用entry_lo兜底
+    if _sig_dir == 'SHORT' and _sl_now > 0 and _e_ref_now > 0 and _sl_now <= _e_ref_now:
         # SL在入场区下方或等于，重算为swing_high + 1.5×ATR
         _swh_fix = float(d.get('swing_high', 0) or 0)
-        if _swh_fix > _e_hi_now:
+        if _swh_fix > _e_ref_now:
             d['sl'] = round(_swh_fix + max(_atr1h * 1.5, float(d.get('atr_4h', _atr1h*2) or _atr1h*2) * 1.5), 1)
         else:
             d['sl'] = round(_e_hi_now + _atr1h * 1.5, 1)
@@ -620,7 +621,7 @@ def format_full_report(sym: str, d: dict) -> str:
     tp2        = d.get('tp2', 0.0) or _tb.get('tp2', 0.0)
     tp3        = d.get('tp3', 0.0)
     rr         = d.get('rr', 0.0)
-    ev         = d.get('ev_pct', 0.0)
+    ev         = d.get('ev_pct', 0.0)  # [Fix P1-EV 2026-11-30 苏摩111] 后面ev_val计算完后补算
     lever      = int(d.get('leverage', 5) or 5)  # [2026-11-17] leverage=0兜底→5
     pos_size   = d.get('position_size_pct', 1)
 
@@ -783,6 +784,11 @@ def format_full_report(sym: str, d: dict) -> str:
     else:
         ev_str = '—'
         ev_val = 0.0  # [Fix P0-X 2026-11-29 苏摩111]
+
+    # [Fix P1-EV 2026-11-30 苏摩111] ev_pct=0时从ev_val反算，统一在ev_val定义后执行
+    if (not ev or ev == 0.0) and ev_val and ev_val != 0:
+        _ep_ref = float(d.get('entry_lo', 0) or d.get('price', 1) or 1)
+        if _ep_ref > 0: ev = round(ev_val / _ep_ref * 100, 3)
 
     lines = [
         # [预判系统 2026-10-11 苏摩111封印] 第一块永远是主力预判
