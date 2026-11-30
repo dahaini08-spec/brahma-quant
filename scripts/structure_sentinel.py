@@ -648,11 +648,20 @@ def _push_alert(trigger: dict) -> None:
     if priority == 'CRITICAL':
         astra_block = '\n\n' + _quick_three_party(sym, dim, price)
 
+    # [Fix 2026-11-30 苏摩111] 若cf=WAIT/score<80，VIP点位标注「仅供参考」
+    import json as _jss
+    try:
+        _st_ss = _jss.load(open(str(DATA / f'brahma_state_{sym.lower()}.json')))
+        _cf_ss = _st_ss.get('cf_action','WAIT')
+        _sc_ss = float(_st_ss.get('score_final',0) or 0)
+        _vip_label = '━━━ 参考VIP点位（当前无入场信号，cf=WAIT）━━━' if _cf_ss == 'WAIT' or _sc_ss < 80 else '━━━ 参考VIP点位 ━━━'
+    except Exception:
+        _vip_label = '━━━ 参考VIP点位 ━━━'
     msg = (
         f'{priority_icon} **结构感知触发** | {ts_utc}\n\n'
         f'**{title}**\n'
         f'{detail}\n\n'
-        f'━━━ 参考VIP点位 ━━━\n'
+        f'{_vip_label}\n'
         f'{vip_hint}'
         f'{astra_block}'
     )

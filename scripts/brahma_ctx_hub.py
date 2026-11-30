@@ -374,10 +374,29 @@ def get_push_context(sym: str) -> str:
             summary += ' EV✅'
         # 附加入场位
         entry_sym = sym.upper().replace('USDT','')
-        if entry_sym == 'BTC' and ctx.get('intent_entry_btc'):
-            summary += f' 挂单\${ctx["intent_entry_btc"]:,.0f}'
-        elif entry_sym == 'ETH' and ctx.get('intent_entry_eth'):
-            summary += f' 挂单\${ctx["intent_entry_eth"]:,.0f}'
+        # [Fix 2026-11-30 苏摩111] 挂单显示条件：
+        # SHORT挂单必须 > 现价（挂单在上方等反弹），否则是过期/失效信号不显示
+        # exec_state=WAIT也不显示（无有效执行状态）
+        _exec_st = ctx.get('intent_exec_state','')
+        if entry_sym == 'BTC' and ctx.get('intent_entry_btc') and _exec_st not in ('','WAIT'):
+            _eb = float(ctx['intent_entry_btc'])
+            # 实时校验：SHORT挂单需在现价上方1%以内才有效
+            try:
+                import requests as _rqe
+                _px_e = float(_rqe.get('https://fapi.binance.com/fapi/v1/ticker/price?symbol=BTCUSDT',timeout=2).json()['price'])
+                if _exec_st == 'WAIT_GEX' and _eb >= _px_e * 0.99:
+                    summary += f' 挂单\${_eb:,.0f}'
+            except Exception:
+                if _eb > 0: summary += f' 挂单\${_eb:,.0f}'
+        elif entry_sym == 'ETH' and ctx.get('intent_entry_eth') and _exec_st not in ('','WAIT'):
+            _ee = float(ctx['intent_entry_eth'])
+            try:
+                import requests as _rqe2
+                _px_e2 = float(_rqe2.get('https://fapi.binance.com/fapi/v1/ticker/price?symbol=ETHUSDT',timeout=2).json()['price'])
+                if _exec_st == 'WAIT_GEX' and _ee >= _px_e2 * 0.99:
+                    summary += f' 挂单\${_ee:,.0f}'
+            except Exception:
+                if _ee > 0: summary += f' 挂单\${_ee:,.0f}'
     # [时效警示 2026-11-27 苏摩111] 附加过期数据警示，让苏摩一眼看出哪些数据过期
     try:
         import time as _tt27, os as _ot27
