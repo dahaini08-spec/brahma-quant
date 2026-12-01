@@ -1896,6 +1896,22 @@ def main():
                     with open(_tmp_ns, 'w') as _fw_ns: _jns.dump(_st_ns, _fw_ns, ensure_ascii=False)
                     _ons.replace(_tmp_ns, str(_sfp_ns))
                     print(f'[near_short_dist] {_sym_ns} near_short失效: 现价已跌破entry_lo {_dist_pct:.1f}%<-2% 已清除', file=__import__('sys').stderr)
+                # [Fix 2026-12-01 苏摩111] 现价>entry_hi（已突破区间上沿）→ 追高空信号失效
+                try:
+                    _ns_hi_ns = float(_st_ns.get('near_short_entry_hi', 0) or 0)
+                    _ns_lo_still = float(_st_ns.get('near_short_entry_lo', 0) or 0)
+                    if _ns_hi_ns > 0 and _ns_lo_still > 0 and _px_ns > _ns_hi_ns * 1.001:
+                        for _fk_ns in ['near_short_entry_lo','near_short_entry_hi','near_short_sl',
+                                        'near_short_tp','near_short_rr','near_short_ready','near_short_source']:
+                            _st_ns[_fk_ns] = None
+                        _st_ns['cf_action'] = 'WAIT'
+                        _st_ns['near_short_invalidated_at'] = _tns.time()
+                        _st_ns['near_short_invalidated_reason'] = f'ABOVE_HI: px={_px_ns:.0f}>hi={_ns_hi_ns:.0f}'
+                        _tmp_ns = str(_sfp_ns) + '.tmp'
+                        with open(_tmp_ns, 'w') as _fw_ns: _jns.dump(_st_ns, _fw_ns, ensure_ascii=False)
+                        _ons.replace(_tmp_ns, str(_sfp_ns))
+                        print(f'[near_short_dist] {_sym_ns} near_short失效: px>{_px_ns:.0f}>hi{_ns_hi_ns:.0f} 追高空清除', file=__import__('sys').stderr)
+                except Exception: pass
         except Exception: pass
         # [感知中枢 2026-11-20 苏摩111] state写入后自动刷新 brahma_ctx
         try:
