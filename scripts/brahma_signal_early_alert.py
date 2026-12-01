@@ -1,4 +1,18 @@
 #!/usr/bin/env python3
+
+# ═══════════════════════════════════════════════════════
+# [DECOMMISSIONED 2026-12-01 苏摩111 V5唯一路径清理]
+# 此脚本已停用 - 所有推送统一走梵天V5主链
+# ═══════════════════════════════════════════════════════
+import sys as _dc_sys
+if __name__ == '__main__' or True:
+    _dc_caller = _dc_sys.argv[0] if _dc_sys.argv else ''
+    import os as _dc_os
+    _is_cron = not _dc_os.isatty(0) if hasattr(_dc_os,'isatty') else True
+    if _is_cron:
+        print('[DECOMMISSIONED] 此脚本已停用，梵天V5唯一路径生效，退出')
+        _dc_sys.exit(0)
+
 """
 brahma_signal_early_alert.py — 梵天先行信号层
 [封印 2026-10-19 苏摩111]

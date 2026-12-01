@@ -1,3 +1,10 @@
+# ═══════════════════════════════════════════════════════
+# [DECOMMISSIONED 2026-12-01 苏摩111]
+# 此脚本已停用 - 梵天V5唯一路径清理
+# 所有分析推送统一走 brahma_manual_analysis → format_full_report
+# 本文件保留备查，push_jarvis调用已全部屏蔽
+# ═══════════════════════════════════════════════════════
+
 #!/usr/bin/env python3
 # ponytail: rsi_structure_watcher 966行，cron入口，单文件单职责，不可拆
 """

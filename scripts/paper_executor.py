@@ -1,3 +1,10 @@
+# ═══════════════════════════════════════════════════════
+# [DECOMMISSIONED 2026-12-01 苏摩111]
+# 此脚本已停用 - 梵天V5唯一路径清理
+# 所有分析推送统一走 brahma_manual_analysis → format_full_report
+# 本文件保留备查，push_jarvis调用已全部屏蔽
+# ═══════════════════════════════════════════════════════
+
 #!/usr/bin/env python3
 """
 paper_executor.py — 纸面系统专属开单执行器
@@ -313,7 +320,7 @@ def open_paper_position(signal: dict, positions_data: dict) -> bool:
                 log(f'[P2告警] WR矩阵陈旧{_wr_age_h:.0f}h(>48h)，{regime}:{side}强制fallback 0.45')
                 try:
                     from push_hub import push_jarvis
-                    push_jarvis(f'⚠️ WR矩阵陈旧{_wr_age_h:.0f}h：wr_matrix_live.json超48h未更新，EV门用fallback WR=0.45。查signal_settler（vector库过期+OPEN堆积592条）', priority='P2', dedup_key='wr_matrix_stale', dedup_ttl=21600)
+    # [DEAD-PUSH 2026-12-01] push_jarvis(f'⚠️ WR矩阵陈旧{_wr_age_h:.0f}h：wr_matrix_live.json超48h未更新，EV门
                 except Exception:
                     pass  # [WARN-suppressed: no var]
         except Exception:
