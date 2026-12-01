@@ -2958,7 +2958,7 @@ def _inject_realtime_fields_to_state():
                     if str(_lps_brain) not in _sys_lps.path:
                         _sys_lps.path.insert(0, str(_lps_brain))
                     from brahma_liq_sweep import evaluate_liq_sweep as _eval_sweep
-                    _sweep_res = _eval_sweep(state, _sym_key.replace('USDT',''))
+                    _sweep_res = _eval_sweep(state, sym_key.replace('USDT',''))  # [Fix-P0 2026-12-01 苏摩111] _sym_key→sym_key
                     state['liq_sweep'] = _sweep_res
                     # 阶段3确认时推送告警（P1事件驱动）
                     if _sweep_res.get('signal') == 'ENTER_LONG' and _sweep_res.get('ready'):
