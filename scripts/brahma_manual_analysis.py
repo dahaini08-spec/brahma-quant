@@ -5631,7 +5631,10 @@ def main():
                 # ── 段1: full_report（格式化三方联合分析）──
                 _fr_text = _fr_dict.get(_fs, '')
                 if _fr_text and len(_fr_text) > 100:
-                    _ph.push_jarvis(_fr_text, priority='P2', source='full_analysis', sym=_fs,
+                    # [Fix-DebugFilter 2026-12-01 苏摩111] 过滤调试块再推送
+                    _DEBUG_KW = ['v5.0 三角共振','三角共振验证','[铁律P0-E','[铁律P0-G','[P0-A SL铁律','三方一致性评分','三角共振(','A[聪明钱S1]','B[清算地图S2]','C[OI行为S6]']
+                    _fr_clean = '\n'.join(ll for ll in _fr_text.split('\n') if not any(k in ll for k in _DEBUG_KW))
+                    _ph.push_jarvis(_fr_clean, priority='P2', source='full_analysis', sym=_fs,
                         dedup_key=f'fr_{_fs}_{_summary.get("ts_utc","")[:16]}',
                         dedup_ttl=60)
                     print(f'[auto_analysis] {_fs} full_report推送({len(_fr_text)}字) ✅',

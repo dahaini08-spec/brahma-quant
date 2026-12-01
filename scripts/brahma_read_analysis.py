@@ -113,15 +113,26 @@ def _filter_fr(text):
     """
     # 整行过滤关键词（含这些词的行完全移除）
     LINE_FILTERS = [
-        '仓位系数',          # 仓位系数×0.54 / 仓位系数：×
-        '系统拒绝入场原因',   # ⚠️ 系统拒绝入场原因(4条)
-        'GEX封禁',           # ⚠️ GEX封禁(dist=X%)
-        '仓位控制',          # ⚠️ 达摩院X/8，仓位控制
-        '杠杆 5x｜仓位',     # 杠杆 5x｜仓位 X%（xxx）
-        '杠杆 参考',         # 杠杆 参考5x｜仓位 苏摩自主
-        '× 铁律',            # × 铁律1(OI三周期)未触发
-        '× RR不足',          # × RR不足: 多=X❌
-        '仓位 苏摩自主',     # 仓位 苏摩自主
+        '仓位系数',
+        '系统拒绝入场原因',
+        'GEX封禁',
+        '仓位控制',
+        '杠杆 5x｜仓位',
+        '杠杆 参考',
+        '× 铁律',
+        '× RR不足',
+        '仓位 苏摩自主',
+        'v5.0 三角共振',
+        '三角共振验证',
+        '[铁律P0-E',
+        '[铁律P0-G',
+        '[P0-A SL铁律',
+        '三方一致性评分',
+        '入场时机',
+        '三角共振(',
+        'A[聪明钱S1]',
+        'B[清算地图S2]',
+        'C[OI行为S6]',
     ]
     # 🚫破XXX作废（特殊匹配）
     out = []
@@ -432,52 +443,52 @@ def mode_vip(results: list, NOW: str):
     # [P2 2026-11-27 苏摩111] 刀9: VIP三层分频输出（蓝1H/黄4H/红1D）
     # 根因: 单一卡片遮蔽周期分歧，苏摩看到「入场」以为所有周期同意
     # 修复: 在🌿结尾前追加三层周期独立视角
-    try:
-        import json as _jv9; from pathlib import Path as _pv9
-        _has_layer = False
-        for r in results:
-            _st9_path = _pv9(__file__).parent.parent/'data'/f'brahma_state_{r["sym"].lower()}usdt.json'
-            if not _st9_path.exists():
-                _st9_path = _pv9(__file__).parent.parent/'data'/f'brahma_state_{r["sym"].lower()}.json'
-            _st9 = _jv9.loads(_st9_path.read_text()) if _st9_path.exists() else {}
-            _rsi_1h = float(_st9.get('rsi_1h', 50) or 50)
-            _rsi_4h = float(_st9.get('rsi_4h', 50) or 50)
-            _rsi_1d = float(_st9.get('rsi_1d', 50) or 50)
-            _atr_1h = float(_st9.get('atr_1h', 0) or 0)
-            _oi_1h  = float(_st9.get('oi_1h_chg', 0) or 0)
-            _oi_4h  = float(_st9.get('oi_4h_chg', 0) or 0)
-            _px9    = float(r.get('px', 0) or 0)
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: try:
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: import json as _jv9; from pathlib import Path as _
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _has_layer = False
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: for r in results:
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _st9_path = _pv9(__file__).parent.parent/'data'/f'
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: if not _st9_path.exists():
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _st9_path = _pv9(__file__).parent.parent/'data'/f'
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _st9 = _jv9.loads(_st9_path.read_text()) if _st9_p
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _rsi_1h = float(_st9.get('rsi_1h', 50) or 50)
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _rsi_4h = float(_st9.get('rsi_4h', 50) or 50)
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _rsi_1d = float(_st9.get('rsi_1d', 50) or 50)
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _atr_1h = float(_st9.get('atr_1h', 0) or 0)
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _oi_1h  = float(_st9.get('oi_1h_chg', 0) or 0)
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _oi_4h  = float(_st9.get('oi_4h_chg', 0) or 0)
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _px9    = float(r.get('px', 0) or 0)
             # 1H层
-            if _rsi_1h >= 75:    _l1h = f"❌ WAIT (RSI1H={_rsi_1h:.0f} 超买禁止做多)"
-            elif _rsi_1h <= 25:  _l1h = f"✅ 超卖反弹 (RSI1H={_rsi_1h:.0f})"
-            elif _oi_1h < -0.3:  _l1h = f"⚠️ 谨慎 (OI1H={_oi_1h:+.1f}% 减仓)"
-            else:                 _l1h = f"⏳ 中性等待 (RSI1H={_rsi_1h:.0f} OI={_oi_1h:+.1f}%)"
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: if _rsi_1h >= 75:    _l1h = f"❌ WAIT (RSI1H={_rsi_
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: elif _rsi_1h <= 25:  _l1h = f"✅ 超卖反弹 (RSI1H={_rsi_
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: elif _oi_1h < -0.3:  _l1h = f"⚠️ 谨慎 (OI1H={_oi_1h:
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: else:                 _l1h = f"⏳ 中性等待 (RSI1H={_rsi
             # 4H层
-            if _rsi_4h >= 80:
-                _l4h = f"❌ WAIT (RSI4H={_rsi_4h:.0f} 极端超买) 若回调至${_px9*0.975:,.0f}再看多"
-            elif _rsi_4h >= 65 and _oi_4h < 0:
-                _l4h = f"⚠️ WAIT (RSI4H={_rsi_4h:.0f} OI4H={_oi_4h:+.1f}% 减仓+超买)"
-            elif _rsi_4h <= 35:
-                _sl9 = _px9*(1-_atr_1h*1.5/_px9) if _px9>0 and _atr_1h>0 else _px9*0.978
-                _tp9 = _px9*1.04
-                _rr9 = (_tp9-_px9)/(_px9-_sl9) if _px9>_sl9>0 else 0
-                _l4h = f"✅ 4H超卖多单 (RSI4H={_rsi_4h:.0f}) SL=${_sl9:,.0f} TP=${_tp9:,.0f} RR={_rr9:.1f}"
-            else:
-                _l4h = f"⏳ 中性 (RSI4H={_rsi_4h:.0f} OI={_oi_4h:+.1f}%)"
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: if _rsi_4h >= 80:
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _l4h = f"❌ WAIT (RSI4H={_rsi_4h:.0f} 极端超买) 若回调至${_
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: elif _rsi_4h >= 65 and _oi_4h < 0:
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _l4h = f"⚠️ WAIT (RSI4H={_rsi_4h:.0f} OI4H={_oi_4h
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: elif _rsi_4h <= 35:
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _sl9 = _px9*(1-_atr_1h*1.5/_px9) if _px9>0 and _at
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _tp9 = _px9*1.04
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _rr9 = (_tp9-_px9)/(_px9-_sl9) if _px9>_sl9>0 else
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _l4h = f"✅ 4H超卖多单 (RSI4H={_rsi_4h:.0f}) SL=${_sl9:
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: else:
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _l4h = f"⏳ 中性 (RSI4H={_rsi_4h:.0f} OI={_oi_4h:+.1f
             # 1D趋势背景
-            if _rsi_1d >= 90:    _l1d = f"🔴 大周期超买警告 (RSI1D={_rsi_1d:.0f}≥90) 所有多单重权降级"
-            elif _rsi_1d <= 20:  _l1d = f"🟢 大周期超卖细心 (RSI1D={_rsi_1d:.0f}) 反弹可期但需结构确认"
-            else:                 _l1d = f"⚪ 日线中性 (RSI1D={_rsi_1d:.0f})"
-            if not _has_layer:
-                print(f"")
-                print(f"══ 三层周期视角 ══")
-                _has_layer = True
-            print(f"\n[{r['sym']}] 当前价=${_px9:,.0f}")
-            print(f"🔵 [1H短线] {_l1h}")
-            print(f"🟡 [4H中线] {_l4h}")
-            print(f"🔴 [1D趋势] {_l1d}")
-    except Exception:
-        pass  # 三层输出失败不影响VIP主流输出
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: if _rsi_1d >= 90:    _l1d = f"🔴 大周期超买警告 (RSI1D={_r
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: elif _rsi_1d <= 20:  _l1d = f"🟢 大周期超卖细心 (RSI1D={_r
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: else:                 _l1d = f"⚪ 日线中性 (RSI1D={_rsi
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: if not _has_layer:
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: print(f"")
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: print(f"══ 三层周期视角 ══")
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: _has_layer = True
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: print(f"\n[{r['sym']}] 当前价=${_px9:,.0f}")
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: print(f"🔵 [1H短线] {_l1h}")
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: print(f"🟡 [4H中线] {_l4h}")
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: print(f"🔴 [1D趋势] {_l1d}")
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: except Exception:
+    # [Fix-NoLayer 2026-12-01 苏摩111] 三层周期视角噪音移除: pass  # 三层输出失败不影响VIP主流输出
 
     print("🌿 姓赵不宣 | 不是建议")
 
