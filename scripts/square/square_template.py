@@ -303,6 +303,18 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         ]
         hook = _rnd_hook.choice(_wait_hooks)
 
+    # [2026-12-01 苏摩111] 昨日预测兑现前置句——最强信任建立方式（赵财神复盘借鉴）
+    _track_prefix = ''
+    try:
+        import sys as _trs; _trs.path.insert(0, str(_Path(__file__).parent))
+        from square_track_record import build_track_record_line
+        _btc_price_now = float(analysis_by_sym.get('BTC',{}).get('price',0) or 0)
+        _tr_line = build_track_record_line('BTC', _btc_price_now)
+        if _tr_line:
+            _track_prefix = _tr_line + '\n\n'
+    except Exception:
+        pass
+
     # ── 两币并重判断（每币1~2句，数据缺失降级观察句） ──
     segments = []
     for sym in ('BTC', 'ETH'):
@@ -534,6 +546,10 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         _title = _pick_fresh(_TITLES_WAIT)
     # [2026-11-28 苏摩111] 排版升级：分隔线+数据块+视觉层次
     lines = [_title, '']
+    # [2026-12-01 苏摩111] 兑现前置句注入（若有则在hook之前）
+    if _track_prefix.strip():
+        lines.append(_track_prefix.strip())
+        lines.append('')
     lines.append(hook)
     lines.append('')
     lines.append('─' * 20)
@@ -581,12 +597,23 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
     _voice_lines = []
     if n_bear == 2:  # 双空
         if _btc_hi > 0 and _btc_sl > 0:
+            _btc_sl_pct = abs(_btc_hi / _btc_sl - 1) * 100 if _btc_sl > 0 else 2.0
+            _nav_loss = round(5.0 * _btc_sl_pct / 100, 2)  # S档5%仓位×止损距离
             _voice_lines.append(
                 f'我的操作：空单埋伏在${_btc_hi:,.0f}附近等触发，'
                 f'止损${_btc_sl:,.0f}上方——这不是预测，是等价格来找我。'
             )
+            # [2026-12-01 苏摩111] 仓位管理差异化——赵财神只给价位，姓赵不宣给仓位逻辑
+            _voice_lines.append(
+                f'仓位S档5%，这笔单最多亏NAV的{_nav_loss:.2f}%——做合约先算亏多少，再算赚多少。'
+            )
         else:
-            _voice_lines.append('我的操作：没有挂单，等止损墙被触碰后再说。')
+            _btc_wall_ref = float(_btc_d.get('liq_short',0) or _btc_d.get('liq_wall',0) or 0)
+            if _btc_wall_ref > 0:
+                _voice_lines.append(f'我的操作：等BTC反弹到${_btc_wall_ref:,.0f}收阴确认再空，止损放结构失效位上方。')
+                _voice_lines.append('仓位S档5%，做合约先算亏多少，再算赚多少。')
+            else:
+                _voice_lines.append('我的操作：没有挂单，等止损墙被触碰后再说。')
         # 优先用LSR更极端的那个币提示猎杀
         _max_lsr = max(_btc_lsr, _eth_lsr)
         _lsr_sym = 'ETH' if _eth_lsr > _btc_lsr else 'BTC'
@@ -633,11 +660,40 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
     ]
     _nail = _rnd_e.choice(_CLOSER_NAILS)
 
+    # [2026-12-01 苏摩111] SOL/BNB价位速览（赵财神复盘：四标的覆盖=停留率+3倍）
+    _alt_lines = []
+    try:
+        import urllib.request as _ureq, ssl as _ssl2, json as _json2
+        _ctx2 = _ssl2.create_default_context(); _ctx2.check_hostname=False; _ctx2.verify_mode=_ssl2.CERT_NONE
+        _alt_syms = [('SOL', 70, 78), ('BNB', 540, 600)]  # (sym, 支撑参考, 压力参考)
+        _alt_prices = {}
+        for _as, _sup, _res in _alt_syms:
+            try:
+                _url2 = f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={_as}USDT'
+                _r2 = _json2.loads(_ureq.urlopen(_url2, timeout=4, context=_ctx2).read())
+                _alt_prices[_as] = float(_r2['price'])
+            except Exception:
+                pass
+        if _alt_prices:
+            _alt_lines.append('──────────────────')
+            _alt_lines.append('📡 山寨速览')
+            for _as, _sup, _res in _alt_syms:
+                _ap = _alt_prices.get(_as, 0)
+                if _ap > 0:
+                    _alt_lines.append(f'{_as} ${_ap:,.2f}  🛡️ 守住${_sup} 目标${_res}')
+            _alt_lines.append('')
+    except Exception:
+        pass
+
     lines.extend([
         AI_WATERMARK,
         '',
         _nail,
         '',
+    ])
+    if _alt_lines:
+        lines.extend(_alt_lines)
+    lines.extend([
         LIVE_CTA,
         f'{BRAND_SUFFIX}',
         f'',

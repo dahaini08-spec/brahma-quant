@@ -196,8 +196,18 @@ def run(syms: list, dry_run: bool = False) -> None:
                         _nl_lo = float(_st.get('near_long_entry_lo') or 0)
                         _direction = _st.get('last_analysis_direction') or _st.get('cf_action', '')
                         if _ns_lo > 0 or _nl_lo > 0 or _direction:
+                            # [2026-12-01 苏摩111 P0] 补全liq_wall/price等关键价位字段
+                            # 根因：fallback包缺少liq_wall→_short()返回空→battlefield价位显示文字非数字
                             _fallback[_fs] = {
                                 'bias': 'SHORT' if _ns_lo > 0 else ('LONG' if _nl_lo > 0 else 'NONE'),
+                                'price': float(_st.get('price', 0) or 0),
+                                'liq_wall':  float(_st.get('liq_wall',0) or _st.get('liq_short',0) or 0),
+                                'liq_pool':  float(_st.get('liq_pool',0) or _st.get('liq_long',0) or 0),
+                                'liq_short': float(_st.get('liq_short',0) or _st.get('liq_wall',0) or 0),
+                                'liq_long':  float(_st.get('liq_long',0) or _st.get('liq_pool',0) or 0),
+                                'lsr_retail': float(_st.get('lsr_retail', 0) or 0),
+                                'fr_pct':    float(_st.get('fr_pct', 0) or 0),
+                                'regime':    _st.get('regime', 'UNKNOWN'),
                                 'short_entry_lo': _ns_lo,
                                 'short_entry_hi': float(_st.get('near_short_entry_hi') or _ns_lo * 1.003),
                                 'long_entry_lo': _nl_lo,
@@ -207,7 +217,6 @@ def run(syms: list, dry_run: bool = False) -> None:
                                 'sl': float(_st.get('near_short_sl') or _st.get('near_long_sl') or 0),
                                 'tp1': 0, 'tp2': 0,
                                 'score': float(_st.get('score_final') or _st.get('score') or 0),
-                                'regime': _st.get('regime', 'UNKNOWN'),
                                 'rf_signal': _st.get('rf_signal', ''),
                                 'vip_status': 'ENTER' if _direction in ('ENTER', 'ENTER_WATCH') else 'WAIT',
                                 '_source': 'state_fallback',
@@ -280,10 +289,22 @@ def run(syms: list, dry_run: bool = False) -> None:
                 # 根因：直接parse全文→两sym共用同一dict（正则全文first-match=ETH数字覆盖BTC）→BTC用ETH价位发布
                 seg = _extract_sym_segment(globals().get('_fresh_out', ''), sym) if globals().get('_fresh_out') else ''
                 if seg:
-                    analysis_by_sym[sym] = parse_analysis_output(seg)
-                else:
-                    analysis_by_sym[sym] = fresh[sym]
-                continue
+                    _parsed = parse_analysis_output(seg)
+                # [2026-12-01 苏摩111 P0] 若解析不到liq_wall，从brahma_state直接补充
+                if not _parsed.get('liq_wall'):
+                    _sp2 = _P(__file__).parent.parent / 'data' / f'brahma_state_{sym.lower()}.json'
+                    if _sp2.exists():
+                        _st2 = _json.loads(_sp2.read_text())
+                        _parsed['liq_wall']  = float(_st2.get('liq_wall',0) or _st2.get('liq_short',0) or 0)
+                        _parsed['liq_pool']  = float(_st2.get('liq_pool',0) or _st2.get('liq_long',0) or 0)
+                        _parsed['liq_short'] = float(_st2.get('liq_short',0) or 0)
+                        _parsed['liq_long']  = float(_st2.get('liq_long',0) or 0)
+                        if not _parsed.get('price'):
+                            _parsed['price'] = float(_st2.get('price',0) or 0)
+                analysis_by_sym[sym] = _parsed
+            else:
+                analysis_by_sym[sym] = fresh[sym]
+            continue
             print(f'[{sym}] 生成分析报告...', flush=True)
             try:
                 report = run_analysis(sym, push_jarvis=False)
