@@ -124,7 +124,8 @@ def check_signals(state: dict) -> dict:
             d   = enrich(raw); r = reason_40yr(d)
             # [修复 2026-10-28 苏摩111] WATCH也允许推送，只有NONE/WAIT才跳过
             if r.get('direction', 'WAIT') in ('WAIT', 'NONE'): continue
-            vip  = format_vip(d, r)
+            # [Fix-V5Only 2026-12-01 苏摩111] format_vip已被format_full_report覆盖（L132），保留注释
+            vip = ''  # V5 SSOT，下方L_vip_ssot覆盖
             # [P1-Robot 2026-11-30 苏摩111] 经过format_full_report重算入场区（swing>OB>liq优先级）
             _live_px_m1 = float(d.get('price', 0) or 0)
             _vip_ssot_m1 = _extract_vip_from_full_report(sym, d, live_px=_live_px_m1)
@@ -307,7 +308,8 @@ def check_scheduled_broadcast(state: dict) -> dict:
         parts = []
         for sym in ['BTC', 'ETH']:
             raw  = fetch_all(sym); d = enrich(raw); r = reason_40yr(d)
-            vip  = format_vip(d, r)
+            # [Fix-V5Only 2026-12-01 苏摩111] format_vip已被format_full_report覆盖（L315），保留注释
+            vip = ''  # V5 SSOT，下方L_vip_ssot覆盖
             # [P1-Robot 2026-11-30 苏摩111] 经过format_full_report重算入场区
             _live_px_m5 = float(d.get('price', 0) or 0)
             _vip_ssot_m5 = _extract_vip_from_full_report(sym, d, live_px=_live_px_m5)
