@@ -137,6 +137,59 @@ def _filter_fr(text):
             out.append(l)
     return '\n'.join(out)
 
+
+def _preempt_push(triggers, now_ts):
+    """[Fix-PreEmpt v2 2026-12-01 苏摩111] 策略生成立即推送给苏摩提前埋伏"""
+    try:
+        import sys as _sp; _sp.path.insert(0, str(Path(__file__).parent))
+        from push_hub import push_jarvis as _ppj
+        import json as _pj
+        ss_f = Path(__file__).parent.parent / 'data' / 'vip_strategy_last.json'
+        last_s = {}
+        try: last_s = _pj.loads(ss_f.read_text())
+        except: pass
+        lines_out = []
+        changed = []
+        for t in triggers:
+            k = t['sym'] + '_' + t['direction']
+            prev_lo = float((last_s.get(k) or {}).get('entry_lo') or 0)
+            is_chg = abs(float(t['entry_lo']) - prev_lo) > float(t['entry_lo']) * 0.005
+            if is_chg: changed.append(t['sym'])
+            d_icon = '🟢多单' if t['direction'] == 'long' else '🔴空单'
+            rr = float(t.get('rr') or 0)
+            sl = float(t.get('sl') or 0)
+            tp = float(t.get('tp1') or 0)
+            line = d_icon + '｜' + t['sym'] + ' 挂单区 $' + '{:,.1f}'.format(float(t['entry_lo'])) + '~$' + '{:,.1f}'.format(float(t['entry_hi']))
+            if sl: line += '  止损$' + '{:,.1f}'.format(sl)
+            if tp: line += '  目标$' + '{:,.1f}'.format(tp)
+            if rr: line += '  RR=' + '{:.1f}'.format(rr)
+            line += ' 🔄' if is_chg else ' ✅'
+            lines_out.append(line)
+        if not last_s or changed:
+            sep = '=' * 36
+            if not last_s:
+                title = '🏹 梵天策略布局（提前埋伏）'
+            else:
+                title = '🔄 策略变更：' + '、'.join(sorted(set(changed)))
+            body = (title + '\n' + sep + '\n' +
+                    '\n'.join(lines_out) + '\n' + sep +
+                    '\n⚡ 价格到位时发送确认通知' +
+                    '\n苏摩自主判断是否入场' +
+                    '\n\n🌿 姓赵不宣 | 不是建议')
+            sym_key = '_'.join(sorted(set(changed or [t['sym'] for t in triggers[:2]])))
+            lo_key = str(int(float(triggers[0]['entry_lo'])))
+            dk = 'pre_' + sym_key + '_' + lo_key
+            _ppj(body, priority='P1', source='vip_preempt', dedup_key=dk, dedup_ttl=1800)
+            print('[PreEmpt] 策略推送OK ' + ('(变更)' if changed else '(首次)'), file=__import__('sys').stderr)
+        new_last = {}
+        for t in triggers:
+            new_last[t['sym'] + '_' + t['direction']] = {'entry_lo': t['entry_lo'], 'entry_hi': t['entry_hi'], 'ts': now_ts}
+        tmp_f = ss_f.with_suffix('.tmp')
+        tmp_f.write_text(_pj.dumps(new_last, ensure_ascii=False))
+        tmp_f.replace(ss_f)
+    except Exception as e:
+        print('[PreEmpt] err:' + e.__class__.__name__, file=__import__('sys').stderr)
+
 def extract(sym: str, st: dict, steps: dict, aa_age_h: float) -> dict:
     sym = sym.upper()
     px      = float(gf(st,'price',default=0) or 0)
@@ -366,6 +419,9 @@ def mode_vip(results: list, NOW: str):
             _tmp_et.write_text(_etj.dumps(_new_triggers, ensure_ascii=False))
             _tmp_et.replace(_trigger_file)
             print(f"[EntryTrigger] 写入{len(_new_triggers)}个触发器（空单+多单）", file=__import__('sys').stderr)
+
+            # [Fix-PreEmpt v2 2026-12-01 苏摩111] 策略立即推送
+            _preempt_push(_new_triggers, _now_ts)
     except Exception as _ete:
         pass  # 触发器写入失败不影响主链输出
 

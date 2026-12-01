@@ -123,17 +123,18 @@ def run():
             _age_warn = f"\n⚠️ 分析 {age_min:.0f}min前，建议确认最新信号"
 
         _sep = '=' * 36
+        # [Fix-PreEmpt v2] 到位确认通知（苏摩已提前埋伏，这是确认信号）
+        dir_cn2 = '多单' if direction == 'long' else '空单'
         msg = (
-            f'⚡ VIP入场区触达 | {sym}\n'
+            f'✅ 价格到位确认 | {sym} {dir_cn2}\n'
             f'{_sep}\n'
-            f'{sym} ${px:,.2f} {status}\n'
-            f'入场区 ${entry_lo:,}~${entry_hi:,}\n'
+            f'{dir_emoji} {sym} 现价 ${px:,.2f} {status}\n'
+            f'挂单区 ${entry_lo:,.1f}~${entry_hi:,.1f}\n'
         )
         if sl_str or tp_str:
             msg += f'{sl_str}  {tp_str}\n'
-        if _gex_note:
-            msg += f'{_gex_note}\n'
-        msg += f'分析时效：{age_min:.0f}min前{_age_warn}\n\n🌿 姓赵不宣 | 不是建议'
+        msg += f'RR={t.get("rr",0):.1f}  分析{age_min:.0f}min前{_age_warn}\n'
+        msg += f'{_sep}\n苏摩自主判断是否入场\n\n🌿 姓赵不宣 | 不是建议'
 
         # [神经总线 2026-11-21 苏摩111] 全局意图注入（替换旧ctx_hub方案）
         try:
