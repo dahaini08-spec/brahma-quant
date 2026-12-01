@@ -5631,13 +5631,13 @@ def main():
                 # ── 段1: full_report（格式化三方联合分析）──
                 _fr_text = _fr_dict.get(_fs, '')
                 if _fr_text and len(_fr_text) > 100:
-                    # [VIP-SSOT 2026-12-01 苏摩111] 段1只推VIP卡片
-                    import re as _re_vip2
-                    _vip_blocks2 = _re_vip2.findall(r'```([^`]+)```', _fr_text)
-                    _vip_card2 = next((b.strip() for b in _vip_blocks2 if '姓赵不宣' in b), '')
-                    if _vip_card2:
-                        _ph.push_jarvis(_vip_card2, priority='P2', source='full_analysis', dedup_key=f'fr_{_fs}_{_summary.get("ts_utc","")[:16]}', dedup_ttl=60)
-                    print(f'[auto_analysis] {_fs} VIP卡片推送({len(_vip_card2)}字) ✅', file=__import__('sys').stderr)
+                    _ph.push_jarvis(_fr_text, priority='P2', source='full_analysis', sym=_fs,
+                        dedup_key=f'fr_{_fs}_{_summary.get("ts_utc","")[:16]}',
+                        dedup_ttl=60)
+                    print(f'[auto_analysis] {_fs} full_report推送({len(_fr_text)}字) ✅',
+                        file=__import__('sys').stderr)
+
+
                 # ── 段2+3: output原始12步骤（v3.1按标的名字精确定位，不依赖顺序）──
                 # [根治 2026-11-15 苏摩111] P2并行化后BTC/ETH顺序不确定，改为按名字定位
                 if _out_full and len(_out_full) > 500:
@@ -5699,9 +5699,9 @@ def main():
                                     if _cur: _chunks.append(_cur)
                                 for _ci, _chunk in enumerate(_chunks):
                                     _suffix = f'_{_ci+1}of{len(_chunks)}' if len(_chunks)>1 else ''
-                                    # [VIP-SSOT 2026-12-01] 段2+3计算保留，只打日志不推送
-                                    print(f'[step_analysis] {_fs} {_plabel} chunk{_ci+1} {len(_chunk)}字 (不推送)', file=__import__('sys').stderr)
-                                    pass  # dedup注释
+                                    _ph.push_jarvis(_chunk, priority='P2', source='step_analysis', sym=_fs,
+                                        dedup_key=f'{_plabel}{_suffix}_{_ts_key2}',
+                                        dedup_ttl=60)
                                 print(f'[auto_analysis] {_fs} {_plabel}推送({len(_ptxt)}字/{len(_chunks)}段) ✅', file=sys.stderr)
             print(f'[auto_analysis] 摘要推送苏摩 ✅', file=sys.stderr)
         except Exception as _push_e:
