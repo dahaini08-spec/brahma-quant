@@ -668,10 +668,8 @@ def _push_alert(trigger: dict) -> None:
         vip_hint = _read_latest_vip(sym)
     priority_icon = {'CRITICAL': '🚨', 'HIGH': '⚠️', 'MED': '📡'}.get(priority, '📡')
 
-    # CRITICAL级追加精简三方快评（Astra模式：关键节点架构师介入）
+    # [清理 2026-12-01 苏摩111] 三方快评/Astra模式已清理，不再追加
     astra_block = ''
-    if priority == 'CRITICAL':
-        astra_block = '\n\n' + _quick_three_party(sym, dim, price)
 
     # [Fix-v2 2026-11-30 苏摩111] cf/score实时读取，与感知行同源
     import json as _jss, requests as _rqss

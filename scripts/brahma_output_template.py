@@ -1161,7 +1161,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
                 f'止损 ${_sl:,.1f}｜目标 ${_tp1:,.1f}→${_tp2:,.1f}',
                 f'杠杆 参考5x｜仓位 苏摩自主',
                 f'⚠️ WAIT({reg}) | 止损墙做空 RR={_rr}',
-                f'🚫 破${_sl:,.1f}作废',
+                '',  # [Fix-NoZuofei 2026-12-01 苏摩111]
                 '🌿 姓赵不宣 | 不是建议',
                 *_groq_vip_comment(sym, p, d),
                 '```',
@@ -1183,7 +1183,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
                 f'止损 ${_sl:,.1f}｜目标 ${_tp1:,.1f}→${_tp2:,.1f}',
                 f'杠杆 参考3x｜仓位 苏摩自主',
                 f'触发: 4H收阳+CVD转正 | ⚠️ WAIT({reg}) | RR={_rr}',
-                f'🚫 破${_sl:,.1f}作废',
+                '',  # [Fix-NoZuofei 2026-12-01 苏摩111]
                 '🌿 姓赵不宣 | 不是建议',
                 *_groq_vip_comment(sym, p, d),
                 '```',
@@ -1196,7 +1196,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
                 f'⚪ 暂无多单｜等待结构',
                 f'⚪ 暂无空单｜等待结构',
                 f'⚠️ {reg} + Hurst={h:.3f}，等方向确认',
-                f'🚫 破${liq_l:,.1f}支撑池或破${liq_s:,.1f}止损墙后看方向',
+                '',  # [Fix-NoZuofei 2026-12-01 苏摩111]
                 '🌿 姓赵不宣 | 不是建议',
                 *_groq_vip_comment(sym, p, d),
                 '```',
@@ -1316,7 +1316,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
             ),
             f'杠杆 参考{lever}x｜仓位 苏摩自主',
             f'⚠️ RR={_rr:.1f}（入场${_e_hi:,.0f}→目标${_tp1:,.0f}/止损${_sl:,.0f}）｜EV={ev:+.3f}%',
-            f'🚫 破${_sl:,.1f}作废',
+            '',  # [Fix-NoZuofei-v2 2026-12-01 苏摩111]
             '🌿 姓赵不宣 | 不是建议',
             *_groq_vip_comment(sym, p, d),
             '```',
@@ -1442,7 +1442,7 @@ def format_vip_card(btc: dict, eth: dict, ts: str = '') -> str:
             '',
             f'⚠️ {btc.get("warn1","")}' if btc.get('warn1') else '',
             f'⚠️ {btc.get("warn2","")}' if btc.get('warn2') else '',
-            f'🚫 破${btc.get("sl",0):,.1f}作废',
+            '',  # [Fix-NoZuofei 2026-12-01 苏摩111]
         ]
 
     lines += [
@@ -1456,7 +1456,7 @@ def format_vip_card(btc: dict, eth: dict, ts: str = '') -> str:
             '',
             f'⚠️ {eth.get("warn1","")}' if eth.get('warn1') else '',
             f'⚠️ {eth.get("warn2","")}' if eth.get('warn2') else '',
-            f'🚫 破空单${eth.get("sl",0):,.2f}作废',
+            '',  # [Fix-NoZuofei 2026-12-01 苏摩111]
         ]
 
     # 执行优先级

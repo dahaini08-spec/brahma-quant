@@ -56,7 +56,7 @@ def push_alert(msg):
         push_jarvis(msg, priority='P1')
     except Exception as _pe:
         safe = msg[:300].replace('"', "'")
-        os.system(f'openclaw message send --channel jarvis --target 73295708:thread:01a1f316-6c4a-7df5-9074-149a328b0613 --message "{safe}"')
+        os.system(f'openclaw message send --channel jarvis --target 73295708:thread:01a1ed80-5524-7065-b797-de90aba136ab --message "{safe}"')
 
 def push_alert_dedup(msg, dedup_key=None):
     """推送到Jarvis，支持去重key（防ENTER级别刷屏）"""

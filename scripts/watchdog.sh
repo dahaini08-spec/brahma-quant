@@ -4,7 +4,7 @@
 
 LOG="/tmp/watchdog.log"
 WORK_DIR="/root/.openclaw/workspace/trading-system"
-JARVIS_THREAD_ID="01a1f316-6c4a-7df5-9074-149a328b0613"
+JARVIS_THREAD_ID="01a1ed80-5524-7065-b797-de90aba136ab"
 SENDER_ID="73295708"
 OPENCLAW_CHANNEL="jarvis"
 

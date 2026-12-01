@@ -10,7 +10,7 @@ WORK_DIR="/root/.openclaw/workspace/trading-system"
 VENV_PYTHON="${WORK_DIR}/venv/bin/python"
 REQ_CORE="${WORK_DIR}/requirements-core.txt"
 LOG="/tmp/venv_restore.log"
-PUSH_TARGET="73295708:thread:01a1f316-6c4a-7df5-9074-149a328b0613"
+PUSH_TARGET="73295708:thread:01a1ed80-5524-7065-b797-de90aba136ab"
 
 echo "[$(date -u '+%Y-%m-%d %H:%M UTC')] venv_restore 开始检查..." >> $LOG
 

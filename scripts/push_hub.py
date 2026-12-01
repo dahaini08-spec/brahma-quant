@@ -36,7 +36,7 @@ def _load_thread_id() -> str:
                 return line.split("=", 1)[1].strip()
     except Exception:
         pass
-    return "01a1f316-6c4a-7df5-9074-149a328b0613"  # 9.23封印值兜底
+    return "01a1ed80-5524-7065-b797-de90aba136ab"  # 9.23封印值兜底
 JARVIS_THREAD_ID = _load_thread_id()
 _TARGET          = f"{JARVIS_USER_ID}:thread:{JARVIS_THREAD_ID}"
 

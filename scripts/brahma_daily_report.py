@@ -23,7 +23,7 @@ FAPI        = "https://fapi.binance.com"
 LEDGER_PATH = BASE / "data" / "paper_ledger_log.jsonl"
 LOG_DIR     = BASE / "data"
 JARVIS_USER = os.getenv("JARVIS_USER_ID", "73295708")
-THREAD_ID   = os.getenv("BRAHMA_THREAD_ID", "01a1f316-6c4a-7df5-9074-149a328b0613")
+THREAD_ID   = os.getenv("BRAHMA_THREAD_ID", "01a1ed80-5524-7065-b797-de90aba136ab")
 
 # ── 铁律置信度计算（P1 借鉴集合预报概率分布）──────────────────
 def iron_confidence(ctx: dict) -> dict:
