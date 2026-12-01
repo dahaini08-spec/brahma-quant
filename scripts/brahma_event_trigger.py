@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import sys as _sdc, os as _sdc_os; _sdc_os.isatty(0) or (print('[DECOMMISSIONED] brahma_event_trigger 已停用，梵天V5唯一路径生效，退出'), _sdc.exit(0))
 """
 brahma_event_trigger.py v2.0
 [设计院封印 2026-11-19 苏摩111]
