@@ -5631,77 +5631,79 @@ def main():
                 # ── 段1: full_report（格式化三方联合分析）──
                 _fr_text = _fr_dict.get(_fs, '')
                 if _fr_text and len(_fr_text) > 100:
-                    _ph.push_jarvis(_fr_text, priority='P2', source='full_analysis', sym=_fs,
+                    # [Fix-VIPOnly] 只推VIP卡片
+                    _re_vip=__import__("re"); _vip_blocks=_re_vip.findall(r'```([^`]+)```',_fr_text); _vip_card=next((b.strip() for b in _vip_blocks if '姓赵不宣' in b),'')
+                    _ph.push_jarvis(_vip_card if _vip_card else _fr_text[:300], priority='P2', source='full_analysis', sym=_fs,
                         dedup_key=f'fr_{_fs}_{_summary.get("ts_utc","")[:16]}',
                         dedup_ttl=60)
                     print(f'[auto_analysis] {_fs} full_report推送({len(_fr_text)}字) ✅', file=sys.stderr)
 
                 # ── 段2+3: output原始12步骤（v3.1按标的名字精确定位，不依赖顺序）──
                 # [根治 2026-11-15 苏摩111] P2并行化后BTC/ETH顺序不确定，改为按名字定位
-                if _out_full and len(_out_full) > 500:
-                    def _extract_sym_part(_out, _sym):
-                        """按标的名字从output中提取对应的分析段，不依赖顺序"""
-                        _markers = [f'| {_sym}/USDT', f'{_sym}/USDT 基准', f'【{_sym}】', f'# {_sym}']
-                        _idx = -1
-                        for _m in _markers:
-                            _idx = _out.find(_m)
-                            if _idx >= 0:
-                                break
-                        if _idx < 0:
+                # [Fix-VIPOnly 2026-12-01] if _out_full and len(_out_full) > 500:
+                # [Fix-VIPOnly 2026-12-01] def _extract_sym_part(_out, _sym):
+                # [Fix-VIPOnly 2026-12-01] """按标的名字从output中提取对应的分析段，不依赖顺序"""
+                # [Fix-VIPOnly 2026-12-01] _markers = [f'| {_sym}/USDT', f'{_sym}/USDT 基准', f'【{_sym}】'
+                # [Fix-VIPOnly 2026-12-01] _idx = -1
+                # [Fix-VIPOnly 2026-12-01] for _m in _markers:
+                # [Fix-VIPOnly 2026-12-01] _idx = _out.find(_m)
+                # [Fix-VIPOnly 2026-12-01] if _idx >= 0:
+                # [Fix-VIPOnly 2026-12-01] break
+                # [Fix-VIPOnly 2026-12-01] if _idx < 0:
                             # fallback: 顺序分割（兜底）
-                            _fallback_parts = _out.split('梵天80维全能力分析')
-                            _fallback_idx = symbols.index(_sym) + 1
-                            return _fallback_parts[_fallback_idx] if _fallback_idx < len(_fallback_parts) else ''
+                # [Fix-VIPOnly 2026-12-01] _fallback_parts = _out.split('梵天80维全能力分析')
+                # [Fix-VIPOnly 2026-12-01] _fallback_idx = symbols.index(_sym) + 1
+                # [Fix-VIPOnly 2026-12-01] return _fallback_parts[_fallback_idx] if _fallback_idx < len
                         # 往前找到本段开头（梵天80维全能力分析 之后）
-                        _start = _out.rfind('梵天80维全能力分析', 0, _idx)
-                        if _start >= 0:
-                            _start += len('梵天80维全能力分析')
-                        else:
-                            _start = _idx
+                # [Fix-VIPOnly 2026-12-01] _start = _out.rfind('梵天80维全能力分析', 0, _idx)
+                # [Fix-VIPOnly 2026-12-01] if _start >= 0:
+                # [Fix-VIPOnly 2026-12-01] _start += len('梵天80维全能力分析')
+                # [Fix-VIPOnly 2026-12-01] else:
+                # [Fix-VIPOnly 2026-12-01] _start = _idx
                         # 往后找到下一段开头
-                        _next_seg = _out.find('梵天80维全能力分析', _idx)
-                        _end = _next_seg if _next_seg > 0 else len(_out)
-                        return _out[_start:_end]
-                    _sym_part = _extract_sym_part(_out_full, _fs)
-                    if _sym_part and len(_sym_part) > 200:
+                # [Fix-VIPOnly 2026-12-01] _next_seg = _out.find('梵天80维全能力分析', _idx)
+                # [Fix-VIPOnly 2026-12-01] _end = _next_seg if _next_seg > 0 else len(_out)
+                # [Fix-VIPOnly 2026-12-01] return _out[_start:_end]
+                # [Fix-VIPOnly 2026-12-01] _sym_part = _extract_sym_part(_out_full, _fs)
+                # [Fix-VIPOnly 2026-12-01] if _sym_part and len(_sym_part) > 200:
                         # v3.0稳健分割: 多锚点降序优先，兜底80%
-                        _split_pos = int(len(_sym_part) * 0.80)
-                        for _anchor in ['【Step11', '## 【Step11', '## 📊 三方一致性']:
-                            _ap = _sym_part.find(_anchor)
-                            if int(len(_sym_part)*0.25) < _ap < int(len(_sym_part)*0.95):
-                                _split_pos = _ap
-                                break
-                        _part_a = _sym_part[:_split_pos]
-                        _part_b = _sym_part[_split_pos:]
-                        _ts_key2 = (_summary.get('ts_utc','') or _summary.get('timestamp',''))[:16]
-                        if not _ts_key2:
-                            import time as _t16b; _ts_key2 = str(int(_t16b.time()))
-                        for _plabel, _ptxt in [
-                            (f'Step1~9_{_fs}', f'🏛️ 梵天 {_fs} · Step1~9 | 94维完整数据\n' + _part_a),
-                            (f'Step11_VIP_{_fs}', f'🏛️ 梵天 {_fs} · Step11+VIP+★裁决\n' + _part_b),
-                        ]:
-                            if len(_ptxt) > 100:
+                # [Fix-VIPOnly 2026-12-01] _split_pos = int(len(_sym_part) * 0.80)
+                # [Fix-VIPOnly 2026-12-01] for _anchor in ['【Step11', '## 【Step11', '## 📊 三方一致性']:
+                # [Fix-VIPOnly 2026-12-01] _ap = _sym_part.find(_anchor)
+                # [Fix-VIPOnly 2026-12-01] if int(len(_sym_part)*0.25) < _ap < int(len(_sym_part)*0.95)
+                # [Fix-VIPOnly 2026-12-01] _split_pos = _ap
+                # [Fix-VIPOnly 2026-12-01] break
+                # [Fix-VIPOnly 2026-12-01] _part_a = _sym_part[:_split_pos]
+                # [Fix-VIPOnly 2026-12-01] _part_b = _sym_part[_split_pos:]
+                # [Fix-VIPOnly 2026-12-01] _ts_key2 = (_summary.get('ts_utc','') or _summary.get('times
+                # [Fix-VIPOnly 2026-12-01] if not _ts_key2:
+                # [Fix-VIPOnly 2026-12-01] import time as _t16b; _ts_key2 = str(int(_t16b.time()))
+                # [Fix-VIPOnly 2026-12-01] for _plabel, _ptxt in [
+                # [Fix-VIPOnly 2026-12-01] (f'Step1~9_{_fs}', f'🏛️ 梵天 {_fs} · Step1~9 | 94维完整数据\n' + _p
+                # [Fix-VIPOnly 2026-12-01] (f'Step11_VIP_{_fs}', f'🏛️ 梵天 {_fs} · Step11+VIP+★裁决\n' + _p
+                # [Fix-VIPOnly 2026-12-01] ]:
+                # [Fix-VIPOnly 2026-12-01] if len(_ptxt) > 100:
                                 # [P2 2026-11-16 苏摩111] 超长消息分段推送（每段≤4000字，防Jarvis截断）
-                                _MAX_CHUNK = 1800
-                                if len(_ptxt) <= _MAX_CHUNK:
-                                    _chunks = [_ptxt]
-                                else:
+                # [Fix-VIPOnly 2026-12-01] _MAX_CHUNK = 1800
+                # [Fix-VIPOnly 2026-12-01] if len(_ptxt) <= _MAX_CHUNK:
+                # [Fix-VIPOnly 2026-12-01] _chunks = [_ptxt]
+                # [Fix-VIPOnly 2026-12-01] else:
                                     # 按段落分割，每段≤3800字
-                                    _lines = _ptxt.split('\n')
-                                    _chunks, _cur = [], ''
-                                    for _line in _lines:
-                                        if len(_cur) + len(_line) + 1 > _MAX_CHUNK and _cur:
-                                            _chunks.append(_cur); _cur = _line
-                                        else:
-                                            _cur += ('\n' if _cur else '') + _line
-                                    if _cur: _chunks.append(_cur)
-                                for _ci, _chunk in enumerate(_chunks):
-                                    _suffix = f'_{_ci+1}of{len(_chunks)}' if len(_chunks)>1 else ''
-                                    _ph.push_jarvis(_chunk, priority='P2', source='step_analysis', sym=_fs,
-                                        dedup_key=f'{_plabel}{_suffix}_{_ts_key2}',
-                                        dedup_ttl=60)
-                                print(f'[auto_analysis] {_fs} {_plabel}推送({len(_ptxt)}字/{len(_chunks)}段) ✅', file=sys.stderr)
-            print(f'[auto_analysis] 摘要推送苏摩 ✅', file=sys.stderr)
+                # [Fix-VIPOnly 2026-12-01] _lines = _ptxt.split('\n')
+                # [Fix-VIPOnly 2026-12-01] _chunks, _cur = [], ''
+                # [Fix-VIPOnly 2026-12-01] for _line in _lines:
+                # [Fix-VIPOnly 2026-12-01] if len(_cur) + len(_line) + 1 > _MAX_CHUNK and _cur:
+                # [Fix-VIPOnly 2026-12-01] _chunks.append(_cur); _cur = _line
+                # [Fix-VIPOnly 2026-12-01] else:
+                # [Fix-VIPOnly 2026-12-01] _cur += ('\n' if _cur else '') + _line
+                # [Fix-VIPOnly 2026-12-01] if _cur: _chunks.append(_cur)
+                # [Fix-VIPOnly 2026-12-01] for _ci, _chunk in enumerate(_chunks):
+                # [Fix-VIPOnly 2026-12-01] _suffix = f'_{_ci+1}of{len(_chunks)}' if len(_chunks)>1 else
+                # [Fix-VIPOnly 2026-12-01] _ph.push_jarvis(_chunk, priority='P2', source='step_analysis
+                # [Fix-VIPOnly 2026-12-01] dedup_key=f'{_plabel}{_suffix}_{_ts_key2}',
+                # [Fix-VIPOnly 2026-12-01] dedup_ttl=60)
+                # [Fix-VIPOnly 2026-12-01] print(f'[auto_analysis] {_fs} {_plabel}推送({len(_ptxt)}字/{len
+                # [Fix-VIPOnly 2026-12-01] print(f'[auto_analysis] 摘要推送苏摩 ✅', file=sys.stderr)
         except Exception as _push_e:
             print(f'[auto_analysis] 摘要推送失败: {_push_e}', file=sys.stderr)
 
