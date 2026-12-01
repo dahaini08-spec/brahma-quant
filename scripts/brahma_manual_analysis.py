@@ -5526,7 +5526,12 @@ def main():
                 # [Fix 2026-11-20 苏摩111] 从 cycles.s11 提取真实信号评分
                 # 旧方案：从full_reports(字符串)读score→None；brahma_core路径score=8.8/60误导
                 # 新方案：cycles.s11.bear/total = 真实空方信号强度；s12.mid_dir = 中期方向
-                _cyc_sym = _summary.get('cycles',{}).get(_sym_up,{})
+                # [Fix 2026-12-01 苏摩111] cycles在auto_analysis_latest.json顶层，不在_summary
+                _auto_path_cyc = _P(__file__).parent.parent / 'data' / 'auto_analysis_latest.json'
+                _auto_cyc_root = _json.loads(_auto_path_cyc.read_text()) if _auto_path_cyc.exists() else {}
+                _cyc_sym = _auto_cyc_root.get('cycles',{}).get(_sym_up,{})
+                if not _cyc_sym:
+                    _cyc_sym = _summary.get('cycles',{}).get(_sym_up,{})  # fallback
                 _s11 = _cyc_sym.get('steps',{}).get('s11',{})
                 _s12 = _cyc_sym.get('steps',{}).get('s12',{})
                 _s11_total = int(_s11.get('total',0) or 0)
