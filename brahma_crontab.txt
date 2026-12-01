@@ -42,7 +42,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # 轻量(<3s)，只读已有state，满足条件自动推送VIP触发通知
 # 不重跑80维分析，不增加大CPU负担
 # [TRIM2 2026-10-04] 结构哨兵 || [2026-11-06 苏摩111 重新启用：D9~D12四维预判缺口封印]
-*/5 * * * * cd /root/.openclaw/workspace/trading-system && timeout 25 python3 scripts/structure_sentinel.py >> logs/structure_sentinel.log 2>&1
+# [Fix-NoiseKill 2026-12-01 苏摩111 噪音清理] */5 * * * * cd /root/.openclaw/workspace/trading-system && timeout 25 python3 scripts/structure_sentinel.py >> logs/structure_sentinel.log 2>&1
 # [TRIM 2026-11-15 苏摩111 精简至35任务] 5,35 * * * * cd /root/.openclaw/workspace/trading-system && timeout 45 python3 scripts/breakout_watch.py >> logs/breakout_watch.log 2>&1  # [2.0 果蝇独立巡检 15min]
 # ============================================================
 # 候选池生成 — :05和:35
@@ -253,10 +253,10 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 6 2 * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/wr_feedback_engine.py >> logs/autopilot_learn.log 2>&1
 
 # 执行层: paper_executor每1H消费auto_signal_queue开纸面单
-15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/paper_executor.py >> logs/paper_executor.log 2>&1
+# [Fix-NoiseKill 2026-12-01 苏摩111 噪音清理] 15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/paper_executor.py >> logs/paper_executor.log 2>&1
 
 # 纸面单TP/SL检查: 每6H
-3 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/paper_tp_monitor.py >> logs/paper_tp.log 2>&1  # [频率优化 2026-10-10] →60min，B线paper，实盘后再提频
+# [Fix-NoiseKill 2026-12-01 苏摩111 噪音清理] 3 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/paper_tp_monitor.py >> logs/paper_tp.log 2>&1  # [频率优化 2026-10-10] →60min，B线paper，实盘后再提频
 
 # L0工作记忆刷新（每5分钟，独立脚本）
 # [2.0删除 autopilot_l0_refresh: brahma_cpu每小时维护L0，5分钟刷新冗余]
@@ -351,11 +351,11 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [整治注释 2026-11-10 苏摩111 m7_vip_monitor已覆盖] */15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 45 python3 scripts/brahma_vip_watcher.py >> logs/vip_watcher.log 2>&1
 
 # ── [封印 2026-10-19 苏摩111] 先行信号层 每15分钟预判 ──────────────────────
-*/30 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_signal_early_alert.py >> logs/early_alert.log 2>&1
+# [Fix-NoiseKill 2026-12-01 苏摩111 噪音清理] */30 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_signal_early_alert.py >> logs/early_alert.log 2>&1
 
 # ── [封印 2026-10-20 苏摩111] 42标的轻量监控 分层架构 ─────────────────────
 # L1快扫: 每15分钟，零AI，全42标的
-*/20 * * * * cd /root/.openclaw/workspace/trading-system && timeout 35 python3 scripts/brahma_42_monitor.py  >> logs/monitor_42.log 2>&1 # [降频 2026-10-28 苏摩111] --mode quick
+# [Fix-NoiseKill 2026-12-01 苏摩111 噪音清理] */20 * * * * cd /root/.openclaw/workspace/trading-system && timeout 35 python3 scripts/brahma_42_monitor.py  >> logs/monitor_42.log 2>&1 # [降频 2026-10-28 苏摩111] --mode quick
 # L2深度: 每30分钟，含方仓匹配，有信号推送
 # [降频 2026-10-28 苏摩111] 30min版42_monitor删除（15min版已覆盖） --mode signal >> logs/monitor_42.log 2>&1
 # [封印 2026-10-20 苏摩111] ①state_refresh两档刷新：43分=轻量（只GEX价格），13分=完整（含fangcang）
@@ -395,7 +395,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [TRIM 2026-11-15 苏摩111 精简至35任务] */15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 50 python3 scripts/leading_signal_executor.py --symbols BTC ETH >> logs/leading_executor.log 2>&1
 
 # [铁律实时监控 2026-11-10 苏摩111] 每15分钟检测4条铁律变化，推送Jarvis
-*/15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/iron_rule_monitor.py >> logs/iron_rule.log 2>&1  # [铁律实时监控 2026-11-10 苏摩111]
+# [Fix-NoiseKill 2026-12-01 苏摩111 噪音清理] */15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/iron_rule_monitor.py >> logs/iron_rule.log 2>&1  # [铁律实时监控 2026-11-10 苏摩111]
 
 # [封印 2026-10-27 苏摩111] 体制切换预判维度（每10min）
 # [TRIM 2026-11-15 苏摩111 精简至35任务] */30 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/regime_transition_detector.py --no-push --quiet >> logs/regime_transition.log 2>&1
@@ -403,7 +403,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [TRIM 2026-11-15 苏摩111 精简至35任务] 0 9 * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/signal_govern_report.py >> logs/signal_govern_report.log 2>&1  # [封印 2026-10-29 苏摩111] v3.0日报 每天09:00 UTC
 */5 * * * * cd /root/.openclaw/workspace/trading-system && timeout 20 python3 scripts/vip_entry_monitor.py >> logs/vip_entry_monitor.log 2>&1
 # [TRIM 2026-11-15 苏摩111 精简至35任务] */15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/m7_vip_monitor.py >> logs/m7_vip_monitor.log 2>&1
-*/15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 25 python3 scripts/rsi_structure_watcher.py >> logs/rsi_structure_watcher.log 2>&1
+# [Fix-NoiseKill 2026-12-01 苏摩111 噪音清理] */15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 25 python3 scripts/rsi_structure_watcher.py >> logs/rsi_structure_watcher.log 2>&1
 
 # [封印 2026-11-01 苏摩111] 数据健康自愈 — 每2h检查GEX/CVD/LiqMap/宏观过期
 # [TRIM 2026-11-15 苏摩111 精简至35任务] 0 */2 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/data_health_heal.py >> logs/data_heal.log 2>&1
@@ -422,7 +422,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [梵天360 2026-11-07 苏摩111] 每日03:00 UTC自动安全扫描
 # [TRIM 2026-11-15 苏摩111 精简至35任务] 0 3 * * * cd /root/.openclaw/workspace/trading-system && python3 brahma_360/brahma_360.py --auto >> logs/brahma_360.log 2>&1
 
-*/5 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_vip_auto_open.py >> logs/vip_auto_open.log 2>&1  # [封印 2026-11-10 苏摩111] VIP策略自动开纸面单
+# [Fix-NoiseKill 2026-12-01 苏摩111 噪音清理] */5 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_vip_auto_open.py >> logs/vip_auto_open.log 2>&1  # [封印 2026-11-10 苏摩111] VIP策略自动开纸面单
 
 # [P0-H 日报Bot 2026-11-11 苏摩111] 每日09:00 UTC闭环验证
 12 9 * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/brahma_daily_report.py >> logs/daily_report.log 2>&1
