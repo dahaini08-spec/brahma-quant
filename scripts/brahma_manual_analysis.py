@@ -5410,6 +5410,17 @@ def main():
                 (_P(__file__).parent.parent/'data'/'vip_entry_triggers.json').write_text(
                     _json.dumps(_filtered_tr, ensure_ascii=False, indent=2))
                 print(f'[vip_entry_triggers] 写入{len(_filtered_tr)}个(方仓过滤后)', file=sys.stderr)
+                # [Fix-PreEmpt-MA 2026-12-01 苏摩111] 路径1也接入PreEmpt立即推送
+                try:
+                    import importlib.util as _ilu_pe, sys as _sys_pe
+                    _pe_spec = _ilu_pe.spec_from_file_location('brahma_read_analysis',
+                        _P(__file__).parent / 'brahma_read_analysis.py')
+                    _pe_mod = _ilu_pe.module_from_spec(_pe_spec)
+                    _pe_spec.loader.exec_module(_pe_mod)
+                    import time as _t_pe
+                    _pe_mod._preempt_push(_filtered_tr, _t_pe.time())
+                except Exception as _pe_e:
+                    print(f'[PreEmpt-MA] err:{_pe_e.__class__.__name__}', file=sys.stderr)
         except Exception as _vte: pass      # [封印 2026-10-30 苏摩111] 注入94维三周期策略到auto_analysis_latest
         try:
             import importlib.util as _ilu
