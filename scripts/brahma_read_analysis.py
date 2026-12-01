@@ -150,6 +150,10 @@ def _preempt_push(triggers, now_ts):
         except: pass
         lines_out = []
         changed = []
+        # [Fix-PreEmptFilter 2026-12-01 苏摩111] PreEmpt只推BTC/ETH主标的，非主力标的不推送
+        _MAIN_SYMS = {'BTC', 'ETH'}
+        triggers = [t for t in triggers if t.get('sym','').upper() in _MAIN_SYMS]
+        if not triggers: return
         for t in triggers:
             k = t['sym'] + '_' + t['direction']
             prev_lo = float((last_s.get(k) or {}).get('entry_lo') or 0)

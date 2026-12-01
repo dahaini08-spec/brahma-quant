@@ -136,7 +136,7 @@ def push_jarvis(msg: str, timeout: int = 8, retries: int = 3, priority: str = 'P
     # [感知中枢 v2 2026-11-21 苏摩111] push_hub统一注入ctx感知摘要
     # 旧方案：只在P0/P1+sym+direction时注入 → 26个孤岛脚本永远跳过
     # 新方案：所有P0~P2推送都注入；有sym→标的感知；无sym→双标合并感知
-    if priority in ('P0', 'P1', 'P2') and '📊 梵天感知' not in msg:
+    if priority in ('P0', 'P1', 'P2') and '📊 梵天感知' not in msg and source not in ('full_analysis', 'vip_preempt', 'step_analysis'):  # [Fix-NoiseSummary 2026-12-01] VIP卡片已完整，不追加感知摘要
         try:
             import sys as _sys_ctx2; _sys_ctx2.path.insert(0, str(Path(__file__).parent))
             from brahma_ctx_hub import get_push_context as _gpc_hub
