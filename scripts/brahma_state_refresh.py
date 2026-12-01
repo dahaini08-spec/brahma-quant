@@ -469,8 +469,8 @@ def main():
             # 新逻辑：last_analysis_ts<4h 且 last_analysis_score>0 → 强制保留 s11 分
             import time as _tw_score, sys as _sys_aa
             _cur_score_f = float(cleaned.get('score_final', 0) or 0)
-            _la_ts = float(cleaned.get('last_analysis_ts', 0) or 0)
-            _la_score = float(cleaned.get('last_analysis_score', 0) or 0)
+            _la_ts = float(cleaned.get('last_analysis_ts') or 0)
+            _la_score = float(cleaned.get('last_analysis_score') or 0)  # [Fix 2026-12-01] None兼容
             _la_cf = str(cleaned.get('cf_action', '') or '')
             _la_age_h = (_tw_score.time() - _la_ts) / 3600 if _la_ts > 0 else 99
             if _la_score > 0 and _la_age_h < 4:

@@ -5551,7 +5551,7 @@ def main():
                     'last_analysis_ts': _sync_time.time(),
                     'last_analysis_direction': _mid_dir,
                     'last_analysis_regime': _fr_sym.get('regime','') or _cyc_sym.get('meta',{}).get('regime',''),
-                    'last_analysis_score': _real_score,
+                    'last_analysis_score': _real_score if _real_score > 0 else None,  # [Fix 2026-12-01] 0不写避免保护失效
                     'score_final': _real_score,  # 覆盖brahma_core老分
                     'score': _real_score,
                     'cf_action': 'ENTER_' + _mid_dir if _mid_dir in ('SHORT','LONG') else 'ENTER_WATCH',
