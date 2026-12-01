@@ -5454,6 +5454,21 @@ def main():
         _out_path = _P(__file__).parent.parent / 'data' / 'auto_analysis_latest.json'
         # [修复1 2026-11-20 苏摩111] 原子写：tmp+rename，防并发读到半截 JSON
         _out_tmp = _out_path.with_suffix('.tmp')
+        # [Fix-CleanFullReports 2026-12-01 苏摩111] 写入前过滤full_reports调试块
+        _DEBUG_KW_SAVE = ['v5.0 三角共振','三角共振验证','[铁律P0-E','[铁律P0-G',
+                          '[P0-A SL铁律','三方一致性评分','三角共振(','A[聪明钱S1]',
+                          'B[清算地图S2]','C[OI行为S6]','  砸穿=','  多信号=',
+                          '  多: 入场区','以上为主链完整输出','BAI Layer4',
+                          '──────────────────────────────────────────────────────────']
+        _fr_to_clean = _summary.get('full_reports', {})
+        for _fk in list(_fr_to_clean.keys()):
+            _fv = _fr_to_clean[_fk]
+            if isinstance(_fv, str):
+                _fr_to_clean[_fk] = '\n'.join(
+                    _ll for _ll in _fv.split('\n')
+                    if not any(_dk in _ll for _dk in _DEBUG_KW_SAVE)
+                )
+        _summary['full_reports'] = _fr_to_clean
         _out_tmp.write_text(_json.dumps(_summary, ensure_ascii=False))
         import os as _os_aw; _os_aw.replace(str(_out_tmp), str(_out_path))
         print(f'[auto_analysis_latest] 已写入 {_out_path.name} ({len(symbols)}标的, SSOT信号{len(_structured)}条)', file=sys.stderr)
