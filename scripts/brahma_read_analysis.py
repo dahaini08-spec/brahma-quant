@@ -141,7 +141,7 @@ def _filter_fr(text):
         'GEX=',
         'BAI Layer4',
         '达摩院=',
-        '挂单区 $',
+        '  挂单区 $',  # [Fix-NoBadFilter 2026-12-01] 仅过滤调试摘要行，不过滤VIP卡片挂单区行
         '──────────',
     ]
     # 🚫破XXX作废（特殊匹配）
@@ -274,9 +274,34 @@ def extract(sym: str, st: dict, steps: dict, aa_age_h: float) -> dict:
 
 # ══ 模式1: VIP卡片 ════════════════════════════════════════
 def mode_vip(results: list, NOW: str):
+    # [Fix-VIPOnce 2026-12-01 苏摩111] 同一进程只输出一次VIP卡片
+    global _MODE_VIP_PRINTED
+    try:
+        if _MODE_VIP_PRINTED: return
+        _MODE_VIP_PRINTED = True
+    except NameError:
+        _MODE_VIP_PRINTED = True
     # [修复 2026-11-21 苏摩111] 信号冲突检测 — 防止near_short与三方方向矛盾
     # [Fix-CutConflict 2026-11-30 苏摩111] 移除s11方向冲突→仓位减半警告
     # 梵天只输出分析策略，不做迷惑性仓位干预
+    # [Fix-VIPPrint 2026-12-01 苏摩111] 直接从full_reports提取完整VIP卡片，不用r[]重组
+    import json as _vip_j, re as _vip_re
+    from pathlib import Path as _vip_p
+    try:
+        _aa = _vip_j.loads((_vip_p(__file__).parent.parent/'data'/'auto_analysis_latest.json').read_text())
+        _fr_all = _aa.get('full_reports', {})
+        _vip_ok = 0
+        for r in results:
+            _fr_sym = _fr_all.get(r['sym'], '')
+            _cards = _vip_re.findall(r'(🌿 姓赵不宣.*?🌿 姓赵不宣 \| 不是建议)', _fr_sym, _vip_re.DOTALL)
+            if _cards:
+                print(_cards[0])
+                print()
+                _vip_ok += 1
+        if _vip_ok > 0:
+            return  # 至少1张卡片成功，直接返回跳过旧路径
+    except Exception as _vp_e:
+        pass  # 降级到原始路径
     syms_str = '+'.join(r['sym'] for r in results)
     print(f"🌿 姓赵不宣 | {syms_str}布局  {NOW}")
     print("━"*42)
@@ -545,7 +570,18 @@ def mode_full(results: list, NOW: str):
                     _skip = True
                 if not _skip:
                     _clean_lines.append(_frl)
-            print(_filter_fr('\n'.join(_clean_lines)))
+            # [Fix-SplitVIP 2026-12-01 苏摩111] mode_full只输出D0~D12分析，VIP卡片由mode_vip统一输出
+            import re as _re_vip
+            _fr_no_vip = _re_vip.sub(
+                r'\n```\n🌿 姓赵不宣.*?🌿 姓赵不宣 \| 不是建议\n```',
+                '', '\n'.join(_clean_lines), flags=_re_vip.DOTALL
+            )
+            # 同时去掉单独出现的VIP卡片（无```包裹）
+            _fr_no_vip = _re_vip.sub(
+                r'\n🌿 姓赵不宣.*?🌿 姓赵不宣 \| 不是建议',
+                '', _fr_no_vip, flags=_re_vip.DOTALL
+            )
+            print(_filter_fr(_fr_no_vip))
             # [Fix-NoDebugSummary 2026-12-01 苏摩111] print(f"\n{'─'*58}")
             # [Fix-NoDebugSummary 2026-12-01 苏摩111] print(f"  以上为主链完整输出 | state核心字段:")
             # [Fix-NoDebugSummary 2026-12-01 苏摩111] print(f"  score={r['score']} cf={r['cf']} s11={r['
@@ -792,11 +828,11 @@ def main():
     if args.full:
         mode_full(results, NOW)
         print()
-        mode_vip(results, NOW)
+        # [Fix-NoDupVIP 2026-12-01 苏摩111] full/audit模式VIP已在full_report里: mode_vip(results, NOW)
     elif args.audit:
         mode_audit(results, NOW, aa)
         print()
-        mode_vip(results, NOW)
+        # [Fix-NoDupVIP 2026-12-01 苏摩111] full/audit模式VIP已在full_report里: mode_vip(results, NOW)
     else:
         # [架构升级 2026-11-21 苏摩111] 默认模式 = full_report核心段 + VIP卡片
         # 苏摩说"分析BTC ETH"必须输出D0~D12核心决策，不是6行摘要
@@ -833,7 +869,17 @@ def main():
                     pass  # 生成失败继续走摘要兜底
             if _fr2 and len(_fr2) > 500:
                 # 输出full_report完整内容（D0~D12+三方裁决）
-                print(_filter_fr(_fr2))
+                # [Fix-SplitVIP2 2026-12-01 苏摩111] 默认模式D0~D12不含VIP卡片，由mode_vip统一输出
+                import re as _re_vip2
+                _fr2_no_vip = _re_vip2.sub(
+                    r'\n```\n🌿 姓赵不宣.*?🌿 姓赵不宣 \| 不是建议\n```',
+                    '', _fr2, flags=_re_vip2.DOTALL
+                )
+                _fr2_no_vip = _re_vip2.sub(
+                    r'\n🌿 姓赵不宣.*?🌿 姓赵不宣 \| 不是建议',
+                    '', _fr2_no_vip, flags=_re_vip2.DOTALL
+                )
+                print(_filter_fr(_fr2_no_vip))
             else:
                 # 兜底：摘要模式
                 rsi_warn = '🚨极端超卖' if r['rsi_1d']<15 else '⚠️超卖' if r['rsi_1d']<30 else '中性'
