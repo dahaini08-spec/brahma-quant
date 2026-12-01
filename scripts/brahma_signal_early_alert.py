@@ -418,15 +418,17 @@ def _push_alerts(alerts: list, now_str: str):
                 _ns_sl = float(_st.get('near_short_sl',0) or 0)
                 _ns_rr = float(_st.get('near_short_rr',0) or 0)
                 _gex_d = float(_st.get('gex_magnet_dist_pct',0) or 0)
-                _gex_s = "GEX✅" if _gex_d >= 0.5 else f"GEX⛔{_gex_d:.2f}%"
+                _gex_s = "GEX✅" if _gex_d >= 0.5 else f"GEX⚠️{_gex_d:.2f}%"
                 if _ns_lo > 0:
                     _entry_line = f"\n📍 入场区 ${_ns_lo:,.0f}  SL ${_ns_sl:,.0f}  RR{_ns_rr:.1f}  {_gex_s}"
                 else:
                     _entry_line = "\n📍 等梵天完整分析获取入场区"
             except Exception: _entry_line = ""
             # 过滤 $0 猎杀目标
-            if hunt_desc.strip() == '$0（散户' + f'{lsr_val:.0f}' + '%多头止损聚集地）' or '\$0' in hunt_desc:
-                hunt_desc = f'下方多头止损池（散户{lsr_val:.0f}%，清算图待刷新）'
+            # [Fix-LiqZero 2026-12-01 苏摩111] $0猎杀目标强化过滤
+            import re as _re_lz0
+            if _re_lz0.search(r'\$\s*0', hunt_desc) or (hunt1==0 and hunt2==0):
+                hunt_desc = f'清算池更新中（散户{lsr_val:.0f}%多头，等liq刷新）'
             lsr_div = round(lsr_big - lsr_val, 1)
             msg = (
                 f"📡 梵天先行信号 | {sym} ${px:,.2f} | {now_str}\n"

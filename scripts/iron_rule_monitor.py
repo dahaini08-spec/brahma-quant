@@ -109,7 +109,7 @@ def main():
                 _ns_sl = float(_st.get('near_short_sl', 0) or 0)
                 _ns_rr = float(_st.get('near_short_rr', 0) or 0)
                 _gex = float(_st.get('gex_magnet_dist_pct', 0) or 0)
-                _gex_s = "GEX✅" if _gex >= 0.5 else "GEX⛔"
+                _gex_s = "GEX✅" if _gex >= 0.5 else "GEX⚠️"
                 if _ns_lo > 0 and _gex >= 0.5:
                     alerts.append(f"🚨 {sym} {px_s} 铁律{d['n']}/4 ENTER — 梵天预判系统")
                     alerts.append(f"   📍 空单区 ${_ns_lo:,.0f}  SL ${_ns_sl:,.0f}  RR{_ns_rr:.1f}  {_gex_s}")

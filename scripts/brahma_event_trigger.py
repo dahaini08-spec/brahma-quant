@@ -152,7 +152,7 @@ def build_vip_line(sym, state, live):
     ns_ready = state.get('near_short_ready', False)
     dist  = (ns_lo - px) / px * 100 if ns_lo > 0 else 0
 
-    gex_s = "GEX⛔" if gex < 0.5 else f"GEX✅{gex:.2f}%"
+    gex_s = "GEX⚠️" if gex < 0.5 else f"GEX✅{gex:.2f}%"
     # [P2 BugFix 2026-11-20 苏摩111] GEX封禁时禁止READY标记
     # 根因：ns_ready只看条件分，不看 GEX 封禁状态 → GEX封禁时仍可能标READY
     # 修复：READY必须同时满足 GEX解禁(dist≥0.5%)

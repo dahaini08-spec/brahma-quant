@@ -512,7 +512,7 @@ def _read_latest_vip(sym: str) -> str:
                     ns_lo = ns_sl = ns_rr = ns_tp = 0  # 信号已死，清零
             except Exception: pass
         gex = float(bs.get('gex_magnet_dist_pct', 0) or 0)
-        gex_s = 'GEX✅' if gex >= 0.5 else f'GEX⛔{gex:.2f}%'
+        gex_s = 'GEX✅' if gex >= 0.5 else f'GEX⚠️{gex:.2f}%'
         if ns_lo > 0:
             tp_s = f'TP ${ns_tp:,.0f}' if ns_tp > 0 else ''
             return (
