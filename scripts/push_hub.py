@@ -149,8 +149,8 @@ def push_jarvis(msg: str, timeout: int = 8, retries: int = 3, priority: str = 'P
                 _eth_ctx = _gpc_hub('ETH')
                 # 提取ETH铁律数，合并成一行
                 import re as _re_ctx
-                _btc_iron = _re_ctx.search(r'铁律空(\d+/\d+)', _btc_ctx or '')
-                _eth_iron = _re_ctx.search(r'铁律空(\d+/\d+)', _eth_ctx or '')
+                _btc_iron = _re_ctx.search(r'铁律参考(\d+/\d+)', _btc_ctx or '') or _re_ctx.search(r'铁律空(\d+/\d+)', _btc_ctx or '')
+                _eth_iron = _re_ctx.search(r'铁律参考(\d+/\d+)', _eth_ctx or '') or _re_ctx.search(r'铁律空(\d+/\d+)', _eth_ctx or '')
                 _eth_score = _re_ctx.search(r'score=(\d+)', _eth_ctx or '')
                 if _btc_ctx:
                     _extra = ''

@@ -344,7 +344,7 @@ def get_push_context(sym: str) -> str:
     has_pos = ctx.get('has_position', False)
 
     parts = [f'score={score:.0f}', f'cf={cf}',
-             f'GEX{"✅" if gex_ok else "⛔"}',
+             f'GEX{"✅" if gex_ok else "⚠️"}',
              f'铁律参考{iron_s}/4']
     if resonance not in ('NONE', 'SPLIT'):
         parts.append(f'双标{resonance}共振')
