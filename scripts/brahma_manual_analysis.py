@@ -3029,9 +3029,8 @@ def _trader_narrative(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk, 
         _rsi_note = f' RSI4H={_rsi_4h:.1f}🔴超卖'
     elif _rsi_4h > 70:
         _rsi_note = f' RSI4H={_rsi_4h:.1f}🔴超买'
-    if regime == 'CHOP_MID' and score < 110:
-        parts.append(f'{sym}在${price:,.0f}横盘震荡，大户{big_long:.0f}%多但OI={oi_signal}。{_rsi_note}'.strip())
-    elif 'BULL' in regime:
+    # [Fix-NoRegimeGate 2026-12-01 苏摩111] 移除score<110体制门控描述，统一输出结构位+资金流
+    if 'BULL' in regime or regime == 'CHOP_MID':
         parts.append(f'{sym}在${price:,.0f}，{regime}，FVG{fvg_consensus}共识，OI={oi_signal}。{_rsi_note}'.strip())
     elif 'BEAR' in regime:
         parts.append(f'{sym}在${price:,.0f}，{regime}，FVG{fvg_consensus}共识，OI={oi_signal}。{_rsi_note}'.strip())
