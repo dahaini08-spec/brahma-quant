@@ -314,6 +314,61 @@ def mode_vip(results: list, NOW: str):
     sls = [f"{r['sym']}破{fp(r['ns_sl'],0)}" for r in results if r['ns_sl']>0]
     # [Fix-CleanWarn] 🚫作废条件移除：梵天提供分析，苏摩判断是否入场
 
+    # [Fix-EntryTrigger 2026-12-01 苏摩111] VIP入场区实时触发器写入
+    # 根因：mode_vip只打印不写触发器→vip_entry_monitor拿不到数据→推送迟到
+    # 修复：每次mode_vip运行后，把所有有效入场区写入vip_entry_triggers.json
+    try:
+        import json as _etj; from pathlib import Path as _etp; import time as _ett
+        _trigger_file = _etp(__file__).parent.parent / 'data' / 'vip_entry_triggers.json'
+        _new_triggers = []
+        _now_ts = _ett.time()
+        for r in results:
+            import json as _stj
+            _st_path = _etp(__file__).parent.parent / 'data' / f'brahma_state_{r["sym"].lower()}.json'
+            if not _st_path.exists():
+                _st_path = _etp(__file__).parent.parent / 'data' / f'brahma_state_{r["sym"].lower()}usdt.json'
+            _st_et = _stj.loads(_st_path.read_text()) if _st_path.exists() else {}
+            _px_et = float(r.get('px', 0) or 0)
+            _sig_et = _st_et.get('signal_dir', 'NEUTRAL')
+
+            # 空单：near_short_entry_lo > 现价
+            _ns_lo_et = float(_st_et.get('near_short_entry_lo', 0) or 0)
+            _ns_hi_et = float(_st_et.get('near_short_entry_hi', 0) or _ns_lo_et * 1.002)
+            _ns_sl_et = float(_st_et.get('near_short_sl', 0) or 0)
+            _ns_tp_et = float(_st_et.get('swing_low', 0) or 0)
+            if _ns_lo_et > _px_et * 1.001:
+                _new_triggers.append({
+                    'sym': r['sym'], 'direction': 'short',
+                    'entry_lo': _ns_lo_et, 'entry_hi': _ns_hi_et,
+                    'sl': _ns_sl_et, 'tp1': _ns_tp_et,
+                    'ts': _now_ts, 'rr': float(r.get('ns_rr', 0) or 0)
+                })
+
+            # 多单：swing_low 比现价低 → 等回调入多
+            _swl_et = float(_st_et.get('swing_low', 0) or 0)
+            _swh_et = float(_st_et.get('swing_high', 0) or 0)
+            _atr_et = float(_st_et.get('atr_1h', _px_et * 0.005) or _px_et * 0.005)
+            if _swl_et > 0 and _swl_et < _px_et * 0.98:  # swing_low比现价低2%以上才挂单
+                _long_lo_et = _swl_et
+                _long_hi_et = round(_swl_et * 1.005, 1)
+                _long_sl_et = round(_swl_et - _atr_et * 1.5, 1)
+                _long_tp_et = _swh_et if _swh_et > _px_et * 1.01 else round(_px_et * 1.03, 1)
+                _long_rr_et = round((_long_tp_et - _long_hi_et) / (_long_hi_et - _long_sl_et), 2) if _long_hi_et > _long_sl_et else 0
+                if _long_rr_et >= 1.0:
+                    _new_triggers.append({
+                        'sym': r['sym'], 'direction': 'long',
+                        'entry_lo': _long_lo_et, 'entry_hi': _long_hi_et,
+                        'sl': _long_sl_et, 'tp1': _long_tp_et,
+                        'ts': _now_ts, 'rr': _long_rr_et
+                    })
+        if _new_triggers:
+            _tmp_et = _trigger_file.with_suffix('.tmp')
+            _tmp_et.write_text(_etj.dumps(_new_triggers, ensure_ascii=False))
+            _tmp_et.replace(_trigger_file)
+            print(f"[EntryTrigger] 写入{len(_new_triggers)}个触发器（空单+多单）", file=__import__('sys').stderr)
+    except Exception as _ete:
+        pass  # 触发器写入失败不影响主链输出
+
     # [P2 2026-11-27 苏摩111] 刀9: VIP三层分频输出（蓝1H/黄4H/红1D）
     # 根因: 单一卡片遮蔽周期分歧，苏摩看到「入场」以为所有周期同意
     # 修复: 在🌿结尾前追加三层周期独立视角
