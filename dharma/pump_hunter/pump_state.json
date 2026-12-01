@@ -7,72 +7,72 @@
     "tight_latest_ts": 1784546963.8169246
   },
   "BANKUSDT": {
-    "tight_start_price": 0.01552,
-    "tight_latest_score": 65,
-    "tight_latest_ts": 1795866971.630053
+    "tight_start_price": 0.01476,
+    "tight_latest_score": 64,
+    "tight_latest_ts": 1796066166.7339077,
+    "tight_start_ts": 1796022665.5513856,
+    "tight_hours": 12.083661811682912
   },
   "BCHUSDT": {
     "tight_start_price": 198.5,
-    "tight_latest_score": 38,
-    "tight_latest_ts": 1796009435.739755,
+    "tight_latest_score": 47,
+    "tight_latest_ts": 1796066129.3200138,
     "tight_start_ts": 1795277432.2573566,
-    "tight_hours": 203.33430066618655
+    "tight_hours": 219.08251740475495
   },
   "LTCUSDT": {
     "tight_start_price": 39.83,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009435.889754,
+    "tight_latest_score": 54,
+    "tight_latest_ts": 1796066129.462161,
     "tight_start_ts": 1795277432.400541,
-    "tight_hours": 203.33430255916383
+    "tight_hours": 219.08251711666583
   },
   "TRXUSDT": {
     "tight_start_ts": 1785719190.2459288,
     "tight_start_price": 0.32616,
-    "tight_hours": 2858.401608049406,
-    "tight_latest_score": 54,
-    "tight_latest_ts": 1796009436.0349066
+    "tight_hours": 2874.1498248011535,
+    "tight_latest_score": 77,
+    "tight_latest_ts": 1796066129.615213
   },
   "ETCUSDT": {
     "tight_start_price": 5.49,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009436.1932545,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066129.75826,
     "tight_start_ts": 1795269935.2532854,
-    "tight_hours": 205.4169277691841
+    "tight_hours": 221.16514027072324
   },
   "LINKUSDT": {
     "tight_start_price": 11.455,
-    "tight_latest_score": 46,
-    "tight_latest_ts": 1796009436.3379545,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066129.8998656,
     "tight_start_ts": 1787547408.5413473,
-    "tight_hours": 2350.563276835349
+    "tight_hours": 2366.3114884773227
   },
   "XLMUSDT": {
     "tight_start_price": 0.19443,
-    "tight_latest_score": 60,
-    "tight_latest_ts": 1796009436.5097582,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066130.0382876,
     "tight_start_ts": 1787547408.689786,
-    "tight_hours": 2350.5632833256323
+    "tight_hours": 2366.311485694912
   },
   "ADAUSDT": {
     "tight_start_price": 0.1439,
-    "tight_latest_score": 49,
-    "tight_latest_ts": 1796009436.6579762,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066130.1779296,
     "tight_start_ts": 1795269935.690104,
-    "tight_hours": 205.41693552003966
+    "tight_hours": 221.16513550712003
   },
   "XMRUSDT": {
     "tight_start_price": 417.91,
     "tight_latest_score": 52,
-    "tight_latest_ts": 1796009436.8040109,
-    "tight_start_ts": 1795947649.578365,
-    "tight_hours": 17.163118234939045
+    "tight_latest_ts": 1796022628.6216807
   },
   "DASHUSDT": {
     "tight_start_price": 35.6,
-    "tight_latest_score": 43,
-    "tight_latest_ts": 1796009436.9460459,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066130.463326,
     "tight_start_ts": 1795791032.0193608,
-    "tight_hours": 60.66803519030412
+    "tight_hours": 76.41623443477684
   },
   "ZECUSDT": {
     "tight_start_ts": 1785719192.4335632,
@@ -84,77 +84,79 @@
   "XTZUSDT": {
     "tight_start_price": 0.2362,
     "tight_latest_score": 35,
-    "tight_latest_ts": 1796009437.0893507,
+    "tight_latest_ts": 1796066130.608727,
     "tight_start_ts": 1787406599.3701603,
-    "tight_hours": 2389.677144219544
+    "tight_hours": 2405.425344046288
   },
   "ATOMUSDT": {
     "tight_start_price": 1.569,
-    "tight_latest_score": 49,
-    "tight_latest_ts": 1796009437.243894,
+    "tight_latest_score": 66,
+    "tight_latest_ts": 1796066130.7519162,
     "tight_start_ts": 1787547409.4512541,
-    "tight_hours": 2350.563275733325
+    "tight_hours": 2366.3114724061224
   },
   "IOTAUSDT": {
     "tight_start_price": 0.03004,
-    "tight_latest_score": 54,
-    "tight_latest_ts": 1796009437.5292509,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066131.0350595,
     "tight_start_ts": 1795269936.5357296,
-    "tight_hours": 205.41694264478153
+    "tight_hours": 221.1651387027237
   },
   "BATUSDT": {
     "tight_start_price": 0.07475,
-    "tight_latest_score": 49,
-    "tight_latest_ts": 1796009437.677142,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066131.1959665,
     "tight_start_ts": 1795791032.8197954,
-    "tight_hours": 60.66801592959298
+    "tight_hours": 76.41621560308668
   },
   "VETUSDT": {
     "tight_start_price": 0.006792,
-    "tight_latest_score": 65,
-    "tight_latest_ts": 1796009437.8247924,
+    "tight_latest_score": 67,
+    "tight_latest_ts": 1796066131.3367903,
     "tight_start_ts": 1788144577.0772676,
-    "tight_hours": 2184.683540979094
+    "tight_hours": 2200.431738756299
   },
   "NEOUSDT": {
     "tight_start_price": 2.106,
-    "tight_latest_score": 49,
-    "tight_latest_ts": 1796009437.9738486,
+    "tight_latest_score": -999,
+    "tight_latest_ts": 1796066131.4810266,
     "tight_start_ts": 1787449928.8509002,
-    "tight_hours": 2377.6414230412247
+    "tight_hours": 2393.3896194795766
   },
   "ALGOUSDT": {
     "tight_start_price": 0.0921,
-    "tight_latest_score": 42,
-    "tight_latest_ts": 1796009438.588682,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066132.0923495,
     "tight_start_ts": 1787547410.9222457,
-    "tight_hours": 2350.563240676721
+    "tight_hours": 2366.311436139941
   },
   "ZILUSDT": {
     "tight_start_price": 0.000798,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009438.7381299,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066132.2667935,
     "tight_start_ts": 1795955132.8712103,
-    "tight_hours": 15.08496303319931
+    "tight_hours": 30.83316543976466
   },
   "COMPUSDT": {
     "tight_start_ts": 1785719195.5484035,
     "tight_start_price": 16.4,
-    "tight_hours": 2858.4009280359746,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009438.889333
+    "tight_hours": 2874.1491275366147,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066132.4075353
   },
   "DOGEUSDT": {
     "tight_start_ts": 1785719195.8265593,
     "tight_start_price": 0.07022,
-    "tight_hours": 2858.4008903737863,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009439.031905
+    "tight_hours": 2874.149089490705,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066132.5487258
   },
   "KAVAUSDT": {
-    "tight_start_price": 0.04073,
-    "tight_latest_score": 105,
-    "tight_latest_ts": 1795280748.5617256
+    "tight_start_price": 0.02728,
+    "tight_latest_score": 69,
+    "tight_latest_ts": 1796066132.6906085,
+    "tight_start_ts": 1796022631.3206577,
+    "tight_hours": 12.08371387521426
   },
   "BANDUSDT": {
     "tight_start_price": 0.1811,
@@ -165,80 +167,80 @@
   },
   "RLCUSDT": {
     "tight_start_price": 0.3123,
-    "tight_latest_score": 36,
-    "tight_latest_ts": 1796009439.3279703,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066132.829545,
     "tight_start_ts": 1795277435.8333957,
-    "tight_hours": 203.33430404848522
+    "tight_hours": 219.08249893036154
   },
   "SNXUSDT": {
     "tight_start_price": 0.1423,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009439.4904664,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066132.97164,
     "tight_start_ts": 1795791034.4293885,
-    "tight_hours": 60.668072521620324
+    "tight_hours": 76.41626173655192
   },
   "DOTUSDT": {
     "tight_start_price": 0.6428,
-    "tight_latest_score": 55,
-    "tight_latest_ts": 1796009439.6395614,
+    "tight_latest_score": 54,
+    "tight_latest_ts": 1796066133.1179228,
     "tight_start_ts": 1795317038.5022595,
-    "tight_hours": 192.33364925053385
+    "tight_hours": 208.08183768424723
   },
   "YFIUSDT": {
     "tight_start_price": 2303.0,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009439.78338,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066133.2638936,
     "tight_start_ts": 1787547412.5671566,
-    "tight_hours": 2350.563115617633
+    "tight_hours": 2366.311304649181
   },
   "CRVUSDT": {
     "tight_start_price": 0.1701,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009439.9332774,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066133.4209616,
     "tight_start_ts": 1795791034.8614104,
-    "tight_hours": 60.66807551860809
+    "tight_hours": 76.41626654201083
   },
   "TRBUSDT": {
     "tight_start_price": 12.118,
-    "tight_latest_score": 51,
-    "tight_latest_ts": 1796009440.0792387,
+    "tight_latest_score": 63,
+    "tight_latest_ts": 1796066133.5829465,
     "tight_start_ts": 1795269938.996931,
-    "tight_hours": 205.41696730766031
+    "tight_hours": 221.16516278207303
   },
   "RUNEUSDT": {
     "tight_start_price": 0.5681,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009440.2273502,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066133.7348874,
     "tight_start_ts": 1795866937.4697814,
-    "tight_hours": 39.58409932467673
+    "tight_hours": 55.33229586276743
   },
   "SUSHIUSDT": {
     "tight_start_price": 0.2016,
-    "tight_latest_score": 44,
-    "tight_latest_ts": 1796009440.3744907,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066133.8806288,
     "tight_start_ts": 1787547413.1901429,
-    "tight_hours": 2350.5631067632967
+    "tight_hours": 2366.311302912765
   },
   "EGLDUSDT": {
     "tight_start_price": 2.298,
-    "tight_latest_score": 55,
-    "tight_latest_ts": 1796009440.521455,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066134.0330548,
     "tight_start_ts": 1795269939.4871175,
-    "tight_hours": 205.4169539826446
+    "tight_hours": 221.16515164924994
   },
   "UNIUSDT": {
     "tight_start_price": 4.733,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009440.6722224,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066134.1788507,
     "tight_start_ts": 1795791035.5799558,
-    "tight_hours": 60.668081185155444
+    "tight_hours": 76.41627747078736
   },
   "AVAXUSDT": {
     "tight_start_price": 6.519,
-    "tight_latest_score": 49,
-    "tight_latest_ts": 1796009440.8164358,
+    "tight_latest_score": 54,
+    "tight_latest_ts": 1796066134.3246212,
     "tight_start_ts": 1795317039.687493,
-    "tight_hours": 192.33364692853556
+    "tight_hours": 208.08184364669853
   },
   "KSMUSDT": {
     "tight_start_price": 2.425,
@@ -249,108 +251,108 @@
   },
   "NEARUSDT": {
     "tight_start_price": 2.987,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009441.1082222,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066134.468395,
     "tight_start_ts": 1795866938.5683296,
-    "tight_hours": 39.58403885907597
+    "tight_hours": 55.33219446261724
   },
   "AAVEUSDT": {
     "tight_start_price": 100.25,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009441.2585673,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066134.6122675,
     "tight_start_ts": 1795277437.6921713,
-    "tight_hours": 203.33432399888832
+    "tight_hours": 219.0824778044886
   },
   "FILUSDT": {
     "tight_start_price": 0.5233,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009441.4047985,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066134.7554924,
     "tight_start_ts": 1795791036.1610887,
-    "tight_hours": 60.66812325272295
+    "tight_hours": 76.41627622326214
   },
   "RSRUSDT": {
     "tight_start_price": 0.001445,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009441.551451,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066134.8961742,
     "tight_start_ts": 1787547414.729208,
-    "tight_hours": 2350.563006178604
+    "tight_hours": 2366.311157490611
   },
   "AXSUSDT": {
     "tight_start_price": 0.6091,
-    "tight_latest_score": 55,
-    "tight_latest_ts": 1796009441.7031243,
+    "tight_latest_score": 61,
+    "tight_latest_ts": 1796066135.0382483,
     "tight_start_ts": 1795317040.7804515,
-    "tight_hours": 192.33358963131906
+    "tight_hours": 208.08173827687898
   },
   "ZENUSDT": {
     "tight_start_price": 3.704,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009441.8518093,
+    "tight_latest_score": 47,
+    "tight_latest_ts": 1796066135.194756,
     "tight_start_ts": 1795791036.59151,
-    "tight_hours": 60.66812786089049
+    "tight_hours": 76.41627867943711
   },
   "SKLUSDT": {
     "tight_start_price": 0.003937,
-    "tight_latest_score": 48,
-    "tight_latest_ts": 1795866939.4715917,
+    "tight_latest_score": 47,
+    "tight_latest_ts": 1796066135.3386242,
     "tight_start_ts": 1787630602.8760636,
-    "tight_hours": 2287.8712765355904
+    "tight_hours": 2343.203461822404
   },
   "GRTUSDT": {
     "tight_start_price": 0.01611,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009442.0009625,
+    "tight_latest_score": 43,
+    "tight_latest_ts": 1796066135.4811158,
     "tight_start_ts": 1795269941.1961207,
-    "tight_hours": 205.41689023382133
+    "tight_hours": 221.16507916529974
   },
   "1INCHUSDT": {
     "tight_start_price": 0.06119,
-    "tight_latest_score": 60,
-    "tight_latest_ts": 1796009442.2152054,
+    "tight_latest_score": 62,
+    "tight_latest_ts": 1796066135.6216555,
     "tight_start_ts": 1795269941.3363805,
-    "tight_hours": 205.41691078470814
+    "tight_hours": 221.16507924305068
   },
   "CHZUSDT": {
     "tight_start_price": 0.00899,
-    "tight_latest_score": 57,
-    "tight_latest_ts": 1796009442.357606,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796066135.764401,
     "tight_start_ts": 1795269941.476313,
-    "tight_hours": 205.41691147022777
+    "tight_hours": 221.16508002440133
   },
   "SANDUSDT": {
     "tight_start_price": 0.03258,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009442.500199,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066135.903975,
     "tight_start_ts": 1795317041.667839,
-    "tight_hours": 192.33356454445257
+    "tight_hours": 208.0817322599888
   },
   "MANAUSDT": {
     "tight_start_price": 0.0559,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009442.9494395,
+    "tight_latest_score": 54,
+    "tight_latest_ts": 1796066136.677568,
     "tight_start_ts": 1795269942.5494637,
-    "tight_hours": 205.41677777104908
+    "tight_hours": 221.16503558450276
   },
   "ALICEUSDT": {
     "tight_start_price": 0.1014,
-    "tight_latest_score": 46,
-    "tight_latest_ts": 1796009443.0950592,
+    "tight_latest_score": 63,
+    "tight_latest_ts": 1796066136.9464664,
     "tight_start_ts": 1795791037.8892615,
-    "tight_hours": 60.66811272157563
+    "tight_hours": 76.41640477915605
   },
   "HBARUSDT": {
     "tight_start_price": 0.05181,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009443.2468169,
+    "tight_latest_score": 59,
+    "tight_latest_ts": 1796066137.207406,
     "tight_start_ts": 1795269942.8258212,
-    "tight_hours": 205.4167836099201
+    "tight_hours": 221.16510599580076
   },
   "ONEUSDT": {
     "tight_start_price": 0.0009158,
-    "tight_latest_score": 85,
-    "tight_latest_ts": 1796009443.3944569,
+    "tight_latest_score": 80,
+    "tight_latest_ts": 1796066137.458015,
     "tight_start_ts": 1795955137.4335053,
-    "tight_hours": 15.084989153212971
+    "tight_hours": 30.833340141574542
   },
   "CELRUSDT": {
     "tight_start_price": 0.001867,
@@ -368,24 +370,24 @@
   },
   "1000SHIBUSDT": {
     "tight_start_price": 0.00539,
-    "tight_latest_score": 59,
-    "tight_latest_ts": 1796009443.688634,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066137.9842417,
     "tight_start_ts": 1787547417.7695305,
-    "tight_hours": 2350.5627553064955
+    "tight_hours": 2366.311170753108
   },
   "GTCUSDT": {
     "tight_start_price": 0.11931,
-    "tight_latest_score": 48,
-    "tight_latest_ts": 1796009443.8337815,
+    "tight_latest_score": 43,
+    "tight_latest_ts": 1796066138.3292131,
     "tight_start_ts": 1795791038.7794967,
-    "tight_hours": 60.668070634669725
+    "tight_hours": 76.41654158790907
   },
   "BTCDOMUSDT": {
     "tight_start_ts": 1785719204.2834756,
     "tight_start_price": 5457.9,
-    "tight_hours": 2858.399917031394,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1796009443.9847887
+    "tight_hours": 2874.148427616623,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066138.6228955
   },
   "IOTXUSDT": {
     "tight_start_price": 0.002824,
@@ -396,10 +398,10 @@
   },
   "DYDXUSDT": {
     "tight_start_price": 0.07023,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009444.2840877,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066139.1586576,
     "tight_start_ts": 1795791039.2201457,
-    "tight_hours": 60.66807331720988
+    "tight_hours": 76.41664958662457
   },
   "1000XECUSDT": {
     "tight_start_price": 0.007152,
@@ -410,17 +412,17 @@
   },
   "GALAUSDT": {
     "tight_start_price": 0.001255,
-    "tight_latest_score": 49,
-    "tight_latest_ts": 1796009444.431243,
+    "tight_latest_score": 59,
+    "tight_latest_ts": 1796066139.415531,
     "tight_start_ts": 1795269944.8558714,
-    "tight_hours": 205.41654871430663
+    "tight_hours": 221.16515546096696
   },
   "ARUSDT": {
     "tight_start_price": 2.221,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009444.736455,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066139.9338388,
     "tight_start_ts": 1795791039.6467822,
-    "tight_hours": 60.668080464667746
+    "tight_hours": 76.41674640463458
   },
   "ARPAUSDT": {
     "tight_start_price": 0.007704,
@@ -431,17 +433,17 @@
   },
   "LPTUSDT": {
     "tight_start_price": 1.046,
-    "tight_latest_score": 36,
-    "tight_latest_ts": 1796009444.8786688,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066140.206319,
     "tight_start_ts": 1795173039.3987885,
-    "tight_hours": 232.3348555223147
+    "tight_hours": 248.08355764740043
   },
   "ENSUSDT": {
     "tight_start_price": 3.585,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009445.0255325,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066140.4929965,
     "tight_start_ts": 1795277443.1439056,
-    "tight_hours": 203.33385600745677
+    "tight_hours": 219.08259696967073
   },
   "PEOPLEUSDT": {
     "tight_start_price": 0.004732,
@@ -450,52 +452,52 @@
   },
   "ROSEUSDT": {
     "tight_start_price": 0.004368,
-    "tight_latest_score": 46,
-    "tight_latest_ts": 1796009445.3228867,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066141.062145,
     "tight_start_ts": 1795791040.226378,
-    "tight_hours": 60.66808236353927
+    "tight_hours": 76.41689882417519
   },
   "DUSKUSDT": {
     "tight_start_price": 0.05785,
-    "tight_latest_score": 51,
-    "tight_latest_ts": 1796009445.4781847,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796039141.0710554,
     "tight_start_ts": 1795173039.967324,
-    "tight_hours": 232.33486412796708
+    "tight_hours": 240.58363992538716
   },
   "FLOWUSDT": {
     "tight_start_price": 0.02963,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009445.638058,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066141.346663,
     "tight_start_ts": 1787547420.3973937,
-    "tight_hours": 2350.562566851179
+    "tight_hours": 2366.3113747970265
   },
   "IMXUSDT": {
     "tight_start_price": 0.1326,
-    "tight_latest_score": 49,
-    "tight_latest_ts": 1796009445.7890837,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066141.6242177,
     "tight_start_ts": 1787630609.8234549,
-    "tight_hours": 2327.454434896906
+    "tight_hours": 2343.203277989692
   },
   "GMTUSDT": {
     "tight_start_price": 0.007272,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009445.9353435,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066141.9064684,
     "tight_start_ts": 1787822592.4152753,
-    "tight_hours": 2274.1259777967134
+    "tight_hours": 2289.874858664738
   },
   "APEUSDT": {
     "tight_start_price": 0.0708,
-    "tight_latest_score": 49,
-    "tight_latest_ts": 1796009446.0815017,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066142.3434854,
     "tight_start_ts": 1795791040.95579,
-    "tight_hours": 60.668090475466514
+    "tight_hours": 76.41705213758681
   },
   "JASMYUSDT": {
     "tight_start_price": 0.004309,
-    "tight_latest_score": 60,
-    "tight_latest_ts": 1796009446.228614,
+    "tight_latest_score": 59,
+    "tight_latest_ts": 1796066142.5888228,
     "tight_start_ts": 1788631838.7643576,
-    "tight_hours": 2049.3354067379237
+    "tight_hours": 2065.0843956847984
   },
   "OPUSDT": {
     "tight_start_price": 0.06948,
@@ -504,10 +506,10 @@
   },
   "INJUSDT": {
     "tight_start_price": 6.173,
-    "tight_latest_score": 60,
-    "tight_latest_ts": 1796009446.5198028,
+    "tight_latest_score": 59,
+    "tight_latest_ts": 1796066143.0864975,
     "tight_start_ts": 1795866944.5889351,
-    "tight_hours": 39.583869685464435
+    "tight_hours": 55.332915989557904
   },
   "STGUSDT": {
     "tight_start_price": 0.1592,
@@ -518,80 +520,80 @@
   },
   "1000LUNCUSDT": {
     "tight_start_price": 0.04657,
-    "tight_latest_score": 53,
-    "tight_latest_ts": 1796009446.6724446,
+    "tight_latest_score": 42,
+    "tight_latest_ts": 1796066143.329273,
     "tight_start_ts": 1795791041.5163362,
-    "tight_hours": 60.66809891899427
+    "tight_hours": 76.41717026021746
   },
   "LUNA2USDT": {
     "tight_start_price": 0.03109,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009446.8200376,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066143.513522,
     "tight_start_ts": 1795277445.2758217,
-    "tight_hours": 203.33376228219933
+    "tight_hours": 219.08284380561776
   },
   "LDOUSDT": {
     "tight_start_price": 0.2328,
-    "tight_latest_score": -999,
-    "tight_latest_ts": 1796009446.9670222,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066143.6563733,
     "tight_start_ts": 1795791041.8055964,
-    "tight_hours": 60.66810039606359
+    "tight_hours": 76.4171807713641
   },
   "ICPUSDT": {
     "tight_start_price": 1.869,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009447.1116757,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066143.7987154,
     "tight_start_ts": 1795317048.0006733,
-    "tight_hours": 192.3330863895681
+    "tight_hours": 208.08216612279415
   },
   "APTUSDT": {
     "tight_start_price": 0.3772,
-    "tight_latest_score": 49,
-    "tight_latest_ts": 1796009447.2600427,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066143.9395764,
     "tight_start_ts": 1795791042.148186,
-    "tight_hours": 60.66808662686083
+    "tight_hours": 76.41716427511639
   },
   "QNTUSDT": {
     "tight_start_price": 140.35,
-    "tight_latest_score": 63,
-    "tight_latest_ts": 1796009447.4043345,
+    "tight_latest_score": 67,
+    "tight_latest_ts": 1796066144.085992,
     "tight_start_ts": 1795317048.303095,
-    "tight_hours": 192.333083677623
+    "tight_hours": 208.0821619158321
   },
   "FETUSDT": {
     "tight_start_price": 0.1189,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009447.5513697,
+    "tight_latest_score": 43,
+    "tight_latest_ts": 1796066144.2670875,
     "tight_start_ts": 1795947659.5569334,
-    "tight_hours": 17.16333178785112
+    "tight_hours": 32.91241948723793
   },
   "TUSDT": {
     "tight_start_price": 0.003702,
     "tight_latest_score": 53,
-    "tight_latest_ts": 1796009447.8428519,
+    "tight_latest_ts": 1796066144.5980546,
     "tight_start_ts": 1795173042.5596054,
-    "tight_hours": 232.33480090181033
+    "tight_hours": 248.0838995692465
   },
   "GMXUSDT": {
     "tight_start_price": 7.494,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009448.1370506,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066144.8846152,
     "tight_start_ts": 1787547423.8192766,
-    "tight_hours": 2350.5623104927936
+    "tight_hours": 2366.311407038503
   },
   "CFXUSDT": {
     "tight_start_price": 0.02977,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009448.2857056,
+    "tight_latest_score": 47,
+    "tight_latest_ts": 1796066145.028063,
     "tight_start_ts": 1795317049.2018116,
-    "tight_hours": 192.33307885944842
+    "tight_hours": 208.0821739587519
   },
   "STXUSDT": {
     "tight_start_price": 0.247,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009448.4400618,
+    "tight_latest_score": 47,
+    "tight_latest_ts": 1796066145.1743846,
     "tight_start_ts": 1795317049.3499336,
-    "tight_hours": 192.33308059116206
+    "tight_hours": 208.08217345860268
   },
   "ACHUSDT": {
     "tight_start_price": 0.004921,
@@ -607,22 +609,24 @@
   },
   "IDUSDT": {
     "tight_start_price": 0.01908,
-    "tight_latest_score": 70,
-    "tight_latest_ts": 1796009449.0370293,
+    "tight_latest_score": 47,
+    "tight_latest_ts": 1796066146.1659281,
     "tight_start_ts": 1795998061.6922288,
-    "tight_hours": 3.1631513334645165
+    "tight_hours": 18.9123538053698
   },
   "ARBUSDT": {
     "tight_start_price": 0.11387,
     "tight_latest_score": 55,
-    "tight_latest_ts": 1796009449.184133,
+    "tight_latest_ts": 1796066146.4239895,
     "tight_start_ts": 1795791043.7457275,
-    "tight_hours": 60.668177334864936
+    "tight_hours": 76.41741062833204
   },
   "TLMUSDT": {
-    "tight_start_price": 0.000874,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1795791044.0236
+    "tight_start_price": 0.000888,
+    "tight_latest_score": 67,
+    "tight_latest_ts": 1796066146.686837,
+    "tight_start_ts": 1796032252.7435336,
+    "tight_hours": 9.41498425092962
   },
   "BLURUSDT": {
     "tight_start_price": 0.007116,
@@ -631,52 +635,52 @@
   },
   "EDUUSDT": {
     "tight_start_price": 0.04597,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1795791044.3159502,
+    "tight_latest_score": 67,
+    "tight_latest_ts": 1796066146.8401518,
     "tight_start_ts": 1795173044.220695,
-    "tight_hours": 171.6666931264268
+    "tight_hours": 248.08406096021335
   },
   "SUIUSDT": {
     "tight_start_price": 0.6627,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009449.5167782,
+    "tight_latest_score": 49,
+    "tight_latest_ts": 1796066146.9866261,
     "tight_start_ts": 1795791044.454447,
-    "tight_hours": 60.66807286977768
+    "tight_hours": 76.41737004975478
   },
   "1000PEPEUSDT": {
     "tight_start_price": 0.0033672,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009449.66432,
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796066147.1271732,
     "tight_start_ts": 1795317051.1679597,
-    "tight_hours": 192.33291565563943
+    "tight_hours": 208.08221089263756
   },
   "1000FLOKIUSDT": {
     "tight_start_price": 0.01586,
-    "tight_latest_score": 59,
-    "tight_latest_ts": 1796009449.8110669,
+    "tight_latest_score": 42,
+    "tight_latest_ts": 1796066147.2737145,
     "tight_start_ts": 1795317051.3234215,
-    "tight_hours": 192.3329132348299
+    "tight_hours": 208.08220841474002
   },
   "WLDUSDT": {
     "tight_start_price": 0.2409,
-    "tight_latest_score": 49,
-    "tight_latest_ts": 1796009450.4710531,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066147.706584,
     "tight_start_ts": 1795791045.1825843,
-    "tight_hours": 60.66813568578826
+    "tight_hours": 76.41736777769195
   },
   "PENDLEUSDT": {
     "tight_start_price": 1.2538,
-    "tight_latest_score": 36,
-    "tight_latest_ts": 1796009450.619038,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066147.8465555,
     "tight_start_ts": 1795317052.1400619,
-    "tight_hours": 192.33291082673603
+    "tight_hours": 208.08214069267115
   },
   "ARKMUSDT": {
     "tight_start_price": 0.0762,
-    "tight_latest_score": 44,
-    "tight_latest_ts": 1796009450.7676573,
+    "tight_latest_score": 47,
+    "tight_latest_ts": 1796066147.988463,
     "tight_start_ts": 1795317052.3080904,
-    "tight_hours": 192.332905435231
+    "tight_hours": 208.08213343679904
   },
   "AGLDUSDT": {
     "tight_start_price": 0.1708,
@@ -687,24 +691,24 @@
   },
   "YGGUSDT": {
     "tight_start_price": 0.02256,
-    "tight_latest_score": 36,
-    "tight_latest_ts": 1796009450.918787,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066148.137563,
     "tight_start_ts": 1787547427.6489103,
-    "tight_hours": 2350.5620194102
+    "tight_hours": 2366.311246847974
   },
   "DODOXUSDT": {
     "tight_start_price": 0.041221,
     "tight_latest_score": 46,
-    "tight_latest_ts": 1796009451.0661874,
+    "tight_latest_ts": 1796066148.2779784,
     "tight_start_ts": 1795866949.1729407,
-    "tight_hours": 39.583859235180746
+    "tight_hours": 55.33308473269145
   },
   "SEIUSDT": {
     "tight_start_price": 0.03793,
-    "tight_latest_score": 61,
-    "tight_latest_ts": 1796009451.259076,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066148.431177,
     "tight_start_ts": 1795866949.3280218,
-    "tight_hours": 39.58386973732048
+    "tight_hours": 55.33308420976003
   },
   "RIFUSDT": {
     "tight_start_price": 0.04757,
@@ -713,24 +717,24 @@
   },
   "TIAUSDT": {
     "tight_start_price": 0.332,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009452.2664614,
+    "tight_latest_score": 44,
+    "tight_latest_ts": 1796066149.1387365,
     "tight_start_ts": 1795866950.5649853,
-    "tight_hours": 39.58380596558253
+    "tight_hours": 55.332937153114216
   },
   "CAKEUSDT": {
     "tight_start_price": 1.4751,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009452.4534967,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066149.2795787,
     "tight_start_ts": 1795277452.912866,
-    "tight_hours": 203.3332057307164
+    "tight_hours": 219.08232408682505
   },
   "MEMEUSDT": {
     "tight_start_price": 0.0002959,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009452.6016898,
+    "tight_latest_score": 43,
+    "tight_latest_ts": 1796066149.4234989,
     "tight_start_ts": 1795277453.0640569,
-    "tight_hours": 203.3332048980395
+    "tight_hours": 219.082322067221
   },
   "TWTUSDT": {
     "tight_start_price": 0.2853,
@@ -741,45 +745,45 @@
   },
   "ORDIUSDT": {
     "tight_start_price": 2.622,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009452.763549,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066149.5640485,
     "tight_start_ts": 1795791047.388027,
-    "tight_hours": 60.668159867260194
+    "tight_hours": 76.41727111710442
   },
   "KASUSDT": {
     "tight_start_price": 0.02906,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009452.919042,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066149.7166445,
     "tight_start_ts": 1787395845.0948908,
-    "tight_hours": 2392.6688400420217
+    "tight_hours": 2408.4179504871367
   },
   "1000BONKUSDT": {
     "tight_start_price": 0.002011,
-    "tight_latest_score": 44,
-    "tight_latest_ts": 1796009453.2218463,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066150.0132544,
     "tight_start_ts": 1795317055.5051763,
-    "tight_hours": 192.33269907501008
+    "tight_hours": 208.08180779947176
   },
   "PYTHUSDT": {
     "tight_start_price": 0.04832,
-    "tight_latest_score": 55,
-    "tight_latest_ts": 1796009453.3691294,
+    "tight_latest_score": 42,
+    "tight_latest_ts": 1796066150.1573076,
     "tight_start_ts": 1795791047.9928265,
-    "tight_hours": 60.66816008415487
+    "tight_hours": 76.41726791143418
   },
   "JTOUSDT": {
     "tight_start_price": 0.2278,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009453.7270224,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066150.4450452,
     "tight_start_ts": 1795791048.2839403,
-    "tight_hours": 60.668178633915055
+    "tight_hours": 76.4172669735882
   },
   "1000SATSUSDT": {
     "tight_start_price": 7.16e-06,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009453.9278085,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066150.5881698,
     "tight_start_ts": 1795269960.4426517,
-    "tight_hours": 205.41485698799292
+    "tight_hours": 221.16392931057348
   },
   "ACEUSDT": {
     "tight_start_price": 0.08466,
@@ -788,45 +792,43 @@
   },
   "WIFUSDT": {
     "tight_start_price": 0.1408,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1796009454.8449993,
+    "tight_latest_score": 61,
+    "tight_latest_ts": 1796066151.4563506,
     "tight_start_ts": 1795866952.9733162,
-    "tight_hours": 39.58385324531131
+    "tight_hours": 55.332911953992316
   },
   "MANTAUSDT": {
     "tight_start_ts": 1785719216.8083758,
     "tight_start_price": 0.05881,
-    "tight_hours": 2858.399495832059,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009454.9933712
+    "tight_hours": 2874.148555461698,
+    "tight_latest_score": 60,
+    "tight_latest_ts": 1796066151.608038
   },
   "ONDOUSDT": {
     "tight_start_price": 0.2842,
-    "tight_latest_score": 54,
-    "tight_latest_ts": 1796009455.1424801,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066151.7501554,
     "tight_start_ts": 1795791049.3212323,
-    "tight_hours": 60.668283679948914
+    "tight_hours": 76.41734136753612
   },
   "ALTUSDT": {
     "tight_start_price": 0.004293,
-    "tight_latest_score": 36,
-    "tight_latest_ts": 1796009455.4563372,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066152.1048615,
     "tight_start_ts": 1795269962.3914857,
-    "tight_hours": 205.41474023653402
+    "tight_hours": 221.16380927105746
   },
   "STRKUSDT": {
     "tight_start_price": 0.03089,
-    "tight_latest_score": 55,
-    "tight_latest_ts": 1796009455.8978274,
+    "tight_latest_score": 67,
+    "tight_latest_ts": 1796066152.6467211,
     "tight_start_ts": 1795791050.237643,
-    "tight_hours": 60.6682389401065
+    "tight_hours": 76.41733585503366
   },
   "PORTALUSDT": {
     "tight_start_price": 0.01236,
     "tight_latest_score": 68,
-    "tight_latest_ts": 1795317058.4827373,
-    "tight_start_ts": 1795173050.4675448,
-    "tight_hours": 40.00222644236353
+    "tight_latest_ts": 1795317058.4827373
   },
   "AEVOUSDT": {
     "tight_start_price": 0.01582,
@@ -838,59 +840,59 @@
   "VANRYUSDT": {},
   "BOMEUSDT": {
     "tight_start_price": 0.0004492,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009456.1893501,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066152.9355764,
     "tight_start_ts": 1795317059.1061487,
-    "tight_hours": 192.33252311150233
+    "tight_hours": 208.08161928547753
   },
   "ETHFIUSDT": {
     "tight_start_price": 0.4244,
-    "tight_latest_score": 54,
-    "tight_latest_ts": 1796009456.338458,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796066153.083412,
     "tight_start_ts": 1795791051.296241,
-    "tight_hours": 60.6680672825045
+    "tight_hours": 76.41716310302417
   },
   "ENAUSDT": {
     "tight_start_price": 0.10114,
     "tight_latest_score": 41,
-    "tight_latest_ts": 1796009456.4830022,
+    "tight_latest_ts": 1796066153.2435038,
     "tight_start_ts": 1795866955.03499,
-    "tight_hours": 39.58373555892044
+    "tight_hours": 55.332835698260205
   },
   "WUSDT": {
     "tight_start_price": 0.00891,
-    "tight_latest_score": 59,
-    "tight_latest_ts": 1796009456.6300075,
+    "tight_latest_score": 63,
+    "tight_latest_ts": 1796066153.3939989,
     "tight_start_ts": 1795866955.1926284,
-    "tight_hours": 39.5837326053116
+    "tight_hours": 55.332833714021575
   },
   "TNSRUSDT": {
     "tight_start_price": 0.01896,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1795866955.3458087,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066153.5666094,
     "tight_start_ts": 1795791051.8365986,
-    "tight_hours": 21.084308113919363
+    "tight_hours": 76.41714722520776
   },
   "SAGAUSDT": {
     "tight_start_price": 0.01386,
-    "tight_latest_score": 62,
-    "tight_latest_ts": 1796009456.778028,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066153.724025,
     "tight_start_ts": 1795866955.5002942,
-    "tight_hours": 39.58368825938967
+    "tight_hours": 55.33283992522293
   },
   "TAOUSDT": {
     "tight_start_price": 184.35,
-    "tight_latest_score": 38,
-    "tight_latest_ts": 1796009456.9190507,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066153.8708346,
     "tight_start_ts": 1795317059.9926298,
-    "tight_hours": 192.33247956136861
+    "tight_hours": 208.08163283467292
   },
   "REZUSDT": {
     "tight_start_price": 0.002284,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009457.0654638,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796039152.4601233,
     "tight_start_ts": 1795947668.0880704,
-    "tight_hours": 17.163604831496876
+    "tight_hours": 25.412325570252207
   },
   "BBUSDT": {
     "tight_start_price": 0.005052,
@@ -899,10 +901,10 @@
   },
   "NOTUSDT": {
     "tight_start_price": 0.0002875,
-    "tight_latest_score": 57,
-    "tight_latest_ts": 1796009457.3518393,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066154.163991,
     "tight_start_ts": 1795269965.2731056,
-    "tight_hours": 205.41446631491183
+    "tight_hours": 221.16358080148697
   },
   "TURBOUSDT": {
     "tight_start_price": 0.0005843,
@@ -913,50 +915,52 @@
   },
   "IOUSDT": {
     "tight_start_price": 0.1388,
-    "tight_latest_score": 36,
-    "tight_latest_ts": 1796009457.4938264,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066154.3283606,
     "tight_start_ts": 1787449968.245492,
-    "tight_hours": 2377.635902315113
+    "tight_hours": 2393.3850230190487
   },
   "ZKUSDT": {
     "tight_start_price": 0.005736,
-    "tight_latest_score": 60,
-    "tight_latest_ts": 1796009457.6430025,
+    "tight_latest_score": 49,
+    "tight_latest_ts": 1796066154.4846694,
     "tight_start_ts": 1795955149.5985594,
-    "tight_hours": 15.08556790086958
+    "tight_hours": 30.834690586129824
   },
   "MEWUSDT": {
     "tight_start_price": 0.0002874,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1795280778.1061773,
+    "tight_latest_score": 63,
+    "tight_latest_ts": 1796066154.632821,
     "tight_start_ts": 1795269965.8429568,
-    "tight_hours": 3.003406450152397
+    "tight_hours": 221.1635527400838
   },
   "LISTAUSDT": {
-    "tight_start_price": 0.07107,
-    "tight_latest_score": -999,
-    "tight_latest_ts": 1795194360.7016554
+    "tight_start_price": 0.09894,
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796066154.7808616,
+    "tight_start_ts": 1796066154.7808616,
+    "tight_hours": 0.0
   },
   "ZROUSDT": {
     "tight_start_price": 1.0815,
     "tight_latest_score": 35,
-    "tight_latest_ts": 1796009457.788003,
+    "tight_latest_ts": 1796066154.92967,
     "tight_start_ts": 1795866957.0016456,
-    "tight_hours": 39.583551765945224
+    "tight_hours": 55.33275778459178
   },
   "RENDERUSDT": {
     "tight_start_price": 1.299,
-    "tight_latest_score": 55,
-    "tight_latest_ts": 1796009457.9364605,
+    "tight_latest_score": 49,
+    "tight_latest_ts": 1796066155.073108,
     "tight_start_ts": 1795317061.53809,
-    "tight_hours": 192.33233288069567
+    "tight_hours": 208.0815375049909
   },
   "GUSDT": {
     "tight_start_price": 0.00385,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009458.3808312,
+    "tight_latest_score": 42,
+    "tight_latest_ts": 1796066155.5028718,
     "tight_start_ts": 1787547436.9708662,
-    "tight_hours": 2350.561502768066
+    "tight_hours": 2366.3107033348747
   },
   "BRETTUSDT": {
     "tight_start_price": 0.003223,
@@ -967,24 +971,24 @@
   },
   "POPCATUSDT": {
     "tight_start_price": 0.02688,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1796009458.677272,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066155.7889304,
     "tight_start_ts": 1795791055.6474228,
-    "tight_hours": 60.66750829146968
+    "tight_hours": 76.41670597434045
   },
   "POLUSDT": {
     "tight_start_price": 0.09334,
-    "tight_latest_score": 49,
-    "tight_latest_ts": 1796009458.9711542,
+    "tight_latest_score": 56,
+    "tight_latest_ts": 1796066156.3650556,
     "tight_start_ts": 1788525697.737594,
-    "tight_hours": 2078.8225648778675
+    "tight_hours": 2094.5718409615756
   },
   "NEIROUSDT": {
     "tight_start_price": 4.578e-05,
-    "tight_latest_score": 36,
-    "tight_latest_ts": 1796009459.1151078,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066156.5052977,
     "tight_start_ts": 1795317063.2587974,
-    "tight_hours": 192.33218230843545
+    "tight_hours": 208.08145736118158
   },
   "FIDAUSDT": {
     "tight_start_price": 0.01952,
@@ -995,17 +999,17 @@
   },
   "HMSTRUSDT": {
     "tight_start_price": 0.0001173,
-    "tight_latest_score": 67,
-    "tight_latest_ts": 1796009459.2677875,
+    "tight_latest_score": 66,
+    "tight_latest_ts": 1796066156.6491466,
     "tight_start_ts": 1795866958.526679,
-    "tight_hours": 39.583539196782645
+    "tight_hours": 55.33281179653274
   },
   "EIGENUSDT": {
     "tight_start_price": 0.1141,
-    "tight_latest_score": 63,
-    "tight_latest_ts": 1796009459.426347,
+    "tight_latest_score": 65,
+    "tight_latest_ts": 1796066156.8037078,
     "tight_start_ts": 1795317064.3390164,
-    "tight_hours": 192.3319687029388
+    "tight_hours": 208.0812401920557
   },
   "DIAUSDT": {
     "tight_start_price": 0.1152,
@@ -1016,97 +1020,97 @@
   },
   "1000CATUSDT": {
     "tight_start_price": 0.001399,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1795280781.0649524,
-    "tight_start_ts": 1795277466.37452,
-    "tight_hours": 0.9207473423083623
+    "tight_latest_score": -999,
+    "tight_latest_ts": 1796039155.2636018
   },
   "MOODENGUSDT": {
     "tight_start_price": 0.0245,
-    "tight_latest_score": 56,
-    "tight_latest_ts": 1796009459.8830779,
+    "tight_latest_score": 61,
+    "tight_latest_ts": 1796066157.2276366,
     "tight_start_ts": 1795317064.6131904,
-    "tight_hours": 192.3320194131798
+    "tight_hours": 208.08128179060088
   },
   "GRASSUSDT": {
     "tight_start_price": 0.3396,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009460.3274977,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066157.517052,
     "tight_start_ts": 1795955152.3267803,
-    "tight_hours": 15.08555575483375
+    "tight_hours": 30.834775075448885
   },
   "ACTUSDT": {
     "tight_start_price": 0.010871,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009460.6240637,
+    "tight_latest_score": 59,
+    "tight_latest_ts": 1796039156.1632035,
     "tight_start_ts": 1787547440.643477,
-    "tight_hours": 2350.5611057185465
+    "tight_hours": 2358.8098665906987
   },
   "PNUTUSDT": {
     "tight_start_price": 0.02576,
-    "tight_latest_score": 49,
-    "tight_latest_ts": 1796009460.7697518,
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796066157.7926238,
     "tight_start_ts": 1795317065.9733024,
-    "tight_hours": 192.33188790261747
+    "tight_hours": 208.08106092260942
   },
   "AKTUSDT": {
     "tight_start_price": 0.5055,
-    "tight_latest_score": 36,
-    "tight_latest_ts": 1796009461.0646205,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066158.0787933,
     "tight_start_ts": 1795317066.5706754,
-    "tight_hours": 192.33180387364493
+    "tight_hours": 208.0809744771984
   },
   "MORPHOUSDT": {
     "tight_start_price": 1.5987,
-    "tight_latest_score": 70,
-    "tight_latest_ts": 1796009461.3571613,
+    "tight_latest_score": 67,
+    "tight_latest_ts": 1796066158.3684475,
     "tight_start_ts": 1795269973.7162476,
-    "tight_hours": 205.4132335871458
+    "tight_hours": 221.16240338888434
   },
   "KAIAUSDT": {
     "tight_start_price": 0.03109,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009461.5025415,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066158.5086787,
     "tight_start_ts": 1787547441.4251611,
-    "tight_hours": 2350.561132605672
+    "tight_hours": 2366.3103009770975
   },
   "AEROUSDT": {
     "tight_start_price": 0.3954,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009461.6455142,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066158.6513252,
     "tight_start_ts": 1795277469.556119,
-    "tight_hours": 203.33113594313463
+    "tight_hours": 219.0803042239613
   },
   "ORCAUSDT": {
     "tight_start_price": 1.205,
-    "tight_latest_score": 44,
-    "tight_latest_ts": 1796009461.8016603,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066158.7948537,
     "tight_start_ts": 1795791058.797575,
-    "tight_hours": 60.66750113480621
+    "tight_hours": 76.41666591074731
   },
   "MOVEUSDT": {
-    "tight_start_price": 0.00458,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1795317068.5019705
+    "tight_start_price": 0.004597,
+    "tight_latest_score": 94,
+    "tight_latest_ts": 1796039157.5299978
   },
   "VIRTUALUSDT": {
     "tight_start_price": 0.358,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009462.3349726,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066159.4127357,
     "tight_start_ts": 1795866961.7026806,
-    "tight_hours": 39.58350897000896
+    "tight_hours": 55.33269723753134
   },
   "SPXUSDT": {
     "tight_start_price": 0.2697,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009462.4819865,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066159.5575836,
     "tight_start_ts": 1795791059.5919175,
-    "tight_hours": 60.6674694636133
+    "tight_hours": 76.4166571294599
   },
   "MEUSDT": {
-    "tight_start_price": 0.0348,
-    "tight_latest_score": 77,
-    "tight_latest_ts": 1795317069.7943318
+    "tight_start_price": 0.03326,
+    "tight_latest_score": 70,
+    "tight_latest_ts": 1796066159.6970403,
+    "tight_start_ts": 1796066159.6970403,
+    "tight_hours": 0.0
   },
   "AVAUSDT": {
     "tight_start_price": 0.2203,
@@ -1115,17 +1119,17 @@
   },
   "VANAUSDT": {
     "tight_start_price": 0.5729,
-    "tight_latest_score": 46,
-    "tight_latest_ts": 1796009462.9346733,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796039158.6086326,
     "tight_start_ts": 1795791060.1703486,
-    "tight_hours": 60.66743453462919
+    "tight_hours": 68.91623285664453
   },
   "PENGUUSDT": {
     "tight_start_price": 0.004206,
-    "tight_latest_score": 46,
-    "tight_latest_ts": 1796009463.0826952,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066159.9803398,
     "tight_start_ts": 1795317070.4223897,
-    "tight_hours": 192.33129452930555
+    "tight_hours": 208.0804327638944
   },
   "LUMIAUSDT": {
     "tight_start_price": 0.06369,
@@ -1136,10 +1140,10 @@
   },
   "USUALUSDT": {
     "tight_start_price": 0.011512,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009463.2526805,
+    "tight_latest_score": 47,
+    "tight_latest_ts": 1796066160.1426435,
     "tight_start_ts": 1795866962.8319647,
-    "tight_hours": 39.5834501988358
+    "tight_hours": 55.332586299644575
   },
   "AIXBTUSDT": {
     "tight_start_price": 0.01194,
@@ -1150,52 +1154,50 @@
   },
   "FARTCOINUSDT": {
     "tight_start_price": 0.0798,
-    "tight_latest_score": 51,
-    "tight_latest_ts": 1796009463.5303254,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066160.2862272,
     "tight_start_ts": 1795791060.7532713,
-    "tight_hours": 60.66743807057539
+    "tight_hours": 76.41653693219025
   },
   "GRIFFAINUSDT": {
     "tight_start_price": 0.009161,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796001957.3018217,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796066160.869846,
     "tight_start_ts": 1795277474.9629364,
-    "tight_hours": 201.24509413480757
+    "tight_hours": 219.07941858602894
   },
   "ZEREBROUSDT": {
     "tight_start_price": 0.019755,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009464.898155,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066161.0107617,
     "tight_start_ts": 1795866963.9174953,
-    "tight_hours": 39.583605738812025
+    "tight_hours": 55.332525907357535
   },
   "BIOUSDT": {
     "tight_start_price": 0.01485,
-    "tight_latest_score": 62,
-    "tight_latest_ts": 1796009465.149187,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066161.1560574,
     "tight_start_ts": 1795269978.2213356,
-    "tight_hours": 205.41303551428848
+    "tight_hours": 221.16192631158563
   },
   "PROMUSDT": {
     "tight_start_price": 4.711,
     "tight_latest_score": 41,
-    "tight_latest_ts": 1796009466.2247174,
+    "tight_latest_ts": 1796066161.5997076,
     "tight_start_ts": 1795791062.4797163,
-    "tight_hours": 60.66770694474379
+    "tight_hours": 76.41642221980625
   },
   "SUSDT": {
     "tight_start_price": 0.0277,
-    "tight_latest_score": 49,
-    "tight_latest_ts": 1796009466.5076182,
+    "tight_latest_score": 41,
+    "tight_latest_ts": 1796066161.7573972,
     "tight_start_ts": 1795791062.6383228,
-    "tight_hours": 60.66774147093296
+    "tight_hours": 76.41642196509574
   },
   "ARCUSDT": {
     "tight_start_price": 0.07519,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1796009466.7723746,
-    "tight_start_ts": 1788631854.8749502,
-    "tight_hours": 2049.336638173461
+    "tight_latest_score": 55,
+    "tight_latest_ts": 1796039160.644162
   },
   "AVAAIUSDT": {
     "tight_start_price": 0.006405,
@@ -1203,9 +1205,11 @@
     "tight_latest_ts": 1795962656.8758566
   },
   "TRUMPUSDT": {
-    "tight_start_price": 0.848,
-    "tight_latest_score": 52,
-    "tight_latest_ts": 1795791062.9326916
+    "tight_start_price": 0.712,
+    "tight_latest_score": 43,
+    "tight_latest_ts": 1796066162.266946,
+    "tight_start_ts": 1796022660.7925255,
+    "tight_hours": 12.083742894596524
   },
   "MELANIAUSDT": {
     "tight_start_price": 0.04379,
@@ -1213,68 +1217,74 @@
     "tight_latest_ts": 1795317074.178348
   },
   "PIPPINUSDT": {
-    "tight_start_price": 0.01564,
-    "tight_latest_score": 82,
-    "tight_latest_ts": 1795989064.0949168
+    "tight_start_price": 0.01548,
+    "tight_latest_score": 62,
+    "tight_latest_ts": 1796066162.5580955,
+    "tight_start_ts": 1796032268.7874324,
+    "tight_hours": 9.414936295284166
   },
   "VVVUSDT": {
     "tight_start_price": 27.013,
-    "tight_latest_score": 46,
-    "tight_latest_ts": 1796009468.4149241,
+    "tight_latest_score": 67,
+    "tight_latest_ts": 1796066162.6995313,
     "tight_start_ts": 1795866965.7144191,
-    "tight_hours": 39.584083473616175
+    "tight_hours": 55.33249586449729
   },
   "BERAUSDT": {
-    "tight_start_price": 0.1856,
-    "tight_latest_score": 66,
-    "tight_latest_ts": 1795866965.862923
+    "tight_start_price": 0.0719,
+    "tight_latest_score": 97,
+    "tight_latest_ts": 1796066162.8506007,
+    "tight_start_ts": 1796022661.510577,
+    "tight_hours": 12.083705562154451
   },
   "TSTUSDT": {
     "tight_start_price": 0.0101,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009469.02464,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796066162.997042,
     "tight_start_ts": 1795173061.7277787,
-    "tight_hours": 232.3353602392806
+    "tight_hours": 248.0836859064632
   },
   "HEIUSDT": {
-    "tight_start_price": 0.08227,
-    "tight_latest_score": 64,
-    "tight_latest_ts": 1795317075.2114096
+    "tight_start_price": 0.08201,
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796066163.2912254,
+    "tight_start_ts": 1796032269.5167499,
+    "tight_hours": 9.414937354326248
   },
   "GPSUSDT": {
     "tight_start_price": 0.008804,
-    "tight_latest_score": 62,
-    "tight_latest_ts": 1796009469.7517216,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796066163.4453015,
     "tight_start_ts": 1795955160.553591,
-    "tight_hours": 15.085888369613224
+    "tight_hours": 30.834136586255497
   },
   "KAITOUSDT": {
     "tight_start_price": 0.1495,
-    "tight_latest_score": 51,
-    "tight_latest_ts": 1796009470.4716332,
+    "tight_latest_score": 63,
+    "tight_latest_ts": 1796066163.7735415,
     "tight_start_ts": 1795317075.661686,
-    "tight_hours": 192.33189165201452
+    "tight_hours": 208.08003107097414
   },
   "MUBARAKUSDT": {
     "tight_start_price": 0.02271,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009470.9201298,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066164.2149124,
     "tight_start_ts": 1795791064.9592814,
-    "tight_hours": 60.66832245786985
+    "tight_hours": 76.41645989749166
   },
   "FORMUSDT": {
     "tight_start_price": 0.1426,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009471.1314232,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066164.3599417,
     "tight_start_ts": 1795317076.3244162,
-    "tight_hours": 192.33189083529842
+    "tight_hours": 208.08000986821122
   },
   "TUTUSDT": {
     "tight_start_price": 0.01281,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009471.3055325,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066164.501721,
     "tight_start_ts": 1795791065.2646096,
-    "tight_hours": 60.66834470080005
+    "tight_hours": 76.41645475314724
   },
   "BROCCOLI714USDT": {
     "tight_start_price": 0.01345,
@@ -1292,10 +1302,10 @@
   },
   "SIRENUSDT": {
     "tight_start_price": 0.02527,
-    "tight_latest_score": 46,
-    "tight_latest_ts": 1796009471.4523005,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796066164.6435955,
     "tight_start_ts": 1795791065.412701,
-    "tight_hours": 60.668344333238075
+    "tight_hours": 76.41645302626821
   },
   "BANANAS31USDT": {
     "tight_start_price": 0.004705,
@@ -1306,24 +1316,24 @@
   },
   "BRUSDT": {
     "tight_start_price": 0.3858,
-    "tight_latest_score": 43,
-    "tight_latest_ts": 1796009471.5972476,
+    "tight_latest_score": 47,
+    "tight_latest_ts": 1796066164.788718,
     "tight_start_ts": 1795791065.5560083,
-    "tight_hours": 60.66834478868378
+    "tight_hours": 76.41645353045729
   },
   "PLUMEUSDT": {
     "tight_start_price": 0.01072,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009471.7479646,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066164.9309099,
     "tight_start_ts": 1795277479.9197218,
-    "tight_hours": 203.33106340077188
+    "tight_hours": 219.07916977445285
   },
   "NILUSDT": {
     "tight_start_price": 0.05028,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009471.8974915,
+    "tight_latest_score": 41,
+    "tight_latest_ts": 1796066165.0711772,
     "tight_start_ts": 1788269785.160244,
-    "tight_hours": 2149.912982568741
+    "tight_hours": 2165.661086370349
   },
   "PARTIUSDT": {
     "tight_start_price": 0.03557,
@@ -1332,101 +1342,99 @@
   },
   "JELLYJELLYUSDT": {
     "tight_start_price": 0.05449,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009472.2547462,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796039164.1404219,
     "tight_start_ts": 1787547449.4638195,
-    "tight_hours": 2350.5618863685263
+    "tight_hours": 2358.8096323895456
   },
   "PAXGUSDT": {
     "tight_start_ts": 1785719233.37627,
     "tight_start_price": 4057.99,
-    "tight_hours": 2858.3997291087444,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009472.4010615
+    "tight_hours": 2874.1477719467216,
+    "tight_latest_score": 63,
+    "tight_latest_ts": 1796066165.3552783
   },
   "WALUSDT": {
     "tight_start_price": 0.02231,
-    "tight_latest_score": 60,
-    "tight_latest_ts": 1796009472.5424476,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796066165.4978693,
     "tight_start_ts": 1795866969.4502025,
-    "tight_hours": 39.58419229030609
+    "tight_hours": 55.33223546299669
   },
   "GUNUSDT": {
     "tight_start_price": 0.001369,
-    "tight_latest_score": 51,
-    "tight_latest_ts": 1796009472.6925323,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066165.6477978,
     "tight_start_ts": 1795791066.5746207,
-    "tight_hours": 60.66836608654923
+    "tight_hours": 76.4164092158609
   },
   "ATHUSDT": {
     "tight_start_price": 0.003509,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009472.8500965,
+    "tight_latest_score": 55,
+    "tight_latest_ts": 1796066165.7896843,
     "tight_start_ts": 1795317078.3962822,
-    "tight_hours": 192.3317927261856
+    "tight_hours": 208.07983150058323
   },
   "BABYUSDT": {
     "tight_start_price": 0.009623,
-    "tight_latest_score": 63,
-    "tight_latest_ts": 1796009472.9985833,
-    "tight_start_ts": 1795866970.514016,
-    "tight_hours": 39.5840234909455
+    "tight_latest_score": 62,
+    "tight_latest_ts": 1796039164.8914535
   },
   "FHEUSDT": {
     "tight_start_price": 0.01592,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1796009473.1472106,
+    "tight_latest_score": 47,
+    "tight_latest_ts": 1796066166.0754035,
     "tight_start_ts": 1796001962.9254057,
-    "tight_hours": 2.0861727235714596
+    "tight_hours": 17.83420833269755
   },
   "KERNELUSDT": {
     "tight_start_price": 0.04341,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009473.2917893,
+    "tight_latest_score": 65,
+    "tight_latest_ts": 1796066166.2166755,
     "tight_start_ts": 1795791067.161591,
-    "tight_hours": 60.668369499511186
+    "tight_hours": 76.4164041901297
   },
   "HYPERUSDT": {
     "tight_start_price": 0.03773,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009473.8986304,
+    "tight_latest_score": 43,
+    "tight_latest_ts": 1796066166.879697,
     "tight_start_ts": 1795975563.7835538,
-    "tight_hours": 9.419476410150528
+    "tight_hours": 25.16752670645714
   },
   "JSTUSDT": {
     "tight_start_ts": 1785719234.9408169,
     "tight_start_price": 0.10606,
-    "tight_hours": 2858.3997522458103,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009474.0489018
+    "tight_hours": 2874.1478009216653,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066167.0241349
   },
   "SIGNUSDT": {
     "tight_start_price": 0.008546,
-    "tight_latest_score": 53,
-    "tight_latest_ts": 1796009474.1972265,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066167.1679082,
     "tight_start_ts": 1795173066.0152526,
-    "tight_hours": 232.33560610387062
+    "tight_hours": 248.08365351544487
   },
   "AIOTUSDT": {
     "tight_start_price": 0.09101,
-    "tight_latest_score": 63,
-    "tight_latest_ts": 1796009474.3484194,
+    "tight_latest_score": 62,
+    "tight_latest_ts": 1796066167.3140023,
     "tight_start_ts": 1795989068.7815619,
-    "tight_hours": 5.6682130159934365
+    "tight_hours": 21.416259011228878
   },
   "SXTUSDT": {
     "tight_start_price": 0.007718,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009474.6484988,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066167.4550967,
     "tight_start_ts": 1787547452.3263485,
-    "tight_hours": 2350.5617561528416
+    "tight_hours": 2366.3097579856053
   },
   "B2USDT": {
     "tight_start_price": 0.4145,
-    "tight_latest_score": 51,
-    "tight_latest_ts": 1796009474.7909508,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796066167.596783,
     "tight_start_ts": 1795791068.0431156,
-    "tight_hours": 60.66854106532203
+    "tight_hours": 76.41654268536303
   },
   "SKYAIUSDT": {
     "tight_start_price": 0.06022,
@@ -1440,29 +1448,31 @@
   },
   "BUSDT": {
     "tight_start_price": 0.0886,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1796009475.5246422,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066168.1954849,
     "tight_start_ts": 1795947680.0501094,
-    "tight_hours": 17.16540959245629
+    "tight_hours": 32.91337371541394
   },
   "SOONUSDT": {
     "tight_start_price": 0.1948,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009475.6747737,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066168.3503418,
     "tight_start_ts": 1787547453.7504592,
-    "tight_hours": 2350.5616456429166
+    "tight_hours": 2366.309611078501
   },
   "HUMAUSDT": {
-    "tight_start_price": 0.006474,
-    "tight_latest_score": 75,
-    "tight_latest_ts": 1795866975.7053566
+    "tight_start_price": 0.006361,
+    "tight_latest_score": 49,
+    "tight_latest_ts": 1796066168.4874308,
+    "tight_start_ts": 1796022667.600987,
+    "tight_hours": 12.083579567737049
   },
   "AUSDT": {
     "tight_start_price": 0.07357,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009475.9750538,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066168.6360192,
     "tight_start_ts": 1787547454.0518458,
-    "tight_hours": 2350.561645335555
+    "tight_hours": 2366.309606714845
   },
   "HYPEUSDT": {
     "tight_start_ts": 1785719334.4533396,
@@ -1478,17 +1488,15 @@
   },
   "RESOLVUSDT": {
     "tight_start_price": 0.01831,
-    "tight_latest_score": 42,
-    "tight_latest_ts": 1796009476.5807595,
+    "tight_latest_score": 60,
+    "tight_latest_ts": 1796066169.208793,
     "tight_start_ts": 1787547454.6763935,
-    "tight_hours": 2350.5616401016714
+    "tight_hours": 2366.309592333171
   },
   "SQDUSDT": {
     "tight_start_price": 0.01291,
     "tight_latest_score": 67,
-    "tight_latest_ts": 1796009476.732137,
-    "tight_start_ts": 1795866976.9811807,
-    "tight_hours": 39.58326415452692
+    "tight_latest_ts": 1796032276.066437
   },
   "MYXUSDT": {
     "tight_start_price": 0.03484,
@@ -1496,9 +1504,11 @@
     "tight_latest_ts": 1795975566.8205726
   },
   "SAHARAUSDT": {
-    "tight_start_price": 0.008279,
-    "tight_latest_score": 100,
-    "tight_latest_ts": 1795866977.8249626
+    "tight_start_price": 0.004287,
+    "tight_latest_score": 70,
+    "tight_latest_ts": 1796066169.776709,
+    "tight_start_ts": 1796022668.9657276,
+    "tight_hours": 12.083558605975576
   },
   "ICNTUSDT": {
     "tight_start_price": 0.1133,
@@ -1506,35 +1516,37 @@
     "tight_latest_ts": 1788284235.1089563
   },
   "MUSDT": {
-    "tight_start_price": 0.8225,
-    "tight_latest_score": 59,
-    "tight_latest_ts": 1795866978.1464
+    "tight_start_price": 0.7368,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066170.199171,
+    "tight_start_ts": 1796022669.1140594,
+    "tight_hours": 12.083634753227233
   },
   "PUMPUSDT": {
     "tight_start_price": 0.002549,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009477.6369126,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066170.3440495,
     "tight_start_ts": 1795866978.2930114,
-    "tight_hours": 39.583151083654826
+    "tight_hours": 55.33112528834078
   },
   "CROSSUSDT": {
     "tight_start_price": 0.12392,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1795962669.013926,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066170.4900992,
     "tight_start_ts": 1795791071.2952197,
-    "tight_hours": 47.6660329739915
+    "tight_hours": 76.41644302209218
   },
   "VELVETUSDT": {
-    "tight_start_price": 0.6843,
-    "tight_latest_score": 62,
-    "tight_latest_ts": 1787560945.3218112
+    "tight_start_price": 0.09563,
+    "tight_latest_score": 67,
+    "tight_latest_ts": 1796066170.7865107,
+    "tight_start_ts": 1796066170.7865107,
+    "tight_hours": 0.0
   },
   "TACUSDT": {
     "tight_start_price": 0.001284,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1796009478.082856,
-    "tight_start_ts": 1795190787.1235583,
-    "tight_hours": 227.41415536046028
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796032277.425839
   },
   "ERAUSDT": {
     "tight_start_price": 0.05791,
@@ -1543,10 +1555,10 @@
   },
   "TAUSDT": {
     "tight_start_price": 0.11603,
-    "tight_latest_score": 56,
-    "tight_latest_ts": 1796009478.231141,
+    "tight_latest_score": 59,
+    "tight_latest_ts": 1796066171.0776522,
     "tight_start_ts": 1795989072.3305438,
-    "tight_hours": 5.668305721481641
+    "tight_hours": 21.416318641238743
   },
   "TAGUSDT": {
     "tight_start_price": 0.000737,
@@ -1555,45 +1567,41 @@
   },
   "TREEUSDT": {
     "tight_start_price": 0.02723,
-    "tight_latest_score": 70,
-    "tight_latest_ts": 1796009478.6820846,
+    "tight_latest_score": -999,
+    "tight_latest_ts": 1796066171.6609964,
     "tight_start_ts": 1795975568.703343,
-    "tight_hours": 9.419438539346059
+    "tight_hours": 25.167488237089582
   },
   "TOWNSUSDT": {
     "tight_start_price": 0.000912,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009479.115959,
+    "tight_latest_score": 47,
+    "tight_latest_ts": 1796066172.1337004,
     "tight_start_ts": 1795269991.9716365,
-    "tight_hours": 205.41309564510982
+    "tight_hours": 221.16115612884363
   },
   "INUSDT": {
     "tight_start_ts": 1785719337.8433177,
     "tight_start_price": 0.03264,
-    "tight_hours": 2858.37271408187,
-    "tight_latest_score": 36,
-    "tight_latest_ts": 1796009479.6140125
+    "tight_hours": 2874.120765941739,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066172.600708
   },
   "XNYUSDT": {
     "tight_start_price": 0.004069,
     "tight_latest_score": 30,
-    "tight_latest_ts": 1796009480.087258,
-    "tight_start_ts": 1795947683.951645,
-    "tight_hours": 17.165593225889737
+    "tight_latest_ts": 1796009480.087258
   },
   "USELESSUSDT": {
     "tight_start_price": 0.06817,
     "tight_latest_score": 35,
-    "tight_latest_ts": 1796009480.231471,
-    "tight_start_ts": 1795955169.3798153,
-    "tight_hours": 15.086347682144908
+    "tight_latest_ts": 1796009480.231471
   },
   "XPLUSDT": {
     "tight_start_price": 0.09269,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009480.5235732,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066173.3212426,
     "tight_start_ts": 1788631863.7358804,
-    "tight_hours": 2049.337996581329
+    "tight_hours": 2065.085995933943
   },
   "WLFIUSDT": {
     "tight_start_price": 0.05804,
@@ -1605,37 +1613,33 @@
   "BASUSDT": {
     "tight_start_price": 0.011822,
     "tight_latest_score": 55,
-    "tight_latest_ts": 1795280800.76148,
-    "tight_start_ts": 1795277490.9234128,
-    "tight_hours": 0.9193994631369908
+    "tight_latest_ts": 1796039172.8894258
   },
   "BTRUSDT": {
     "tight_start_price": 0.03744,
     "tight_latest_score": 45,
-    "tight_latest_ts": 1796002570.238762,
-    "tight_start_ts": 1795317090.5974526,
-    "tight_hours": 190.4110114747948
+    "tight_latest_ts": 1796002570.238762
   },
   "HEMIUSDT": {
     "tight_start_price": 0.003201,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009480.6721747,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066173.7791455,
     "tight_start_ts": 1795317090.7445347,
-    "tight_hours": 192.33053545554478
+    "tight_hours": 208.07862072520786
   },
   "QUSDT": {
     "tight_start_price": 0.02417,
-    "tight_latest_score": 60,
-    "tight_latest_ts": 1796009480.9728868,
+    "tight_latest_score": 36,
+    "tight_latest_ts": 1796066174.0656269,
     "tight_start_ts": 1795955170.3044822,
-    "tight_hours": 15.086296779049768
+    "tight_hours": 30.834378095732795
   },
   "OPENUSDT": {
     "tight_start_price": 0.078,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009481.4657845,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066174.5005069,
     "tight_start_ts": 1795791074.8161757,
-    "tight_hours": 60.668513780236246
+    "tight_hours": 76.41657898088296
   },
   "SKYUSDT": {
     "tight_start_price": 0.0437,
@@ -1644,10 +1648,10 @@
   },
   "AVNTUSDT": {
     "tight_start_price": 0.05973,
-    "tight_latest_score": 36,
-    "tight_latest_ts": 1796009481.9166768,
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796066174.9280462,
     "tight_start_ts": 1795791075.1328874,
-    "tight_hours": 60.66855105261008
+    "tight_hours": 76.41660976635085
   },
   "HOLOUSDT": {
     "tight_start_price": 0.04089,
@@ -1658,59 +1662,59 @@
   },
   "XPINUSDT": {
     "tight_start_price": 0.0007568,
-    "tight_latest_score": 55,
-    "tight_latest_ts": 1796009482.0879602,
+    "tight_latest_score": 56,
+    "tight_latest_ts": 1796066175.0740016,
     "tight_start_ts": 1795998090.8180413,
-    "tight_hours": 3.164241644144058
+    "tight_hours": 18.912293322285016
   },
   "UBUSDT": {
     "tight_start_price": 0.09417,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1795866983.3462288,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066175.2428613,
     "tight_start_ts": 1795269995.3429742,
-    "tight_hours": 165.83000090407
+    "tight_hours": 221.16108330196803
   },
   "ZKCUSDT": {
     "tight_start_price": 0.02318,
-    "tight_latest_score": 60,
-    "tight_latest_ts": 1796009482.282542,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066175.3799953,
     "tight_start_ts": 1795317092.9880414,
-    "tight_hours": 192.33035958349706
+    "tight_hours": 208.0784422094292
   },
   "STBLUSDT": {
     "tight_start_price": 0.01986,
     "tight_latest_score": 51,
-    "tight_latest_ts": 1796009482.4535863,
+    "tight_latest_ts": 1796022674.3337054,
     "tight_start_ts": 1796009482.4535863,
-    "tight_hours": 0.0
+    "tight_hours": 3.6644111441903644
   },
   "0GUSDT": {
     "tight_start_price": 0.098,
-    "tight_latest_score": 62,
-    "tight_latest_ts": 1796009482.5998502,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066175.658894,
     "tight_start_ts": 1795955171.5205975,
-    "tight_hours": 15.0864109035333
+    "tight_hours": 30.83448286016782
   },
   "BARDUSDT": {
     "tight_start_price": 0.0782,
-    "tight_latest_score": 80,
-    "tight_latest_ts": 1796009482.7432203,
+    "tight_latest_score": 55,
+    "tight_latest_ts": 1796066175.799974,
     "tight_start_ts": 1795791075.8843968,
-    "tight_hours": 60.66857189542717
+    "tight_hours": 76.41664321588145
   },
   "ASTERUSDT": {
     "tight_start_price": 0.5059,
     "tight_latest_score": 46,
-    "tight_latest_ts": 1796009482.9028964,
+    "tight_latest_ts": 1796066175.947152,
     "tight_start_ts": 1795173074.1465766,
-    "tight_hours": 232.33576564437814
+    "tight_hours": 248.08383349312678
   },
   "TRADOORUSDT": {
     "tight_start_price": 0.6029,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009483.057886,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066176.0972533,
     "tight_start_ts": 1795173074.2849991,
-    "tight_hours": 232.3357702463203
+    "tight_hours": 248.08383673727513
   },
   "COAIUSDT": {
     "tight_start_price": 0.1681,
@@ -1741,17 +1745,15 @@
   },
   "XANUSDT": {
     "tight_start_price": 0.007661,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1795866985.0420196,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066176.8409584,
     "tight_start_ts": 1795269997.1966834,
-    "tight_hours": 165.829957037833
+    "tight_hours": 221.16101229859723
   },
   "FFUSDT": {
     "tight_start_price": 0.10274,
     "tight_latest_score": 53,
-    "tight_latest_ts": 1796009483.9743805,
-    "tight_start_ts": 1795173075.140044,
-    "tight_hours": 232.33578731569978
+    "tight_latest_ts": 1796009483.9743805
   },
   "EVAAUSDT": {
     "tight_start_price": 0.6608,
@@ -1760,10 +1762,10 @@
   },
   "1000RATSUSDT": {
     "tight_start_price": 0.01074,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009454.2235699,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066150.874474,
     "tight_start_ts": 1795998067.3474586,
-    "tight_hours": 3.163021142019166
+    "tight_hours": 18.912090837624337
   },
   "1MBABYDOGEUSDT": {
     "tight_start_price": 0.0002427,
@@ -1780,40 +1782,38 @@
   "EDENUSDT": {
     "tight_start_price": 0.03915,
     "tight_latest_score": 35,
-    "tight_latest_ts": 1796009484.122968,
+    "tight_latest_ts": 1796066177.1488664,
     "tight_start_ts": 1795277495.2112443,
-    "tight_hours": 203.33025325655936
+    "tight_hours": 219.07831600613065
   },
   "4USDT": {
     "tight_start_price": 0.007841,
     "tight_latest_score": 35,
-    "tight_latest_ts": 1796009484.9016705,
-    "tight_start_ts": 1795791077.6932423,
-    "tight_hours": 60.668669007817904
+    "tight_latest_ts": 1796009484.9016705
   },
   "GIGGLEUSDT": {
     "tight_start_price": 20.66,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009485.0532217,
+    "tight_latest_score": 43,
+    "tight_latest_ts": 1796066178.0070717,
     "tight_start_ts": 1795791077.8349311,
-    "tight_hours": 60.66867174737983
+    "tight_hours": 76.41671448349953
   },
   "MONUSDT": {
-    "tight_start_price": 0.00935,
-    "tight_latest_score": 67,
-    "tight_latest_ts": 1796004682.191861
+    "tight_start_price": 0.00924,
+    "tight_latest_score": 62,
+    "tight_latest_ts": 1796066178.1602619,
+    "tight_start_ts": 1796022677.100987,
+    "tight_hours": 12.083627576364412
   },
   "METUSDT": {
     "tight_start_price": 0.1967,
     "tight_latest_score": 67,
-    "tight_latest_ts": 1795866986.667311,
-    "tight_start_ts": 1795791078.2739289,
-    "tight_hours": 21.08566482835346
+    "tight_latest_ts": 1795866986.667311
   },
   "ENSOUSDT": {
-    "tight_start_price": 0.3928,
-    "tight_latest_score": 75,
-    "tight_latest_ts": 1795866986.9719732
+    "tight_start_price": 0.3511,
+    "tight_latest_score": 63,
+    "tight_latest_ts": 1796039180.812154
   },
   "CLOUSDT": {
     "tight_start_price": 0.06095,
@@ -1829,10 +1829,10 @@
   },
   "ZBTUSDT": {
     "tight_start_price": 0.07853,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009485.7949214,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066178.734646,
     "tight_start_ts": 1787547465.2648087,
-    "tight_hours": 2350.5612583646507
+    "tight_hours": 2366.309297177063
   },
   "LABUSDT": {
     "tight_start_price": 0.03064,
@@ -1841,17 +1841,17 @@
   },
   "RIVERUSDT": {
     "tight_start_price": 0.4982,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009486.0814707,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796039181.5784469,
     "tight_start_ts": 1795955174.928026,
-    "tight_hours": 15.086431512435277
+    "tight_hours": 23.335180672473378
   },
   "币安人生USDT": {
     "tight_start_price": 0.4666,
-    "tight_latest_score": 46,
-    "tight_latest_ts": 1796009486.2278464,
+    "tight_latest_score": 30,
+    "tight_latest_ts": 1796066179.018426,
     "tight_start_ts": 1795173077.908042,
-    "tight_hours": 232.33564439011946
+    "tight_hours": 248.08364177332984
   },
   "APRUSDT": {
     "tight_start_price": 0.0303,
@@ -1866,23 +1866,21 @@
   "KITEUSDT": {
     "tight_start_price": 0.11963,
     "tight_latest_score": 59,
-    "tight_latest_ts": 1796009486.8042858,
-    "tight_start_ts": 1788180337.9256246,
-    "tight_hours": 2174.7635774058767
+    "tight_latest_ts": 1796009486.8042858
   },
   "CCUSDT": {
     "tight_start_price": 0.07654,
-    "tight_latest_score": 43,
-    "tight_latest_ts": 1796009487.1618943,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066179.861502,
     "tight_start_ts": 1795277498.7894385,
-    "tight_hours": 203.33010345995427
+    "tight_hours": 219.07807557317946
   },
   "FOLKSUSDT": {
     "tight_start_price": 2.396,
-    "tight_latest_score": 60,
-    "tight_latest_ts": 1796009487.6134973,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066180.2906125,
     "tight_start_ts": 1795791080.1638231,
-    "tight_hours": 60.668736020591524
+    "tight_hours": 76.4167018859254
   },
   "STABLEUSDT": {
     "tight_start_price": 0.0237,
@@ -1898,38 +1896,36 @@
   },
   "ALLOUSDT": {
     "tight_start_price": 0.1155,
-    "tight_latest_score": 36,
-    "tight_latest_ts": 1796009488.042656,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066180.5718992,
     "tight_start_ts": 1795791080.6082082,
-    "tight_hours": 60.66873179104593
+    "tight_hours": 76.41665658083227
   },
   "BEATUSDT": {
     "tight_start_price": 0.05678,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009488.600367,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066180.8571625,
     "tight_start_ts": 1795955177.0584495,
-    "tight_hours": 15.086539421545135
+    "tight_hours": 30.83438853138023
   },
   "PIEVERSEUSDT": {
     "tight_start_price": 3.7982,
     "tight_latest_score": 73,
-    "tight_latest_ts": 1796009488.8554814,
-    "tight_start_ts": 1795975577.1934264,
-    "tight_hours": 9.419906126393212
+    "tight_latest_ts": 1796009488.8554814
   },
   "SENTUSDT": {
     "tight_start_price": 0.02448,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009489.039924,
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796066181.1427665,
     "tight_start_ts": 1795989081.740009,
-    "tight_hours": 5.668694420788023
+    "tight_hours": 21.416500765946175
   },
   "IRYSUSDT": {
     "tight_start_price": 0.01399,
-    "tight_latest_score": 52,
-    "tight_latest_ts": 1796009489.1896331,
+    "tight_latest_score": 49,
+    "tight_latest_ts": 1796066181.3042202,
     "tight_start_ts": 1795998097.0790496,
-    "tight_hours": 3.164475162095494
+    "tight_hours": 18.912284769614537
   },
   "NIGHTUSDT": {
     "tight_start_price": 0.04822,
@@ -1944,44 +1940,42 @@
     "tight_latest_ts": 1795989082.2477767
   },
   "USUSDT": {
-    "tight_start_price": 0.003677,
-    "tight_latest_score": 54,
-    "tight_latest_ts": 1795866989.99669
+    "tight_start_price": 0.002979,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066181.7404227,
+    "tight_start_ts": 1796022680.8699899,
+    "tight_hours": 12.083575120237139
   },
   "RAVEUSDT": {
     "tight_start_price": 0.1126,
-    "tight_latest_score": -999,
-    "tight_latest_ts": 1796009489.9412055,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066182.0457985,
     "tight_start_ts": 1795791081.933387,
-    "tight_hours": 60.668891060683464
+    "tight_hours": 76.41669789208306
   },
   "GUAUSDT": {
     "tight_start_price": 0.03186,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1796009490.2436614,
+    "tight_latest_score": 57,
+    "tight_latest_ts": 1796066182.4627974,
     "tight_start_ts": 1795955178.5701764,
-    "tight_hours": 15.086575968066851
+    "tight_hours": 30.83441461695565
   },
   "LITUSDT": {
     "tight_start_price": 2.623,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1796009490.3880823,
-    "tight_start_ts": 1795866990.7853556,
-    "tight_hours": 39.583222979638315
+    "tight_latest_score": 65,
+    "tight_latest_ts": 1796039186.0233536
   },
   "COLLECTUSDT": {
     "tight_start_price": 0.02882,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1796009490.679608,
-    "tight_start_ts": 1795947693.7967787,
-    "tight_hours": 17.165800785952143
+    "tight_latest_score": 68,
+    "tight_latest_ts": 1796039186.3251264
   },
   "MAGMAUSDT": {
     "tight_start_price": 0.24985,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009490.8294978,
+    "tight_latest_score": 37,
+    "tight_latest_ts": 1796066183.0406337,
     "tight_start_ts": 1795947693.9489832,
-    "tight_hours": 17.16580014295048
+    "tight_hours": 32.913636569579445
   },
   "XAGUSDT": {
     "tight_start_ts": 1785721145.1971562,
@@ -1992,10 +1986,10 @@
   },
   "ZAMAUSDT": {
     "tight_start_price": 0.06033,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1796009490.9762537,
+    "tight_latest_score": 60,
+    "tight_latest_ts": 1796066183.1885505,
     "tight_start_ts": 1795270004.004193,
-    "tight_hours": 205.41304779463343
+    "tight_hours": 221.16088454372354
   },
   "FOGOUSDT": {
     "tight_start_price": 0.001517,
@@ -2016,17 +2010,15 @@
   },
   "SKRUSDT": {
     "tight_start_price": 0.010142,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009491.6686947,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066183.905543,
     "tight_start_ts": 1795173082.7863266,
-    "tight_hours": 232.33580065780217
+    "tight_hours": 248.0836442267895
   },
   "SPACEUSDT": {
     "tight_start_price": 0.004483,
     "tight_latest_score": 35,
-    "tight_latest_ts": 1795956679.770784,
-    "tight_start_ts": 1795955179.9167278,
-    "tight_hours": 0.41662612669997745
+    "tight_latest_ts": 1795956679.770784
   },
   "FIGHTUSDT": {
     "tight_start_price": 0.003777,
@@ -2036,107 +2028,107 @@
   "TSLAUSDT": {
     "tight_start_ts": 1785721146.102609,
     "tight_start_price": 313.5,
-    "tight_hours": 2857.873810674085,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009491.8210356
+    "tight_hours": 2873.6216524351967,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066184.0513756
   },
   "BIRBUSDT": {
     "tight_start_price": 0.05378,
-    "tight_latest_score": 46,
-    "tight_latest_ts": 1796009491.9717038,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066184.1971617,
     "tight_start_ts": 1795866992.6672187,
-    "tight_hours": 39.58314013474517
+    "tight_hours": 55.33098053971926
   },
   "GWEIUSDT": {
     "tight_start_price": 0.00908,
-    "tight_latest_score": 46,
-    "tight_latest_ts": 1796009492.1874683,
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796066184.3583734,
     "tight_start_ts": 1795947695.475852,
-    "tight_hours": 17.165753226743803
+    "tight_hours": 32.91357847816414
   },
   "XPTUSDT": {
     "tight_start_ts": 1785721146.4036238,
     "tight_start_price": 1657.9,
-    "tight_hours": 2857.8738812216784,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009492.3760219
+    "tight_hours": 2873.6216967300575,
+    "tight_latest_score": 87,
+    "tight_latest_ts": 1796066184.511852
   },
   "XPDUSDT": {
     "tight_start_ts": 1785721146.5060387,
     "tight_start_price": 1302.97,
-    "tight_hours": 2857.8738929517403,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1796009492.520665
+    "tight_hours": 2873.621707946393,
+    "tight_latest_score": 74,
+    "tight_latest_ts": 1796066184.6546457
   },
   "MEGAUSDT": {
     "tight_start_price": 0.03882,
-    "tight_latest_score": 46,
-    "tight_latest_ts": 1796009492.669086,
+    "tight_latest_score": 47,
+    "tight_latest_ts": 1796066184.7982697,
     "tight_start_ts": 1795791084.430302,
-    "tight_hours": 60.66895521779855
+    "tight_hours": 76.41676887995666
   },
   "INTCUSDT": {
     "tight_start_price": 56.84,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009492.9823306,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066185.1011457,
     "tight_start_ts": 1795866993.5846062,
-    "tight_hours": 39.58316603455279
+    "tight_hours": 55.330976816548244
   },
   "HOODUSDT": {
     "tight_start_price": 64.4,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009493.1257336,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066185.2511973,
     "tight_start_ts": 1795270006.140261,
-    "tight_hours": 205.41305152018865
+    "tight_hours": 221.1608641490009
   },
   "TRIAUSDT": {
     "tight_start_price": 0.00212,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1796009493.2700856,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066185.3963885,
     "tight_start_ts": 1795975581.1285613,
-    "tight_hours": 9.420039312309688
+    "tight_hours": 25.167852174242338
   },
   "MSTRUSDT": {
     "tight_start_price": 80.56,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009493.4237103,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066185.5408537,
     "tight_start_ts": 1795866993.9014654,
-    "tight_hours": 39.58320062359174
+    "tight_hours": 55.33101094120079
   },
   "AMZNUSDT": {
     "tight_start_ts": 1785721147.1024413,
     "tight_start_price": 275.2,
-    "tight_hours": 2857.874026960797,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009493.5995002
+    "tight_hours": 2873.6218278394144,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066185.6826632
   },
   "CRCLUSDT": {
     "tight_start_price": 48.96,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009493.7503242,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066185.8327978,
     "tight_start_ts": 1795866994.2185879,
-    "tight_hours": 39.583203260103865
+    "tight_hours": 55.33100394719177
   },
   "COINUSDT": {
     "tight_start_price": 103.95,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009493.8997505,
+    "tight_latest_score": 59,
+    "tight_latest_ts": 1796066185.9751391,
     "tight_start_ts": 1795277504.6441333,
-    "tight_hours": 203.33034878253937
+    "tight_hours": 219.07814750161435
   },
   "PLTRUSDT": {
     "tight_start_price": 147.29,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009494.0482223,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066186.120336,
     "tight_start_ts": 1795270007.005652,
-    "tight_hours": 205.4130673806535
+    "tight_hours": 221.16086519002914
   },
   "OPNUSDT": {
     "tight_start_price": 0.03158,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009494.355069,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066186.2722752,
     "tight_start_ts": 1795866994.823645,
-    "tight_hours": 39.58320317327976
+    "tight_hours": 55.330957952804035
   },
   "ROBOUSDT": {
     "tight_start_price": 0.002961,
@@ -2144,30 +2136,32 @@
     "tight_latest_ts": 1795791086.1899827
   },
   "MANTRAUSDT": {
-    "tight_start_price": 0.0041,
-    "tight_latest_score": 62,
-    "tight_latest_ts": 1795185389.9096968
+    "tight_start_price": 0.001938,
+    "tight_latest_score": 74,
+    "tight_latest_ts": 1796066186.707087,
+    "tight_start_ts": 1796066186.707087,
+    "tight_hours": 0.0
   },
   "COPPERUSDT": {
     "tight_start_ts": 1785721147.7854927,
     "tight_start_price": 6.532,
-    "tight_hours": 2857.874209222396,
-    "tight_latest_score": 55,
-    "tight_latest_ts": 1796009494.9386933
+    "tight_hours": 2873.6219630873866,
+    "tight_latest_score": 67,
+    "tight_latest_ts": 1796066186.8526073
   },
   "龙虾USDT": {
     "tight_start_price": 0.01451,
-    "tight_latest_score": 36,
-    "tight_latest_ts": 1796009495.0847216,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066186.9983087,
     "tight_start_ts": 1795866995.5791981,
-    "tight_hours": 39.58319597873423
+    "tight_hours": 55.33094975292683
   },
   "EWYUSDT": {
     "tight_start_ts": 1785721147.9745774,
     "tight_start_price": 160.83,
-    "tight_hours": 2857.8742331622043,
-    "tight_latest_score": 60,
-    "tight_latest_ts": 1796009495.2139614
+    "tight_hours": 2873.621987557875,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066187.1297858
   },
   "CFGUSDT": {
     "tight_start_price": 0.05296,
@@ -2176,17 +2170,17 @@
   },
   "EDGEUSDT": {
     "tight_start_price": 0.2255,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009495.3546698,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066187.5638144,
     "tight_start_ts": 1795955183.6799328,
-    "tight_hours": 15.08657631582684
+    "tight_hours": 30.8344121893247
   },
   "METAUSDT": {
     "tight_start_ts": 1785721148.271856,
     "tight_start_price": 563.64,
-    "tight_hours": 2857.8742291006115,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1796009495.4966183
+    "tight_hours": 2873.6220644931,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066187.7040312
   },
   "NVDAUSDT": {
     "tight_start_ts": 1785721148.368085,
@@ -2198,121 +2192,121 @@
   "GOOGLUSDT": {
     "tight_start_ts": 1785721148.4649603,
     "tight_start_price": 359.43,
-    "tight_hours": 2857.874215786722,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009495.6417925
+    "tight_hours": 2873.622050546474,
+    "tight_latest_score": -999,
+    "tight_latest_ts": 1796066187.8469276
   },
   "BSBUSDT": {
     "tight_start_price": 0.06693,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009495.7840295,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066187.9823694,
     "tight_start_ts": 1795947699.8172083,
-    "tight_hours": 17.16554633922047
+    "tight_hours": 32.913379211425784
   },
   "XAUTUSDT": {
     "tight_start_ts": 1785721148.6645262,
     "tight_start_price": 4040.33,
-    "tight_hours": 2857.8742410380974,
-    "tight_latest_score": 48,
-    "tight_latest_ts": 1796009495.9322634
+    "tight_hours": 2873.6220756875146,
+    "tight_latest_score": 63,
+    "tight_latest_ts": 1796066188.1370013
   },
   "BASEDUSDT": {
     "tight_start_price": 0.0375,
-    "tight_latest_score": 53,
-    "tight_latest_ts": 1796009496.077896,
+    "tight_latest_score": 55,
+    "tight_latest_ts": 1796039191.9729786,
     "tight_start_ts": 1795791087.6464634,
-    "tight_hours": 60.669008731312225
+    "tight_hours": 68.91786847644381
   },
   "BZUSDT": {
     "tight_start_ts": 1785721148.8587961,
     "tight_start_price": 83.74,
-    "tight_hours": 2857.874308514992,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1796009496.36945
+    "tight_hours": 2873.62210882677,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066188.4505725
   },
   "NATGASUSDT": {
     "tight_start_ts": 1785721148.9552479,
     "tight_start_price": 2.767,
-    "tight_hours": 2857.8743274188705,
-    "tight_latest_score": 46,
-    "tight_latest_ts": 1796009496.5339558
+    "tight_hours": 2873.62212070028,
+    "tight_latest_score": 70,
+    "tight_latest_ts": 1796066188.589769
   },
   "PRLUSDT": {
     "tight_start_price": 0.06348,
-    "tight_latest_score": 51,
-    "tight_latest_ts": 1796009496.685633,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066188.733841,
     "tight_start_ts": 1795955185.3937874,
-    "tight_hours": 15.08646995710002
+    "tight_hours": 30.83426112598843
   },
   "QQQUSDT": {
     "tight_start_ts": 1785721149.1424072,
     "tight_start_price": 693.25,
-    "tight_hours": 2857.874359272917,
+    "tight_hours": 2866.1232368179826,
     "tight_latest_score": 40,
-    "tight_latest_ts": 1796009496.8357897
+    "tight_latest_ts": 1796039192.794952
   },
   "SPYUSDT": {
     "tight_start_ts": 1785721149.2369118,
     "tight_start_price": 750.89,
-    "tight_hours": 2857.87437339637,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009496.9811387
+    "tight_hours": 2873.6221505516105,
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796066188.9788976
   },
   "AAPLUSDT": {
     "tight_start_ts": 1785721149.3308983,
     "tight_start_price": 308.61,
-    "tight_hours": 2857.8743876696294,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1796009497.126509
+    "tight_hours": 2873.622189937234,
+    "tight_latest_score": 62,
+    "tight_latest_ts": 1796066189.2146723
   },
   "TSMUSDT": {
     "tight_start_price": 329.54,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009497.2719893,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066189.3665142,
     "tight_start_ts": 1795270010.6309636,
-    "tight_hours": 205.4129558404949
+    "tight_hours": 221.16075987517834
   },
   "MUUSDT": {
     "tight_start_price": 645.9,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009497.413764,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796039193.391035,
     "tight_start_ts": 1795947702.8915844,
-    "tight_hours": 17.165145049889883
+    "tight_hours": 25.41402762518989
   },
   "GENIUSUSDT": {
     "tight_start_price": 0.3173,
-    "tight_latest_score": 52,
-    "tight_latest_ts": 1796009497.5556366,
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796066189.5140967,
     "tight_start_ts": 1787547476.74579,
-    "tight_hours": 2350.561336068511
+    "tight_hours": 2366.3091023074257
   },
   "CHIPUSDT": {
     "tight_start_price": 0.02708,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009497.7010875,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066189.6601207,
     "tight_start_ts": 1795866998.1800623,
-    "tight_hours": 39.58320028477245
+    "tight_hours": 55.330966682897675
   },
   "MSFTUSDT": {
     "tight_start_ts": 1785721149.8173914,
     "tight_start_price": 469.92,
-    "tight_hours": 2857.8744536980657,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009497.8507044
+    "tight_hours": 2873.6222186485925,
+    "tight_latest_score": 82,
+    "tight_latest_ts": 1796066189.8045263
   },
   "AVGOUSDT": {
     "tight_start_price": 315.36,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1796009498.0164661,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066189.943498,
     "tight_start_ts": 1795317110.734707,
-    "tight_hours": 192.32980048861768
+    "tight_hours": 208.07755799743865
   },
   "BABAUSDT": {
     "tight_start_ts": 1785721150.0091343,
     "tight_start_price": 127.52,
-    "tight_hours": 2857.8744889068603,
-    "tight_latest_score": 46,
-    "tight_latest_ts": 1796009498.169199
+    "tight_hours": 2873.6222433112066,
+    "tight_latest_score": 66,
+    "tight_latest_ts": 1796066190.0850546
   },
   "OPGUSDT": {
     "tight_start_price": 0.1805,
@@ -2321,52 +2315,48 @@
   },
   "AIGENSYNUSDT": {
     "tight_start_price": 0.01447,
-    "tight_latest_score": 64,
-    "tight_latest_ts": 1796009498.4626806,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066190.3921027,
     "tight_start_ts": 1795955187.740927,
-    "tight_hours": 15.08631159822146
+    "tight_hours": 30.834069771038163
   },
   "AMDUSDT": {
     "tight_start_price": 423.27,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009498.622389,
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796066190.5411005,
     "tight_start_ts": 1795866999.1102314,
-    "tight_hours": 39.58319782157739
+    "tight_hours": 55.330953019195135
   },
   "QCOMUSDT": {
     "tight_start_ts": 1785721150.4162123,
     "tight_start_price": 148.95,
-    "tight_hours": 2857.8745424702433,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1796009498.7691052
+    "tight_hours": 2873.6222973735466,
+    "tight_latest_score": 66,
+    "tight_latest_ts": 1796066190.686757
   },
   "BILLUSDT": {
     "tight_start_price": 0.003935,
     "tight_latest_score": 41,
-    "tight_latest_ts": 1796009499.0606163,
-    "tight_start_ts": 1795791090.2329192,
-    "tight_hours": 60.66911880473296
+    "tight_latest_ts": 1796009499.0606163
   },
   "PHAROSUSDT": {
     "tight_start_price": 0.6674,
-    "tight_latest_score": 69,
-    "tight_latest_ts": 1796009499.2189288,
-    "tight_start_ts": 1795791090.3769605,
-    "tight_hours": 60.669122768971654
+    "tight_latest_score": 64,
+    "tight_latest_ts": 1796039195.0740254
   },
   "LITEUSDT": {
     "tight_start_price": 512.19,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009499.5359209,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066191.4097447,
     "tight_start_ts": 1795867000.0283275,
-    "tight_hours": 39.58319655372037
+    "tight_hours": 55.330939282576246
   },
   "ORCLUSDT": {
     "tight_start_price": 103.69,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009499.6813846,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066191.557919,
     "tight_start_ts": 1795270013.6258516,
-    "tight_hours": 205.4127932035923
+    "tight_hours": 221.16053668538729
   },
   "SOXLUSDT": {
     "tight_start_price": 118.88,
@@ -2375,134 +2365,134 @@
   },
   "MRVLUSDT": {
     "tight_start_price": 140.41,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009499.9738398,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066191.705325,
     "tight_start_ts": 1795867000.3317325,
-    "tight_hours": 39.58323391868009
+    "tight_hours": 55.33093710899353
   },
   "CRWVUSDT": {
     "tight_start_price": 43.53,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009500.1215851,
+    "tight_latest_score": 68,
+    "tight_latest_ts": 1796066191.859118,
     "tight_start_ts": 1795867000.48113,
-    "tight_hours": 39.58323345979055
+    "tight_hours": 55.33093833002779
   },
   "DRAMUSDT": {
     "tight_start_price": 37.47,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009500.2657144,
+    "tight_latest_score": 63,
+    "tight_latest_ts": 1796066192.5430164,
     "tight_start_ts": 1795867000.980038,
-    "tight_hours": 39.58313491013315
+    "tight_hours": 55.33098971625169
   },
   "RKLBUSDT": {
     "tight_start_price": 50.51,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1796009500.4085178,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066192.685226,
     "tight_start_ts": 1795867001.1303623,
-    "tight_hours": 39.58313282099035
+    "tight_hours": 55.33098746213648
   },
   "CBRSUSDT": {
     "tight_start_price": 92.97,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009500.552871,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066192.825043,
     "tight_start_ts": 1795867001.2869422,
-    "tight_hours": 39.58312942465147
+    "tight_hours": 55.330982805755404
   },
   "SPCXUSDT": {
     "tight_start_ts": 1785721151.4929166,
     "tight_start_price": 108.74,
-    "tight_hours": 2857.874781631099,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1796009500.7067885
+    "tight_hours": 2866.1236369156177,
+    "tight_latest_score": 60,
+    "tight_latest_ts": 1796039196.5858128
   },
   "OPENAIUSDT": {
     "tight_start_price": 1175.16,
-    "tight_latest_score": 56,
-    "tight_latest_ts": 1796009500.855011,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066192.967572,
     "tight_start_ts": 1795277511.6409638,
-    "tight_hours": 203.33033723533154
+    "tight_hours": 219.07814628005028
   },
   "NBISUSDT": {
     "tight_start_price": 88.79,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1796009500.997406,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066193.11147,
     "tight_start_ts": 1795867001.5954978,
-    "tight_hours": 39.5831671967109
+    "tight_hours": 55.33097665892707
   },
   "WDCUSDT": {
     "tight_start_price": 291.74,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009501.1423087,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066193.2570155,
     "tight_start_ts": 1795867001.748064,
-    "tight_hours": 39.58316506796413
+    "tight_hours": 55.33097470872932
   },
   "ARMUSDT": {
     "tight_start_price": 170.64,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009501.2921336,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066193.4244015,
     "tight_start_ts": 1795867001.8975978,
-    "tight_hours": 39.58316514882777
+    "tight_hours": 55.33097966770331
   },
   "BEUSDT": {
     "tight_start_price": 162.08,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009501.4318435,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066193.584817,
     "tight_start_ts": 1795867002.0844848,
-    "tight_hours": 39.583152044084336
+    "tight_hours": 55.330972314476966
   },
   "SLXUSDT": {
-    "tight_start_price": 0.0299,
-    "tight_latest_score": 66,
-    "tight_latest_ts": 1795317114.5484571
+    "tight_start_price": 0.02946,
+    "tight_latest_score": 82,
+    "tight_latest_ts": 1796066194.037355,
+    "tight_start_ts": 1796066194.037355,
+    "tight_hours": 0.0
   },
   "NOKUSDT": {
     "tight_start_ts": 1785721152.1825333,
     "tight_start_price": 9.25,
-    "tight_hours": 2857.8749130607976,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009501.8695521
+    "tight_hours": 2873.6228567447265,
+    "tight_latest_score": 43,
+    "tight_latest_ts": 1796066194.4668143
   },
   "SAMSUNGUSDT": {
     "tight_start_price": 128.05,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009502.3701148,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066194.8954387,
     "tight_start_ts": 1795277513.9889855,
-    "tight_hours": 203.33010586924024
+    "tight_hours": 219.0780295703146
   },
   "HYUNDAIUSDT": {
     "tight_start_price": 300.62,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1796009502.5168393,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066195.0379438,
     "tight_start_ts": 1787147057.6635487,
-    "tight_hours": 2461.790237025155
+    "tight_hours": 2477.5381595542035
   },
   "DELLUSDT": {
     "tight_start_price": 313.81,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009502.6606412,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066195.177691,
     "tight_start_ts": 1795867003.4715068,
-    "tight_hours": 39.5831080928776
+    "tight_hours": 55.33102949559689
   },
   "IBMUSDT": {
     "tight_start_ts": 1785721152.661113,
     "tight_start_price": 225.23,
-    "tight_hours": 2857.8750394703943,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009502.8032064
+    "tight_hours": 2873.6229607027767,
+    "tight_latest_score": 64,
+    "tight_latest_ts": 1796066195.319643
   },
   "NOWUSDT": {
     "tight_start_ts": 1785721152.7644627,
     "tight_start_price": 112.76,
-    "tight_hours": 2844.871879886389,
-    "tight_latest_score": 46,
-    "tight_latest_ts": 1795962691.5320537
+    "tight_hours": 2873.6229758974578,
+    "tight_latest_score": 41,
+    "tight_latest_ts": 1796066195.4776936
   },
   "IRENUSDT": {
     "tight_start_price": 13.71,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009502.9565325,
-    "tight_start_ts": 1795867003.9192154,
-    "tight_hours": 39.58306592139933
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796039199.0337958
   },
   "ZESTUSDT": {
     "tight_start_price": 0.11549,
@@ -2520,31 +2510,31 @@
   },
   "AMATUSDT": {
     "tight_start_price": 313.44,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009503.2561836,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066196.244255,
     "tight_start_ts": 1795277516.6595392,
-    "tight_hours": 203.32961017900044
+    "tight_hours": 219.07766242106754
   },
   "AAOIUSDT": {
     "tight_start_price": 40.82,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009503.6952128,
+    "tight_latest_score": 65,
+    "tight_latest_ts": 1796066197.2207654,
     "tight_start_ts": 1795867004.8619702,
-    "tight_hours": 39.58300923407078
+    "tight_hours": 55.33121077643501
   },
   "AXTIUSDT": {
     "tight_start_price": 35.87,
     "tight_latest_score": 45,
-    "tight_latest_ts": 1796009503.9861698,
+    "tight_latest_ts": 1796066197.7678907,
     "tight_start_ts": 1795867005.1610649,
-    "tight_hours": 39.58300697359774
+    "tight_hours": 55.331279673841266
   },
   "UVXYUSDT": {
     "tight_start_price": 23.17,
-    "tight_latest_score": 74,
-    "tight_latest_ts": 1796009505.006655,
+    "tight_latest_score": 67,
+    "tight_latest_ts": 1796066199.3754003,
     "tight_start_ts": 1795867006.556123,
-    "tight_hours": 39.58290292554432
+    "tight_hours": 55.33133868813515
   },
   "ADBEUSDT": {
     "tight_start_ts": 1785721153.5593596,
@@ -2555,24 +2545,22 @@
   },
   "GLWUSDT": {
     "tight_start_price": 96.52,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009505.1564205,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066199.6273437,
     "tight_start_ts": 1795277519.926199,
-    "tight_hours": 203.3292306170861
+    "tight_hours": 219.07769476241535
   },
   "STXXUSDT": {
     "tight_start_price": 505.02,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009505.303485,
+    "tight_latest_score": -999,
+    "tight_latest_ts": 1796066199.8902373,
     "tight_start_ts": 1795867006.8723917,
-    "tight_hours": 39.582897525893316
+    "tight_hours": 55.33139384600851
   },
   "REUSDT": {
     "tight_start_price": 0.2102,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009505.6105494,
-    "tight_start_ts": 1795791096.8110821,
-    "tight_hours": 60.66911096314589
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796022697.1635072
   },
   "KORUUSDT": {
     "tight_start_price": 6.114,
@@ -2588,24 +2576,24 @@
   },
   "MVLLUSDT": {
     "tight_start_price": 7.953,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009507.3150842,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066202.7700615,
     "tight_start_ts": 1795955193.6093128,
-    "tight_hours": 15.087140492068396
+    "tight_hours": 30.8358779857556
   },
   "TQQQUSDT": {
     "tight_start_price": 47.99,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009507.8423116,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066203.0205877,
     "tight_start_ts": 1795867008.7374105,
-    "tight_hours": 39.58308469474316
+    "tight_hours": 55.331745326982606
   },
   "SQQQUSDT": {
     "tight_start_price": 46.59,
-    "tight_latest_score": 72,
-    "tight_latest_ts": 1796009508.109324,
+    "tight_latest_score": 85,
+    "tight_latest_ts": 1796066203.258558,
     "tight_start_ts": 1795867008.8885622,
-    "tight_hours": 39.583116878271106
+    "tight_hours": 55.33176944328679
   },
   "OUSDT": {
     "tight_start_price": 0.6785,
@@ -2614,38 +2602,38 @@
   },
   "GRAMUSDT": {
     "tight_start_price": 0.98,
-    "tight_latest_score": 36,
-    "tight_latest_ts": 1796009508.7108343,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066203.6093931,
     "tight_start_ts": 1795791098.270347,
-    "tight_hours": 60.669566801985106
+    "tight_hours": 76.4181497350004
   },
   "INTWUSDT": {
     "tight_start_price": 5.136,
-    "tight_latest_score": 25,
-    "tight_latest_ts": 1796009510.8356035,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066205.1582623,
     "tight_start_ts": 1795867010.1425598,
-    "tight_hours": 39.58352584547467
+    "tight_hours": 55.331948806246125
   },
   "SNOWUSDT": {
     "tight_start_price": 276.35,
-    "tight_latest_score": 53,
-    "tight_latest_ts": 1796009511.5859303,
+    "tight_latest_score": 25,
+    "tight_latest_ts": 1796066205.8811088,
     "tight_start_ts": 1795867010.7527783,
-    "tight_hours": 39.58356476445993
+    "tight_hours": 55.33198009179698
   },
   "SKHYUSDT": {
     "tight_start_price": 118.77,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009511.8885605,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796022700.6616006,
     "tight_start_ts": 1795867011.0534716,
-    "tight_hours": 39.58356530249119
+    "tight_hours": 43.247113369173476
   },
   "MUUUSDT": {
     "tight_start_price": 10.75,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009512.0384345,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796039205.6397252,
     "tight_start_ts": 1795947713.8204541,
-    "tight_hours": 17.16617166121801
+    "tight_hours": 25.41439424196879
   },
   "SOXSUSDT": {
     "tight_start_price": 50.87,
@@ -2656,24 +2644,24 @@
   },
   "MINIMAXUSDT": {
     "tight_start_price": 46.57,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009512.2415495,
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796066206.6472602,
     "tight_start_ts": 1788631888.9583478,
-    "tight_hours": 2049.3398008893596
+    "tight_hours": 2065.0882469201088
   },
   "ZHIPUUSDT": {
     "tight_start_price": 45.5,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009512.4001553,
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796066206.9214668,
     "tight_start_ts": 1795947714.2883,
-    "tight_hours": 17.166142182019023
+    "tight_hours": 32.914620324108334
   },
   "HK1810USDT": {
     "tight_start_ts": 1785721155.3740997,
     "tight_start_price": 27.95,
-    "tight_hours": 2857.8770342216226,
-    "tight_latest_score": 72,
-    "tight_latest_ts": 1796009512.6972976
+    "tight_hours": 2873.625524588426,
+    "tight_latest_score": 93,
+    "tight_latest_ts": 1796066207.262618
   },
   "GRVTUSDT": {
     "tight_start_price": 0.1535,
@@ -2682,24 +2670,24 @@
   },
   "CELOUSDT": {
     "tight_start_price": 0.05474,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009444.581123,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066139.6841075,
     "tight_start_ts": 1795277442.4260113,
-    "tight_hours": 203.33393197549714
+    "tight_hours": 219.08257169339393
   },
   "USDCUSDT": {
     "tight_start_ts": 1785728313.6616857,
     "tight_start_price": 1.000558,
-    "tight_hours": 2855.870896639228,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009448.889587
+    "tight_hours": 2871.6200656871,
+    "tight_latest_score": 62,
+    "tight_latest_ts": 1796066145.8981593
   },
   "DEXEUSDT": {
     "tight_start_price": 1.119,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009464.3709376,
+    "tight_latest_score": 30,
+    "tight_latest_ts": 1796066160.5828066,
     "tight_start_ts": 1795269977.1431887,
-    "tight_hours": 205.4131188191308
+    "tight_hours": 221.16206656052006
   },
   "SWARMSUSDT": {
     "tight_start_price": 0.005278,
@@ -2708,10 +2696,10 @@
   },
   "AWEUSDT": {
     "tight_start_price": 0.06462,
-    "tight_latest_score": 46,
-    "tight_latest_ts": 1796009475.381991,
+    "tight_latest_score": 41,
+    "tight_latest_ts": 1796032274.7386143,
     "tight_start_ts": 1787227755.3698487,
-    "tight_hours": 2439.3666700394947
+    "tight_hours": 2445.6998246571093
   },
   "BULLAUSDT": {
     "tight_start_price": 0.016524,
@@ -2730,24 +2718,24 @@
   },
   "NOMUSDT": {
     "tight_start_price": 0.001142,
-    "tight_latest_score": 57,
-    "tight_latest_ts": 1796009484.2910388,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066177.2917686,
     "tight_start_ts": 1795989077.1766307,
-    "tight_hours": 5.668642891115613
+    "tight_hours": 21.416698649393187
   },
   "TRUTHUSDT": {
     "tight_start_ts": 1785728331.5052283,
     "tight_start_price": 0.012886,
-    "tight_hours": 2855.875821863744,
-    "tight_latest_score": 52,
-    "tight_latest_ts": 1796009484.4639378
+    "tight_hours": 2871.6238693080345,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066177.4347372
   },
   "KGENUSDT": {
     "tight_start_price": 0.08103,
-    "tight_latest_score": 51,
-    "tight_latest_ts": 1796009484.7556496,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066177.7206192,
     "tight_start_ts": 1795947688.2541206,
-    "tight_hours": 17.165694869160653
+    "tight_hours": 32.913740694059264
   },
   "EULUSDT": {
     "tight_start_price": 0.6557,
@@ -2756,17 +2744,17 @@
   },
   "WETUSDT": {
     "tight_start_price": 0.06827,
-    "tight_latest_score": 51,
-    "tight_latest_ts": 1795280809.8970075,
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796066181.4482656,
     "tight_start_ts": 1787547468.1899858,
-    "tight_hours": 2148.150474172698
+    "tight_hours": 2366.3092384110555
   },
   "COHRUSDT": {
     "tight_start_price": 225.9,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009501.5745203,
+    "tight_latest_score": 43,
+    "tight_latest_ts": 1796066193.7370853,
     "tight_start_ts": 1795867002.2684822,
-    "tight_hours": 39.58314056615035
+    "tight_hours": 55.330963500870595
   },
   "EBAYUSDT": {
     "tight_start_ts": 1785728343.327307,
@@ -2778,16 +2766,16 @@
   "KSTRUSDT": {
     "tight_start_ts": 1785728344.6106215,
     "tight_start_price": 22.87,
-    "tight_hours": 2855.8792987053926,
-    "tight_latest_score": 55,
-    "tight_latest_ts": 1796009510.0859609
+    "tight_hours": 2871.62774301264,
+    "tight_latest_score": 71,
+    "tight_latest_ts": 1796066204.485467
   },
   "THETAUSDT": {
     "tight_start_price": 0.185,
-    "tight_latest_score": 49,
-    "tight_latest_ts": 1796009438.4302356,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066131.9151032,
     "tight_start_ts": 1787547410.7697632,
-    "tight_hours": 2350.563239020109
+    "tight_hours": 2366.3114292611017
   },
   "API3USDT": {
     "tight_start_price": 0.1682,
@@ -2811,10 +2799,10 @@
   },
   "PIXELUSDT": {
     "tight_start_price": 0.002932,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009455.7500362,
+    "tight_latest_score": 47,
+    "tight_latest_ts": 1796066152.5052288,
     "tight_start_ts": 1795791049.9967782,
-    "tight_hours": 60.66826479388608
+    "tight_hours": 76.41736345847448
   },
   "BANANAUSDT": {
     "tight_start_price": 3.945,
@@ -2824,10 +2812,8 @@
   "ACXUSDT": {},
   "ZORAUSDT": {
     "tight_start_price": 0.004757,
-    "tight_latest_score": 36,
-    "tight_latest_ts": 1796009478.3865519,
-    "tight_start_ts": 1795173070.3445358,
-    "tight_hours": 232.3355672266748
+    "tight_latest_score": 93,
+    "tight_latest_ts": 1796039170.3641326
   },
   "ELSAUSDT": {
     "tight_start_price": 0.05913,
@@ -2836,10 +2822,10 @@
   },
   "ALABUSDT": {
     "tight_start_price": 204.53,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1796009506.0713167,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066201.2007535,
     "tight_start_ts": 1795867007.64741,
-    "tight_hours": 39.58289552966754
+    "tight_hours": 55.33154259542624
   },
   "ZRXUSDT": {
     "tight_start_price": 0.0948,
@@ -2855,10 +2841,10 @@
   },
   "LQTYUSDT": {
     "tight_start_price": 0.2087,
-    "tight_latest_score": 53,
-    "tight_latest_ts": 1796009448.7426503,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066145.6156037,
     "tight_start_ts": 1787460748.3914976,
-    "tight_hours": 2374.638986431294
+    "tight_hours": 2390.3881178072425
   },
   "EPICUSDT": {
     "tight_start_price": 0.3409,
@@ -2882,9 +2868,7 @@
   "UAIUSDT": {
     "tight_start_price": 0.02794,
     "tight_latest_score": 41,
-    "tight_latest_ts": 1796009487.4625995,
-    "tight_start_ts": 1795791080.0174348,
-    "tight_hours": 60.668734767966804
+    "tight_latest_ts": 1796009487.4625995
   },
   "ANTHROPICUSDT": {
     "tight_start_ts": 1785735542.5317533,
@@ -2895,10 +2879,10 @@
   },
   "BMNRUSDT": {
     "tight_start_price": 13.67,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009504.86511,
+    "tight_latest_score": 60,
+    "tight_latest_ts": 1796066199.1236424,
     "tight_start_ts": 1795867006.403496,
-    "tight_hours": 39.58290600385931
+    "tight_hours": 55.33131115178267
   },
   "WOOUSDT": {
     "tight_start_price": 0.00887,
@@ -2913,73 +2897,73 @@
     "tight_latest_ts": 1787190579.9243295
   },
   "CVCUSDT": {
-    "tight_start_price": 0.01903,
-    "tight_latest_score": -999,
-    "tight_latest_ts": 1795791068.6506317
+    "tight_start_price": 0.01624,
+    "tight_latest_score": 65,
+    "tight_latest_ts": 1796066168.0447862,
+    "tight_start_ts": 1796066168.0447862,
+    "tight_hours": 0.0
   },
   "HOMEUSDT": {
     "tight_start_price": 0.004052,
-    "tight_latest_score": 36,
-    "tight_latest_ts": 1796009476.439866,
+    "tight_latest_score": 30,
+    "tight_latest_ts": 1796066169.0654953,
     "tight_start_ts": 1795269988.21126,
-    "tight_hours": 205.413396834996
+    "tight_hours": 221.16134839865896
   },
   "SPKUSDT": {
     "tight_start_price": 0.01182,
-    "tight_latest_score": 67,
-    "tight_latest_ts": 1796009476.879518,
+    "tight_latest_score": 75,
+    "tight_latest_ts": 1796066169.4901206,
     "tight_start_ts": 1795947681.5877776,
-    "tight_hours": 17.165358816782632
+    "tight_hours": 32.91330620639854
   },
   "ESPUSDT": {
     "tight_start_price": 0.08845,
-    "tight_latest_score": 103,
-    "tight_latest_ts": 1796009494.198125,
-    "tight_start_ts": 1787547473.0376825,
-    "tight_hours": 2350.5614334562088
+    "tight_latest_score": 100,
+    "tight_latest_ts": 1796022685.3126469
   },
   "ASMLUSDT": {
     "tight_start_ts": 1785742619.8312542,
     "tight_start_price": 1651.54,
-    "tight_hours": 2851.912674179872,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1796009505.4583018
+    "tight_hours": 2867.6611962342263,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796066200.1376975
   },
   "HK0700USDT": {
     "tight_start_ts": 1785742621.621686,
     "tight_start_price": 489.74,
-    "tight_hours": 2851.9141464130084,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009512.5487728
+    "tight_hours": 2867.662637845278,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066207.117929
   },
   "GIGADEVUSDT": {
     "tight_start_price": 27.28,
-    "tight_latest_score": 48,
-    "tight_latest_ts": 1796009514.1899903,
+    "tight_latest_score": -999,
+    "tight_latest_ts": 1796066208.2718422,
     "tight_start_ts": 1795317121.8803558,
-    "tight_hours": 192.33119712067975
+    "tight_hours": 208.07955319066843
   },
   "PHAUSDT": {
     "tight_start_price": 0.02873,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009464.6398723,
+    "tight_latest_score": 59,
+    "tight_latest_ts": 1796066160.723542,
     "tight_start_ts": 1795277474.8219085,
-    "tight_hours": 203.33050498995516
+    "tight_hours": 219.07941712041696
   },
   "VICUSDT": {},
   "EWJUSDT": {
     "tight_start_ts": 1785749808.8771758,
     "tight_start_price": 93.03,
-    "tight_hours": 2647.502449724939,
-    "tight_latest_score": 70,
-    "tight_latest_ts": 1795280817.6961856
+    "tight_hours": 2865.6607047643265,
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796066187.4143274
   },
   "ENJUSDT": {
     "tight_start_price": 0.01786,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009440.9657705,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796022633.1690488,
     "tight_start_ts": 1795269939.925765,
-    "tight_hours": 205.41695555706818
+    "tight_hours": 209.08145646770797
   },
   "CHRUSDT": {
     "tight_start_price": 0.01257,
@@ -2991,23 +2975,19 @@
   "TRUSTUSDT": {
     "tight_start_price": 0.04959,
     "tight_latest_score": 45,
-    "tight_latest_ts": 1796009487.310944,
-    "tight_start_ts": 1795317100.261774,
-    "tight_hours": 192.32973588056035
+    "tight_latest_ts": 1796039183.4258347
   },
   "POWERUSDT": {
     "tight_start_price": 0.05432,
     "tight_latest_score": 35,
-    "tight_latest_ts": 1796009489.3475423,
-    "tight_start_ts": 1795998097.221426,
-    "tight_hours": 3.1644794767432742
+    "tight_latest_ts": 1796009489.3475423
   },
   "BREVUSDT": {
     "tight_start_price": 0.05849,
-    "tight_latest_score": 52,
-    "tight_latest_ts": 1796009490.5326784,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066182.7506566,
     "tight_start_ts": 1795791082.4656916,
-    "tight_hours": 60.66890749633312
+    "tight_hours": 76.41674582362175
   },
   "FRAXUSDT": {
     "tight_start_price": 0.3158,
@@ -3018,17 +2998,17 @@
   },
   "我踏马来了USDT": {
     "tight_start_price": 0.006497,
-    "tight_latest_score": 36,
-    "tight_latest_ts": 1796009491.4899893,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066183.6397681,
     "tight_start_ts": 1795317103.8339603,
-    "tight_hours": 192.3299044524961
+    "tight_hours": 208.07772383550804
   },
   "USARUSDT": {
     "tight_start_price": 6.652,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009498.9158113,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066190.8315852,
     "tight_start_ts": 1795866999.4299934,
-    "tight_hours": 39.58319050497479
+    "tight_hours": 55.33094488660495
   },
   "QNTXUSDT": {
     "tight_start_price": 28.8,
@@ -3044,10 +3024,10 @@
   },
   "CRDOUSDT": {
     "tight_start_price": 115.19,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009503.5522146,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066196.9721608,
     "tight_start_ts": 1795867004.7079468,
-    "tight_hours": 39.58301229662366
+    "tight_hours": 55.33118450389968
   },
   "GMEUSDT": {
     "tight_start_price": 19.23,
@@ -3071,23 +3051,25 @@
     "tight_hours": 4.161326263546943
   },
   "DOGSUSDT": {
-    "tight_start_price": 4.227e-05,
-    "tight_latest_score": 77,
-    "tight_latest_ts": 1795194362.0845814
+    "tight_start_price": 2.36e-05,
+    "tight_latest_score": 59,
+    "tight_latest_ts": 1796066155.9290884,
+    "tight_start_ts": 1796032261.984709,
+    "tight_hours": 9.4149845498138
   },
   "GOATUSDT": {
     "tight_start_price": 0.01062,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009459.727312,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796066157.0821805,
     "tight_start_ts": 1795269970.1709914,
-    "tight_hours": 205.4137656446298
+    "tight_hours": 221.16303088585536
   },
   "BANUSDT": {
     "tight_start_price": 0.04903,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009460.9157956,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796066157.935409,
     "tight_start_ts": 1795955153.1116557,
-    "tight_hours": 15.085501149959034
+    "tight_hours": 30.83467326482137
   },
   "1000CHEEMSUSDT": {
     "tight_start_price": 0.0005609,
@@ -3110,38 +3092,38 @@
   },
   "FLUIDUSDT": {
     "tight_start_price": 1.653,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009483.3452861,
+    "tight_latest_score": -999,
+    "tight_latest_ts": 1796066176.4057324,
     "tight_start_ts": 1795269996.4856458,
-    "tight_hours": 205.41301656676663
+    "tight_hours": 221.16108891295062
   },
   "FLNCUSDT": {
     "tight_start_price": 3.611,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1795867000.8274548,
+    "tight_latest_score": 61,
+    "tight_latest_ts": 1796066192.399437,
     "tight_start_ts": 1795277511.0650136,
-    "tight_hours": 163.7471562336551
+    "tight_hours": 219.07814845091767
   },
   "LLYUSDT": {
     "tight_start_ts": 1785764344.88769,
     "tight_start_price": 1138.23,
-    "tight_hours": 2806.2937997631234,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1795867002.5668373
+    "tight_hours": 2861.62480468452,
+    "tight_latest_score": 64,
+    "tight_latest_ts": 1796066194.1845543
   },
   "ASTSUSDT": {
     "tight_start_price": 26.69,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009502.2222462,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066194.753494,
     "tight_start_ts": 1795867003.0210521,
-    "tight_hours": 39.58311144279109
+    "tight_hours": 55.33103678941727
   },
   "C98USDT": {
     "tight_start_price": 0.00851,
-    "tight_latest_score": 46,
-    "tight_latest_ts": 1796009444.139076,
+    "tight_latest_score": 55,
+    "tight_latest_ts": 1796066138.8925517,
     "tight_start_ts": 1795989040.379752,
-    "tight_hours": 5.667710923353831
+    "tight_hours": 21.416253555483287
   },
   "SPELLUSDT": {
     "tight_start_price": 8.65e-05,
@@ -3152,31 +3134,31 @@
   },
   "GASUSDT": {
     "tight_start_price": 1.3,
-    "tight_latest_score": 42,
-    "tight_latest_ts": 1795866950.2537274,
+    "tight_latest_score": 63,
+    "tight_latest_ts": 1796066148.996927,
     "tight_start_ts": 1787991749.8977685,
-    "tight_hours": 2187.5556544330384
+    "tight_hours": 2242.8886386551458
   },
   "LSKUSDT": {
     "tight_start_price": 0.1376,
-    "tight_latest_score": 63,
-    "tight_latest_ts": 1796009455.3078263,
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796066151.8949978,
     "tight_start_ts": 1795269962.252942,
-    "tight_hours": 205.41473746783203
+    "tight_hours": 221.1637894599305
   },
   "RAREUSDT": {
     "tight_start_price": 0.01057,
-    "tight_latest_score": 73,
-    "tight_latest_ts": 1796009458.237204,
+    "tight_latest_score": 54,
+    "tight_latest_ts": 1796066155.3631055,
     "tight_start_ts": 1795975550.8829384,
-    "tight_hours": 9.41870951824718
+    "tight_hours": 25.167911157541806
   },
   "KOMAUSDT": {
     "tight_start_price": 0.012831,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009462.1547315,
+    "tight_latest_score": 37,
+    "tight_latest_ts": 1796066159.268722,
     "tight_start_ts": 1795791059.3158214,
-    "tight_hours": 60.66745525280635
+    "tight_hours": 76.41665358351337
   },
   "CGPTUSDT": {
     "tight_start_price": 0.02069,
@@ -3185,22 +3167,22 @@
   },
   "COOKIEUSDT": {
     "tight_start_price": 0.00759,
-    "tight_latest_score": 51,
-    "tight_latest_ts": 1796009465.412118,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796066161.3093283,
     "tight_start_ts": 1795975558.3210866,
-    "tight_hours": 9.418636397586928
+    "tight_hours": 25.167496733797922
   },
   "LAYERUSDT": {
-    "tight_start_price": 0.04263,
-    "tight_latest_score": 81,
-    "tight_latest_ts": 1795866966.1685948
+    "tight_start_price": 0.04219,
+    "tight_latest_score": 57,
+    "tight_latest_ts": 1796066163.1428254,
+    "tight_start_ts": 1796022661.8151796,
+    "tight_hours": 12.083702123827404
   },
   "SHELLUSDT": {
     "tight_start_price": 0.02604,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009470.237929,
-    "tight_start_ts": 1795176364.6785736,
-    "tight_hours": 231.4182109320826
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796039162.4575553
   },
   "PROMPTUSDT": {
     "tight_start_price": 0.02416,
@@ -3218,45 +3200,45 @@
   },
   "STARUSDT": {
     "tight_start_price": 0.02807,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009499.381541,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796066191.254637,
     "tight_start_ts": 1795866999.8677285,
-    "tight_hours": 39.58319828126166
+    "tight_hours": 55.33094080792533
   },
   "BBXUSDT": {
     "tight_start_ts": 1785771546.1084402,
     "tight_start_price": 8.52,
-    "tight_hours": 2804.293501803941,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1795867002.7149343
+    "tight_hours": 2859.624505729675,
+    "tight_latest_score": 30,
+    "tight_latest_ts": 1796066194.329067
   },
   "NFLXUSDT": {
     "tight_start_ts": 1785771547.7889833,
     "tight_start_price": 73.3,
-    "tight_hours": 2843.876761000024,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009504.1285834
+    "tight_hours": 2859.62507305887,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066198.0519953
   },
   "CAPUSDT": {
     "tight_start_price": 0.09236,
-    "tight_latest_score": 64,
-    "tight_latest_ts": 1796009508.3950934,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066203.4642386,
     "tight_start_ts": 1795791098.125316,
-    "tight_hours": 60.669519382649
+    "tight_hours": 76.41814970076084
   },
   "STRCUSDT": {
     "tight_start_ts": 1785771549.6459236,
     "tight_start_price": 92.28,
-    "tight_hours": 2843.8775932779577,
-    "tight_latest_score": 74,
-    "tight_latest_ts": 1796009508.9817243
+    "tight_hours": 2859.626140379045,
+    "tight_latest_score": 66,
+    "tight_latest_ts": 1796066203.7512882
   },
   "DATAIPUSDT": {
     "tight_start_price": 0.08,
-    "tight_latest_score": 65,
-    "tight_latest_ts": 1796009510.602644,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796066204.8536444,
     "tight_start_ts": 1795791099.0220509,
-    "tight_hours": 60.669883498085866
+    "tight_hours": 76.41828655375375
   },
   "BOTUSDT": {
     "tight_start_price": 17.84,
@@ -3279,17 +3261,17 @@
   },
   "ONTUSDT": {
     "tight_start_price": 0.05835,
-    "tight_latest_score": 55,
-    "tight_latest_ts": 1796009437.3875787,
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796066130.8912048,
     "tight_start_ts": 1787991732.052637,
-    "tight_hours": 2227.1403708171183
+    "tight_hours": 2242.888566268815
   },
   "DYMUSDT": {
     "tight_start_price": 0.01031,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009455.6009579,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796039150.4562414,
     "tight_start_ts": 1795955147.7533498,
-    "tight_hours": 15.08551322446929
+    "tight_hours": 23.33408413655228
   },
   "SCRUSDT": {
     "tight_start_price": 0.01615,
@@ -3300,10 +3282,10 @@
   },
   "SAFEUSDT": {
     "tight_start_price": 0.07891,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009460.031205,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796022653.1217234,
     "tight_start_ts": 1795866959.131644,
-    "tight_hours": 39.58358321136898
+    "tight_hours": 43.248330577611924
   },
   "WCTUSDT": {
     "tight_start_price": 0.03839,
@@ -3312,17 +3294,17 @@
   },
   "PLAYUSDT": {
     "tight_start_price": 0.006617,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009478.827624,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066171.799806,
     "tight_start_ts": 1795866980.044798,
-    "tight_hours": 39.58299522949589
+    "tight_hours": 55.331043057839075
   },
   "MINAUSDT": {
     "tight_start_price": 0.03892,
-    "tight_latest_score": 36,
-    "tight_latest_ts": 1796009447.9872952,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066144.7451832,
     "tight_start_ts": 1795955141.3637362,
-    "tight_hours": 15.085173210832808
+    "tight_hours": 30.834272624188
   },
   "DRIFTUSDT": {
     "tight_start_price": 0.00906,
@@ -3338,24 +3320,24 @@
   },
   "LINEAUSDT": {
     "tight_start_price": 0.001689,
-    "tight_latest_score": 52,
-    "tight_latest_ts": 1796009480.8276858,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066173.920122,
     "tight_start_ts": 1795317090.888025,
-    "tight_hours": 192.33053879466323
+    "tight_hours": 208.07862002690632
   },
   "BLUAIUSDT": {
     "tight_start_price": 0.005544,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1796009486.3598332,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066179.1465,
     "tight_start_ts": 1795866987.8540435,
-    "tight_hours": 39.58291827493244
+    "tight_hours": 55.33091457128525
   },
   "HIMSUSDT": {
     "tight_start_price": 15.26,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1795867005.622522,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066198.6130092,
     "tight_start_ts": 1795270021.0795588,
-    "tight_hours": 165.82903971201844
+    "tight_hours": 221.16042595843473
   },
   "CATIUSDT": {
     "tight_start_price": 0.0365,
@@ -3366,10 +3348,10 @@
   },
   "FLOCKUSDT": {
     "tight_start_price": 0.05614,
-    "tight_latest_score": 52,
-    "tight_latest_ts": 1796009481.6250763,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066174.643982,
     "tight_start_ts": 1791648558.9410412,
-    "tight_hours": 1211.367412231962
+    "tight_hours": 1227.115473039084
   },
   "MMTUSDT": {
     "tight_start_price": 0.1652,
@@ -3378,52 +3360,52 @@
   },
   "CRWDUSDT": {
     "tight_start_price": 211.27,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009503.4027238,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066196.6943214,
     "tight_start_ts": 1795791094.888052,
-    "tight_hours": 60.669031853278476
+    "tight_hours": 76.41716840816869
   },
   "TENCENTUSDT": {
     "tight_start_ts": 1785793152.8492827,
     "tight_start_price": 63.33,
-    "tight_hours": 2837.8777757843336,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1796009512.8421063
+    "tight_hours": 2853.6262649291093,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066207.4030275
   },
   "XVGUSDT": {
     "tight_start_price": 0.001491,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1795866948.398858,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066147.565061,
     "tight_start_ts": 1795791045.0345738,
-    "tight_hours": 21.0842678567436
+    "tight_hours": 76.41736957980527
   },
   "ARKUSDT": {
     "tight_start_price": 0.1279,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009451.597381,
+    "tight_latest_score": 59,
+    "tight_latest_ts": 1796066148.7128448,
     "tight_start_ts": 1795277451.4038525,
-    "tight_hours": 203.33338709129228
+    "tight_hours": 219.0825858312183
   },
   "LAUSDT": {
     "tight_start_price": 0.03754,
-    "tight_latest_score": 57,
-    "tight_latest_ts": 1796009476.2871888,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066168.9202096,
     "tight_start_ts": 1795955166.3124976,
-    "tight_hours": 15.086104080875714
+    "tight_hours": 30.834057697786225
   },
   "HPEUSDT": {
     "tight_start_price": 41.88,
-    "tight_latest_score": 65,
-    "tight_latest_ts": 1796009503.1060257,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066196.0459223,
     "tight_start_ts": 1795277516.3911643,
-    "tight_hours": 203.3296430170536
+    "tight_hours": 219.0776818772157
   },
   "PENGUSDT": {
     "tight_start_price": 39.0,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009513.5776324,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066207.8430295,
     "tight_start_ts": 1795867012.174,
-    "tight_hours": 39.5837232312229
+    "tight_hours": 55.33213028596507
   },
   "ILVUSDT": {
     "tight_start_price": 3.38,
@@ -3435,42 +3417,42 @@
   "KATUSDT": {
     "tight_start_ts": 1785807544.3320138,
     "tight_start_price": 0.004404,
-    "tight_hours": 2833.8750861404337,
-    "tight_latest_score": 46,
-    "tight_latest_ts": 1796009494.6421194
+    "tight_hours": 2849.622841199835,
+    "tight_latest_score": -999,
+    "tight_latest_ts": 1796066186.5603333
   },
   "LRCXUSDT": {
     "tight_start_price": 189.63,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009505.82734,
+    "tight_latest_score": 63,
+    "tight_latest_ts": 1796066200.6245508,
     "tight_start_ts": 1795277520.5473855,
-    "tight_hours": 203.32924443178706
+    "tight_hours": 219.07779921260146
   },
   "COTIUSDT": {
     "tight_start_price": 0.007637,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009442.8012524,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066136.2531376,
     "tight_start_ts": 1795317042.158448,
-    "tight_hours": 192.33351189010673
+    "tight_hours": 208.08169296933545
   },
   "INXUSDT": {
-    "tight_start_price": 0.002946,
-    "tight_latest_score": 67,
-    "tight_latest_ts": 1795317105.157438
+    "tight_start_price": 0.004519,
+    "tight_latest_score": 55,
+    "tight_latest_ts": 1796039188.5847123
   },
   "EWTUSDT": {
     "tight_start_price": 77.4,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009502.01568,
+    "tight_latest_score": 63,
+    "tight_latest_ts": 1796066194.611443,
     "tight_start_ts": 1795277513.4766393,
-    "tight_hours": 203.33014973355665
+    "tight_hours": 219.07809300104776
   },
   "SOFIUSDT": {
     "tight_start_price": 12.87,
-    "tight_latest_score": 70,
-    "tight_latest_ts": 1795280839.8662992,
+    "tight_latest_score": -999,
+    "tight_latest_ts": 1796066207.5481124,
     "tight_start_ts": 1795270027.3311017,
-    "tight_hours": 3.0034819993045594
+    "tight_hours": 221.16117139187125
   },
   "JPMUSDT": {
     "tight_start_ts": 1785821944.7463834,
@@ -3481,17 +3463,17 @@
   },
   "ZMUSDT": {
     "tight_start_price": 89.48,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009504.4180975,
+    "tight_latest_score": 73,
+    "tight_latest_ts": 1796066198.8655465,
     "tight_start_ts": 1795867005.7796695,
-    "tight_hours": 39.58295511888133
+    "tight_hours": 55.33141274359491
   },
   "SMCIUSDT": {
     "tight_start_price": 22.25,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009506.3049626,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066201.4962883,
     "tight_start_ts": 1795277520.9933927,
-    "tight_hours": 203.3292532138692
+    "tight_hours": 219.07791747099824
   },
   "SOLVUSDT": {
     "tight_start_price": 0.003916,
@@ -3502,31 +3484,29 @@
   },
   "ONDSUSDT": {
     "tight_start_price": 3.915,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1795867004.0694842,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066195.9058032,
     "tight_start_ts": 1795277515.6139772,
-    "tight_hours": 163.7467931964
+    "tight_hours": 219.07785884055826
   },
   "CKBUSDT": {
     "tight_start_price": 0.0008014,
-    "tight_latest_score": 64,
-    "tight_latest_ts": 1795866946.8546169,
-    "tight_start_ts": 1795269950.1291084,
-    "tight_hours": 165.83242375234764
+    "tight_latest_score": 41,
+    "tight_latest_ts": 1796022640.932314
   },
   "NMRUSDT": {
     "tight_start_price": 7.87,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009450.167793,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066147.4203942,
     "tight_start_ts": 1795173044.7925065,
-    "tight_hours": 232.3348264684942
+    "tight_hours": 248.08406330214606
   },
   "TAKEUSDT": {
     "tight_start_price": 0.05885,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009481.3063736,
+    "tight_latest_score": 42,
+    "tight_latest_ts": 1796066174.354662,
     "tight_start_ts": 1795192891.574411,
-    "tight_hours": 226.83048110074466
+    "tight_hours": 242.5785500697295
   },
   "LYNUSDT": {
     "tight_start_price": 0.01709,
@@ -3535,10 +3515,10 @@
   },
   "CATUSDT": {
     "tight_start_price": 880.52,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1796009509.2415068,
+    "tight_latest_score": 30,
+    "tight_latest_ts": 1796066203.8930206,
     "tight_start_ts": 1785931461.0240939,
-    "tight_hours": 2799.4578381702636
+    "tight_hours": 2815.2063524796567
   },
   "TAIKOUSDT": {
     "tight_start_ts": 1785850275.5878284,
@@ -3556,17 +3536,17 @@
   },
   "CIENUSDT": {
     "tight_start_price": 255.9,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009506.5526755,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066201.7755322,
     "tight_start_ts": 1795867007.953474,
-    "tight_hours": 39.582944222622444
+    "tight_hours": 55.33161723838912
   },
   "HOTUSDT": {
     "tight_start_price": 0.0003746,
     "tight_latest_score": 48,
-    "tight_latest_ts": 1796009443.542217,
+    "tight_latest_ts": 1796066137.7159998,
     "tight_start_ts": 1787439045.9668531,
-    "tight_hours": 2380.665993156632
+    "tight_hours": 2396.4143747629723
   },
   "NVOUSDT": {
     "tight_start_ts": 1785866658.2343376,
@@ -3577,10 +3557,10 @@
   },
   "CRMUSDT": {
     "tight_start_price": 254.66,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1795194409.8863456,
+    "tight_latest_score": 56,
+    "tight_latest_ts": 1796066195.6245558,
     "tight_start_ts": 1788152992.418317,
-    "tight_hours": 1955.9492966745959
+    "tight_hours": 2198.1120017329854
   },
   "MITOUSDT": {
     "tight_start_price": 0.01774,
@@ -3591,17 +3571,17 @@
   },
   "BMTUSDT": {
     "tight_start_price": 0.01635,
-    "tight_latest_score": 60,
-    "tight_latest_ts": 1796009470.7721574,
+    "tight_latest_score": 49,
+    "tight_latest_ts": 1796066164.0710442,
     "tight_start_ts": 1795998080.3818405,
-    "tight_hours": 3.1639973102675545
+    "tight_hours": 18.912135889927548
   },
   "TERUSDT": {
     "tight_start_price": 221.27,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009509.5337105,
+    "tight_latest_score": 25,
+    "tight_latest_ts": 1796066204.2064278,
     "tight_start_ts": 1795867009.6830587,
-    "tight_hours": 39.583291847705844
+    "tight_hours": 55.33181204696496
   },
   "DOLOUSDT": {
     "tight_start_price": 0.02388,
@@ -3610,10 +3590,10 @@
   },
   "ESPORTSUSDT": {
     "tight_start_price": 0.009859,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1796009478.5356178,
+    "tight_latest_score": 37,
+    "tight_latest_ts": 1796066171.5116236,
     "tight_start_ts": 1795791072.4060588,
-    "tight_hours": 60.66836932195557
+    "tight_hours": 76.41641821245352
   },
   "CSCOUSDT": {
     "tight_start_price": 112.67,
@@ -3625,16 +3605,16 @@
   "BRKBUSDT": {
     "tight_start_ts": 1785895452.6471767,
     "tight_start_price": 519.89,
-    "tight_hours": 2607.047953745524,
-    "tight_latest_score": 46,
-    "tight_latest_ts": 1795280825.2806606
+    "tight_hours": 2825.205430441234,
+    "tight_latest_score": 85,
+    "tight_latest_ts": 1796066192.1967652
   },
   "APPUSDT": {
     "tight_start_price": 348.2,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009511.7354884,
+    "tight_latest_score": 43,
+    "tight_latest_ts": 1796066206.1085608,
     "tight_start_ts": 1786138116.8408194,
-    "tight_hours": 2742.0541374080713
+    "tight_hours": 2757.8025743726225
   },
   "MASKUSDT": {
     "tight_start_price": 0.27,
@@ -3645,10 +3625,10 @@
   },
   "RAYSOLUSDT": {
     "tight_start_price": 1.314,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009461.9490082,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066159.124272,
     "tight_start_ts": 1795791059.1722066,
-    "tight_hours": 60.6674380004406
+    "tight_hours": 76.41665335151885
   },
   "METISUSDT": {
     "tight_start_price": 2.111,
@@ -3665,23 +3645,21 @@
   "QTUMUSDT": {
     "tight_start_price": 0.814,
     "tight_latest_score": 51,
-    "tight_latest_ts": 1796009438.1384068,
-    "tight_start_ts": 1787460732.1516128,
-    "tight_hours": 2374.6405518872207
+    "tight_latest_ts": 1796039133.644671
   },
   "PROVEUSDT": {
     "tight_start_price": 0.1351,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009479.2628329,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066172.3154504,
     "tight_start_ts": 1795269992.1754673,
-    "tight_hours": 205.41307982378535
+    "tight_hours": 221.161149995327
   },
   "WMTUSDT": {
     "tight_start_ts": 1785917071.4031887,
     "tight_start_price": 112.04,
-    "tight_hours": 2763.869231249028,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1795867000.6356852
+    "tight_hours": 2819.2001660778787,
+    "tight_latest_score": -999,
+    "tight_latest_ts": 1796066192.001069
   },
   "XLEUSDT": {
     "tight_start_ts": 1785917077.760844,
@@ -3692,10 +3670,10 @@
   },
   "FWDIUSDT": {
     "tight_start_price": 6.408,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1795867010.4482737,
+    "tight_latest_score": 55,
+    "tight_latest_ts": 1796066205.4409313,
     "tight_start_ts": 1788223968.8744814,
-    "tight_hours": 2123.067103831172
+    "tight_hours": 2178.399046236078
   },
   "XAIUSDT": {
     "tight_start_price": 0.005243,
@@ -3710,16 +3688,14 @@
   "YBUSDT": {
     "tight_start_price": 0.05883,
     "tight_latest_score": 70,
-    "tight_latest_ts": 1795995683.6353173,
-    "tight_start_ts": 1795947688.8465536,
-    "tight_hours": 13.331885767711533
+    "tight_latest_ts": 1795995683.6353173
   },
   "PANWUSDT": {
     "tight_start_price": 332.32,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009513.2208524,
+    "tight_latest_score": 68,
+    "tight_latest_ts": 1796066207.6966028,
     "tight_start_ts": 1795235517.8016722,
-    "tight_hours": 214.998727550043
+    "tight_hours": 230.74719303627808
   },
   "DISUSDT": {
     "tight_start_ts": 1785931454.6318066,
@@ -3743,9 +3719,11 @@
     "tight_hours": 12.49851103345553
   },
   "SAPIENUSDT": {
-    "tight_start_price": 0.03906,
-    "tight_latest_score": 48,
-    "tight_latest_ts": 1795866981.1046166
+    "tight_start_price": 0.03585,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066173.167979,
+    "tight_start_ts": 1796022672.0672338,
+    "tight_hours": 12.083639095889197
   },
   "PAYPUSDT": {
     "tight_start_ts": 1785938645.0535917,
@@ -3756,10 +3734,10 @@
   },
   "DKNGUSDT": {
     "tight_start_price": 25.08,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1796009504.5627768,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796022696.285821,
     "tight_start_ts": 1787266255.7688851,
-    "tight_hours": 2428.6802205254635
+    "tight_hours": 2432.3445880377294
   },
   "SOMIUSDT": {
     "tight_start_price": 0.1126,
@@ -3770,10 +3748,10 @@
   },
   "VRTUSDT": {
     "tight_start_price": 170.49,
-    "tight_latest_score": 60,
-    "tight_latest_ts": 1796009511.4402063,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066205.725724,
     "tight_start_ts": 1795277524.0673823,
-    "tight_hours": 203.32982578443156
+    "tight_hours": 219.07823842823507
   },
   "FUSDT": {
     "tight_start_price": 0.002018,
@@ -3791,24 +3769,24 @@
   },
   "COWUSDT": {
     "tight_start_price": 0.119,
-    "tight_latest_score": 36,
-    "tight_latest_ts": 1796009460.17717,
+    "tight_latest_score": 42,
+    "tight_latest_ts": 1796066157.3724232,
     "tight_start_ts": 1787630627.870723,
-    "tight_hours": 2327.453418457508
+    "tight_hours": 2343.2026393611563
   },
   "AUCTIONUSDT": {
     "tight_start_price": 3.298,
-    "tight_latest_score": 60,
-    "tight_latest_ts": 1796009454.075844,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066150.7325575,
     "tight_start_ts": 1788525693.1851454,
-    "tight_hours": 2078.82246963852
+    "tight_hours": 2094.5715409478216
   },
   "HIVEUSDT": {
     "tight_start_price": 0.03443,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009464.0797024,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796022658.6288493,
     "tight_start_ts": 1795269976.9937484,
-    "tight_hours": 205.41307943165302
+    "tight_hours": 209.07823197245597
   },
   "POWRUSDT": {
     "tight_start_price": 0.04477,
@@ -3819,10 +3797,10 @@
   },
   "CARVUSDT": {
     "tight_start_price": 0.02256,
-    "tight_latest_score": 51,
-    "tight_latest_ts": 1796009479.781476,
+    "tight_latest_score": 56,
+    "tight_latest_ts": 1796039171.920411,
     "tight_start_ts": 1796001969.1122222,
-    "tight_hours": 2.0862970149517057
+    "tight_hours": 10.334113385809792
   },
   "CTSIUSDT": {
     "tight_start_price": 0.02498,
@@ -3854,17 +3832,17 @@
   },
   "MAGICUSDT": {
     "tight_start_price": 0.06523,
-    "tight_latest_score": 60,
-    "tight_latest_ts": 1796009447.6956203,
+    "tight_latest_score": 56,
+    "tight_latest_ts": 1796066144.4522765,
     "tight_start_ts": 1795975539.3547437,
-    "tight_hours": 9.418983576827578
+    "tight_hours": 25.168082647985884
   },
   "MAVUSDT": {
     "tight_start_price": 0.010593,
-    "tight_latest_score": 54,
-    "tight_latest_ts": 1796009450.3242664,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796039145.6813095,
     "tight_start_ts": 1787439054.8059316,
-    "tight_hours": 2380.6654217596847
+    "tight_hours": 2388.914132049415
   },
   "BSVUSDT": {
     "tight_start_price": 16.74,
@@ -3875,17 +3853,17 @@
   },
   "MOVRUSDT": {
     "tight_start_price": 0.8023,
-    "tight_latest_score": 60,
-    "tight_latest_ts": 1796009454.5528708,
+    "tight_latest_score": 54,
+    "tight_latest_ts": 1796066151.1649938,
     "tight_start_ts": 1795317056.7134204,
-    "tight_hours": 192.33273318065537
+    "tight_hours": 208.0817921037144
   },
   "ZETAUSDT": {
     "tight_start_price": 0.02739,
-    "tight_latest_score": 42,
-    "tight_latest_ts": 1795866953.768999,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066152.3611536,
     "tight_start_ts": 1795277459.5565073,
-    "tight_hours": 163.74839235881964
+    "tight_hours": 219.08133462395932
   },
   "CHILLGUYUSDT": {
     "tight_start_price": 0.0069,
@@ -3901,22 +3879,24 @@
   },
   "DOODUSDT": {
     "tight_start_price": 0.001434,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1796009474.9337933,
+    "tight_latest_score": 47,
+    "tight_latest_ts": 1796066167.742884,
     "tight_start_ts": 1795317082.0632584,
-    "tight_hours": 192.33135292636024
+    "tight_hours": 208.0793554515309
   },
   "ATUSDT": {
-    "tight_start_price": 0.0796,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1795237585.6550934
+    "tight_start_price": 0.0541,
+    "tight_latest_score": 42,
+    "tight_latest_ts": 1796066179.7162259,
+    "tight_start_ts": 1796022678.692331,
+    "tight_hours": 12.083617748551898
   },
   "ZKPUSDT": {
     "tight_start_price": 0.02973,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009490.0868127,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796066182.2615714,
     "tight_start_ts": 1795317102.3964455,
-    "tight_hours": 192.32991399089497
+    "tight_hours": 208.0777403127485
   },
   "RIVNUSDT": {
     "tight_start_price": 10.53,
@@ -3928,16 +3908,16 @@
   "KOUSDT": {
     "tight_start_ts": 1795173102.9150672,
     "tight_start_price": 97.43,
-    "tight_hours": 28.008988791240586,
-    "tight_latest_score": 63,
-    "tight_latest_ts": 1795273935.2747157
+    "tight_hours": 248.0848616847727,
+    "tight_latest_score": 85,
+    "tight_latest_ts": 1796066208.4171324
   },
   "SYNUSDT": {
     "tight_start_price": 0.10863,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009458.5294325,
+    "tight_latest_score": 69,
+    "tight_latest_ts": 1796066155.6431682,
     "tight_start_ts": 1795866957.6117306,
-    "tight_hours": 39.58358825054434
+    "tight_hours": 55.332786510454284
   },
   "MAVIAUSDT": {
     "tight_start_price": 0.03108,
@@ -3948,10 +3928,10 @@
   },
   "SOPHUSDT": {
     "tight_start_price": 0.000833,
-    "tight_latest_score": 51,
-    "tight_latest_ts": 1796009476.1272306,
+    "tight_latest_score": 69,
+    "tight_latest_ts": 1796066168.7769842,
     "tight_start_ts": 1795975565.8216417,
-    "tight_hours": 9.419529330266846
+    "tight_hours": 25.167487595147556
   },
   "SLPUSDT": {
     "tight_start_price": 0.0006281,
@@ -3962,38 +3942,38 @@
   },
   "CYSUSDT": {
     "tight_start_price": 0.04721,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009489.7952647,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796066181.8811393,
     "tight_start_ts": 1795998097.657588,
-    "tight_hours": 3.164482687976625
+    "tight_hours": 18.91228431979815
   },
   "CYBERUSDT": {
     "tight_start_price": 0.2062,
-    "tight_latest_score": 83,
-    "tight_latest_ts": 1796009451.4231422,
+    "tight_latest_score": 86,
+    "tight_latest_ts": 1796066148.5715096,
     "tight_start_ts": 1795791045.7526016,
-    "tight_hours": 60.668241816825336
+    "tight_hours": 76.41744969666004
   },
   "KMNOUSDT": {
     "tight_start_price": 0.02324,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009463.787523,
+    "tight_latest_score": 54,
+    "tight_latest_ts": 1796066160.435924,
     "tight_start_ts": 1795269976.8527658,
-    "tight_hours": 205.41303743256464
+    "tight_hours": 221.1621064328485
   },
   "ORDERUSDT": {
     "tight_start_price": 0.02656,
-    "tight_latest_score": 54,
-    "tight_latest_ts": 1795866984.7306302,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066176.6915467,
     "tight_start_ts": 1795317095.205142,
-    "tight_hours": 152.74709041337172
+    "tight_hours": 208.07819066796037
   },
   "NAORISUSDT": {
     "tight_start_price": 0.02807,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009478.9716916,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066171.940193,
     "tight_start_ts": 1795791072.6905766,
-    "tight_hours": 60.668411420848635
+    "tight_hours": 76.41645822677347
   },
   "RONINUSDT": {
     "tight_start_price": 0.03486,
@@ -4004,45 +3984,43 @@
   },
   "AINUSDT": {
     "tight_start_price": 0.09768,
-    "tight_latest_score": 53,
-    "tight_latest_ts": 1796009477.786635,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066170.6338906,
     "tight_start_ts": 1795866978.7464447,
-    "tight_hours": 39.583066719505524
+    "tight_hours": 55.33107984609074
   },
   "AIOUSDT": {
     "tight_start_price": 0.02642,
-    "tight_latest_score": 53,
-    "tight_latest_ts": 1796009479.9331522,
-    "tight_start_ts": 1795866980.8014338,
-    "tight_hours": 39.5830921439992
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796039172.1146162
   },
   "TTWOUSDT": {
     "tight_start_price": 254.32,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1796009509.82183,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066204.3432271,
     "tight_start_ts": 1786416781.4687872,
-    "tight_hours": 2664.6467647341224
+    "tight_hours": 2680.3952428999874
   },
   "WENUSDT": {
     "tight_start_price": 8.139,
-    "tight_latest_score": 57,
-    "tight_latest_ts": 1787991804.560821,
+    "tight_latest_score": 60,
+    "tight_latest_ts": 1796066204.9994504,
     "tight_start_ts": 1787991804.560821,
-    "tight_hours": 0.0
+    "tight_hours": 2242.889010730386
   },
   "BSPUSDT": {
     "tight_start_price": 42.07,
-    "tight_latest_score": 64,
-    "tight_latest_ts": 1796009510.3563595,
+    "tight_latest_score": 59,
+    "tight_latest_ts": 1796066204.70767,
     "tight_start_ts": 1795317120.1138864,
-    "tight_hours": 192.3306229092015
+    "tight_hours": 208.0790538287825
   },
   "IWMUSDT": {
     "tight_start_ts": 1786116496.6614203,
     "tight_start_price": 301.5,
-    "tight_hours": 2748.057549369269,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009503.8391497
+    "tight_hours": 2763.805786886745,
+    "tight_latest_score": 56,
+    "tight_latest_ts": 1796066197.4942126
   },
   "FLEXUSDT": {
     "tight_start_price": 122.26,
@@ -4055,16 +4033,16 @@
     "tight_latest_ts": 1795194378.117834
   },
   "2ZUSDT": {
-    "tight_start_price": 0.01636,
-    "tight_latest_score": 63,
-    "tight_latest_ts": 1795866985.7870536
+    "tight_start_price": 0.01597,
+    "tight_latest_score": 56,
+    "tight_latest_ts": 1796039179.462552
   },
   "CLUSDT": {
     "tight_start_ts": 1786174180.6564388,
     "tight_start_price": 76.71,
-    "tight_hours": 2732.0321021542286,
-    "tight_latest_score": 55,
-    "tight_latest_ts": 1796009496.224194
+    "tight_hours": 2747.7799026091893,
+    "tight_latest_score": 62,
+    "tight_latest_ts": 1796066188.305832
   },
   "MERLUSDT": {
     "tight_start_price": 0.02583,
@@ -4104,9 +4082,9 @@
   "IOSTUSDT": {
     "tight_start_ts": 1786426192.427392,
     "tight_start_price": 0.0005776,
-    "tight_hours": 2662.0127375198736,
+    "tight_hours": 2677.760927040312,
     "tight_latest_score": 52,
-    "tight_latest_ts": 1796009438.2824636
+    "tight_latest_ts": 1796066131.7647371
   },
   "BLESSUSDT": {
     "tight_start_price": 0.009046,
@@ -4119,9 +4097,11 @@
     "tight_latest_ts": 1787935307.5933971
   },
   "FLUXUSDT": {
-    "tight_start_price": 0.04502,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1788284220.7018101
+    "tight_start_price": 0.04869,
+    "tight_latest_score": 41,
+    "tight_latest_ts": 1796066156.077417,
+    "tight_start_ts": 1796066156.077417,
+    "tight_hours": 0.0
   },
   "CTKUSDT": {
     "tight_start_ts": 1787822639.887243,
@@ -4132,17 +4112,17 @@
   },
   "CLANKERUSDT": {
     "tight_start_price": 10.39,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009488.3470776,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066180.716473,
     "tight_start_ts": 1795317101.1457918,
-    "tight_hours": 192.3297781349553
+    "tight_hours": 208.07765852259266
   },
   "BICOUSDT": {
     "tight_start_price": 0.01057,
-    "tight_latest_score": 61,
-    "tight_latest_ts": 1796009451.756428,
+    "tight_latest_score": 47,
+    "tight_latest_ts": 1796066148.8531365,
     "tight_start_ts": 1795791046.0415928,
-    "tight_hours": 60.6682541208797
+    "tight_hours": 76.41744765102864
   },
   "OGUSDT": {
     "tight_start_price": 1.654,
@@ -4188,10 +4168,10 @@
   },
   "TOSHIUSDT": {
     "tight_start_price": 0.0001328,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1795280802.9991677,
+    "tight_latest_score": -999,
+    "tight_latest_ts": 1796066175.5225854,
     "tight_start_ts": 1787653153.495582,
-    "tight_hours": 2118.7915287737715
+    "tight_hours": 2336.950563056469
   },
   "NXPCUSDT": {
     "tight_start_price": 0.209,
@@ -4202,10 +4182,10 @@
   },
   "RVNUSDT": {
     "tight_start_price": 0.000778,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009442.6479154,
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796066136.048401,
     "tight_start_ts": 1795955136.6715553,
-    "tight_hours": 15.084993433356285
+    "tight_hours": 30.833160234954622
   },
   "UMAUSDT": {
     "tight_start_price": 0.2401,
@@ -4223,17 +4203,15 @@
   },
   "BEAMXUSDT": {
     "tight_start_price": 0.001469,
-    "tight_latest_score": 60,
-    "tight_latest_ts": 1796009453.0779114,
-    "tight_start_ts": 1788144595.5245035,
-    "tight_hours": 2184.6826537244187
+    "tight_latest_score": 62,
+    "tight_latest_ts": 1796039147.9786177
   },
   "KUAISHOUUSDT": {
     "tight_start_price": 2.712,
-    "tight_latest_score": 72,
-    "tight_latest_ts": 1796009514.4636338,
+    "tight_latest_score": 64,
+    "tight_latest_ts": 1796066208.708264,
     "tight_start_ts": 1795791101.0631883,
-    "tight_hours": 60.67038901262813
+    "tight_hours": 76.41879029883279
   },
   "CSOPSKHYNIX2LUSDT": {
     "tight_start_price": 1.683,
@@ -4242,17 +4220,17 @@
   },
   "REDUSDT": {
     "tight_start_price": 0.107,
-    "tight_latest_score": 51,
-    "tight_latest_ts": 1796009470.6217198,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066163.9174325,
     "tight_start_ts": 1795277478.576427,
-    "tight_hours": 203.33112369245953
+    "tight_hours": 219.07926139043437
   },
   "CTRUSDT": {
     "tight_start_price": 0.014631,
-    "tight_latest_score": 41,
-    "tight_latest_ts": 1796009501.7251477,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066193.8858323,
     "tight_start_ts": 1795947708.5354993,
-    "tight_hours": 17.164774902330503
+    "tight_hours": 32.912597314715384
   },
   "DOSUSDT": {
     "tight_start_price": 0.2354,
@@ -4262,16 +4240,16 @@
   "MEITUANUSDT": {
     "tight_start_ts": 1787672173.4201841,
     "tight_start_price": 10.04,
-    "tight_hours": 2315.928138596349,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009514.719131
+    "tight_hours": 2331.6765093439817,
+    "tight_latest_score": 56,
+    "tight_latest_ts": 1796066208.8538225
   },
   "RPLUSDT": {
     "tight_start_price": 1.062,
-    "tight_latest_score": 70,
-    "tight_latest_ts": 1795791055.9017258,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066156.221401,
     "tight_start_ts": 1795235476.955558,
-    "tight_hours": 154.3274850465854
+    "tight_hours": 230.7442405119207
   },
   "SANTOSUSDT": {
     "tight_start_price": 0.5423,
@@ -4282,10 +4260,10 @@
   },
   "CSOPSAMSUNG2LUSDT": {
     "tight_start_price": 3.818,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1796009515.411184,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796039207.4427938,
     "tight_start_ts": 1795867012.860155,
-    "tight_hours": 39.58404195249081
+    "tight_hours": 47.83182851076126
   },
   "GLMUSDT": {
     "tight_start_price": 0.10292,
@@ -4308,10 +4286,10 @@
   },
   "AXLUSDT": {
     "tight_start_price": 0.0422,
-    "tight_latest_score": -999,
-    "tight_latest_ts": 1796009456.0462704,
+    "tight_latest_score": 79,
+    "tight_latest_ts": 1796039151.0486338,
     "tight_start_ts": 1788525694.7191007,
-    "tight_hours": 2078.82259088046
+    "tight_hours": 2087.0712026480833
   },
   "1000000MOGUSDT": {
     "tight_start_price": 0.118,
@@ -4323,42 +4301,44 @@
   "SONYUSDT": {
     "tight_start_ts": 1786974537.3234105,
     "tight_start_price": 23.67,
-    "tight_hours": 2509.7138136417334,
-    "tight_latest_score": 45,
-    "tight_latest_ts": 1796009507.0525208
+    "tight_hours": 2525.462426345547,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796066202.0582545
   },
   "BNCUSDT": {
     "tight_start_price": 3.052,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009511.2430122,
+    "tight_latest_score": 47,
+    "tight_latest_ts": 1796066205.2995415,
     "tight_start_ts": 1795791099.3149643,
-    "tight_hours": 60.66998001330429
+    "tight_hours": 76.41832904921638
   },
   "ZHONGJIUSDT": {
     "tight_start_price": 81.16,
-    "tight_latest_score": 67,
-    "tight_latest_ts": 1796009515.5569305,
+    "tight_latest_score": 64,
+    "tight_latest_ts": 1796066208.998227,
     "tight_start_ts": 1795947715.1781864,
-    "tight_hours": 17.16677187336816
+    "tight_hours": 32.91495001124011
   },
   "ONGUSDT": {
     "tight_start_price": 0.05169,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009453.5688431,
+    "tight_latest_score": 52,
+    "tight_latest_ts": 1796066150.301147,
     "tight_start_ts": 1795269960.019713,
-    "tight_hours": 205.41487475838926
+    "tight_hours": 221.16396706501644
   },
   "RDDTUSDT": {
     "tight_start_ts": 1786985373.880678,
     "tight_start_price": 169.61,
-    "tight_hours": 2302.3782036799194,
-    "tight_latest_score": 65,
-    "tight_latest_ts": 1795273935.4139256
+    "tight_hours": 2522.454078141848,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066208.5619886
   },
   "SAMSUNGEMUSDT": {
-    "tight_start_price": 1009.19,
-    "tight_latest_score": 90,
-    "tight_latest_ts": 1787352646.5386913
+    "tight_start_price": 692.69,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066209.140407,
+    "tight_start_ts": 1796066209.140407,
+    "tight_hours": 0.0
   },
   "KODEX200USDT": {
     "tight_start_ts": 1787006986.8895497,
@@ -4390,10 +4370,10 @@
   },
   "CXMTUSDT": {
     "tight_start_price": 5.685,
-    "tight_latest_score": 65,
-    "tight_latest_ts": 1796009515.7069547,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066209.5677397,
     "tight_start_ts": 1795947715.4937432,
-    "tight_hours": 17.166725892093446
+    "tight_hours": 32.91502055459552
   },
   "HDUSDT": {
     "tight_start_ts": 1787050204.0192869,
@@ -4405,9 +4385,9 @@
   "TMFUSDT": {
     "tight_start_ts": 1787061017.4659128,
     "tight_start_price": 29.93,
-    "tight_hours": 2282.3633802277513,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1795277525.6347327
+    "tight_hours": 2501.4418107661936,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066207.984671
   },
   "LYTEUSDT": {
     "tight_start_price": 15.04,
@@ -4424,9 +4404,9 @@
   "COSTUSDT": {
     "tight_start_ts": 1787071810.8097832,
     "tight_start_price": 967.61,
-    "tight_hours": 2482.69262806654,
-    "tight_latest_score": 68,
-    "tight_latest_ts": 1796009504.2708228
+    "tight_hours": 2498.4409782228868,
+    "tight_latest_score": 70,
+    "tight_latest_ts": 1796066198.3313856
   },
   "ASRUSDT": {
     "tight_start_ts": 1787082578.6874967,
@@ -4437,10 +4417,10 @@
   },
   "SMHUSDT": {
     "tight_start_price": 411.08,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009513.8638234,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066208.131638,
     "tight_start_ts": 1795277525.916604,
-    "tight_hours": 203.32998533871438
+    "tight_hours": 219.07839306500222
   },
   "ALPINEUSDT": {
     "tight_start_price": 0.3503,
@@ -4458,10 +4438,10 @@
   },
   "UNITREEUSDT": {
     "tight_start_price": 116.61,
-    "tight_latest_score": 80,
-    "tight_latest_ts": 1796009515.8504655,
+    "tight_latest_score": -999,
+    "tight_latest_ts": 1796066209.7105088,
     "tight_start_ts": 1795947715.6469789,
-    "tight_hours": 17.16672319074472
+    "tight_hours": 32.9150176472134
   },
   "XBIUSDT": {
     "tight_start_ts": 1787153545.145172,
@@ -4471,16 +4451,18 @@
     "tight_latest_ts": 1787244624.0538337
   },
   "GEVUSDT": {
-    "tight_start_price": 985.42,
-    "tight_latest_score": 67,
-    "tight_latest_ts": 1795194416.0036612
+    "tight_start_price": 772.98,
+    "tight_latest_score": -999,
+    "tight_latest_ts": 1796066205.5840735,
+    "tight_start_ts": 1796066205.5840735,
+    "tight_hours": 0.0
   },
   "ALLUSDT": {
     "tight_start_price": 0.5409,
-    "tight_latest_score": 53,
-    "tight_latest_ts": 1796009479.4669914,
+    "tight_latest_score": 88,
+    "tight_latest_ts": 1796066172.4566116,
     "tight_start_ts": 1787547457.4951997,
-    "tight_hours": 2350.56165883104
+    "tight_hours": 2366.30971150332
   },
   "BNTUSDT": {
     "tight_start_ts": 1787201367.889692,
@@ -4498,17 +4480,17 @@
   },
   "VTHOUSDT": {
     "tight_start_price": 0.0004257,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1796009467.841664,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796022661.0801833,
     "tight_start_ts": 1795269979.765752,
-    "tight_hours": 205.41335441999965
+    "tight_hours": 209.0781428975529
   },
   "KLACUSDT": {
     "tight_start_price": 140.08,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1795867007.498537,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796066200.943285,
     "tight_start_ts": 1795867007.498537,
-    "tight_hours": 0.0
+    "tight_hours": 55.331512429979114
   },
   "URNMUSDT": {
     "tight_start_ts": 1787320061.6207824,
@@ -4537,37 +4519,35 @@
     "tight_hours": 165.50608142568007
   },
   "SONICUSDT": {
-    "tight_start_price": 0.01875,
-    "tight_latest_score": 52,
-    "tight_latest_ts": 1795791062.319624
+    "tight_start_price": 0.01785,
+    "tight_latest_score": 51,
+    "tight_latest_ts": 1796039160.1612036
   },
   "TXNUSDT": {
     "tight_start_ts": 1787630676.378133,
     "tight_start_price": 259.82,
-    "tight_hours": 2266.7839461370972,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1795791098.5842266
+    "tight_hours": 2343.2021281412576,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066204.0394416
   },
   "MRNAUSDT": {
     "tight_start_ts": 1787929932.037956,
     "tight_start_price": 134.52,
-    "tight_hours": 2244.3290010874803,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009516.441871
+    "tight_hours": 2260.0772104032835,
+    "tight_latest_score": -999,
+    "tight_latest_ts": 1796066209.9954078
   },
   "SKUUUSDT": {
     "tight_start_price": 9.72,
     "tight_latest_score": 53,
-    "tight_latest_ts": 1796009515.9999442,
-    "tight_start_ts": 1795947715.8014524,
-    "tight_hours": 17.166721803281042
+    "tight_latest_ts": 1796009515.9999442
   },
   "DJTUSDT": {
     "tight_start_price": 3.673,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1796009516.2968519,
+    "tight_latest_score": 30,
+    "tight_latest_ts": 1796066209.8596737,
     "tight_start_ts": 1795791101.9096658,
-    "tight_hours": 60.67066310723623
+    "tight_hours": 76.41887500219875
   },
   "RAMUSDT": {
     "tight_start_price": 4.294,
@@ -4585,16 +4565,16 @@
   "牛来USDT": {
     "tight_start_ts": 1795947716.2665644,
     "tight_start_price": 0.04436,
-    "tight_hours": 17.16679962793986,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1796009516.745225
+    "tight_hours": 32.91508239196406,
+    "tight_latest_score": 42,
+    "tight_latest_ts": 1796066210.5631754
   },
   "TZAUSDT": {
     "tight_start_ts": 1788187637.148064,
     "tight_start_price": 40.92,
-    "tight_hours": 2133.159501972596,
-    "tight_latest_score": 74,
-    "tight_latest_ts": 1795867011.3551652
+    "tight_hours": 2188.4914506322148,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066206.3703399
   },
   "HK0625USDT": {},
   "MARSCOINUSDT": {
@@ -4604,25 +4584,25 @@
   },
   "MARAUSDT": {
     "tight_start_price": 5.36,
-    "tight_latest_score": 57,
-    "tight_latest_ts": 1795791102.4142544,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066210.418292,
     "tight_start_ts": 1795791102.4142544,
-    "tight_hours": 0.0
+    "tight_hours": 76.41889001044962
   },
   "TSLLUSDT": {
     "tight_start_price": 10.547,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009517.1694682,
+    "tight_latest_score": 73,
+    "tight_latest_ts": 1796066210.838654,
     "tight_start_ts": 1795867014.4535525,
-    "tight_hours": 39.58408775435554
+    "tight_hours": 55.332329194876884
   },
   "ZSUSDT": {},
   "GPROUSDT": {
     "tight_start_ts": 1795867014.7592912,
     "tight_start_price": 0.54,
-    "tight_hours": 0.0,
-    "tight_latest_score": 50,
-    "tight_latest_ts": 1795867014.7592912
+    "tight_hours": 55.33232412815094,
+    "tight_latest_score": 46,
+    "tight_latest_ts": 1796066211.1261525
   },
   "EWZUSDT": {
     "tight_start_price": 33.44,
@@ -4632,21 +4612,25 @@
     "tight_hours": 0.0
   },
   "TEMUSDT": {
-    "tight_start_price": 65.35,
-    "tight_latest_score": 64,
-    "tight_latest_ts": 1795185412.7140088
+    "tight_start_price": 58.26,
+    "tight_latest_score": 50,
+    "tight_latest_ts": 1796066210.136738,
+    "tight_start_ts": 1796066210.136738,
+    "tight_hours": 0.0
   },
   "NETUSDT": {
-    "tight_start_price": 293.27,
-    "tight_latest_score": 47,
-    "tight_latest_ts": 1795185411.2929475
+    "tight_start_price": 331.2,
+    "tight_latest_score": -999,
+    "tight_latest_ts": 1796066209.2858472,
+    "tight_start_ts": 1796066209.2858472,
+    "tight_hours": 0.0
   },
   "IONQUSDT": {
     "tight_start_price": 24.82,
-    "tight_latest_score": 30,
-    "tight_latest_ts": 1796009516.5887434,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066210.2788098,
     "tight_start_ts": 1795867013.8450785,
-    "tight_hours": 39.584095462494425
+    "tight_hours": 55.33234270314376
   },
   "PDDUSDT": {
     "tight_start_price": 83.96,
@@ -4658,9 +4642,9 @@
   "MDBUSDT": {
     "tight_start_ts": 1795173105.900144,
     "tight_start_price": 293.42,
-    "tight_hours": 5.92090333547857,
-    "tight_latest_score": 64,
-    "tight_latest_ts": 1795194421.1521518
+    "tight_hours": 248.0847452625301,
+    "tight_latest_score": 68,
+    "tight_latest_ts": 1796066210.9830892
   },
   "GTLBUSDT": {
     "tight_start_ts": 1795173106.0423648,
@@ -4673,31 +4657,29 @@
   "哈基米USDT": {
     "tight_start_price": 0.0112,
     "tight_latest_score": -999,
-    "tight_latest_ts": 1796009517.3140364,
-    "tight_start_ts": 1795867014.9157403,
-    "tight_hours": 39.58399952669939
+    "tight_latest_ts": 1796009517.3140364
   },
   "AMCUSDT": {
     "tight_start_ts": 1795277528.0744605,
     "tight_start_price": 2.634,
-    "tight_hours": 163.7463824565543,
-    "tight_latest_score": 53,
-    "tight_latest_ts": 1795867015.051304
+    "tight_hours": 219.07878337932956,
+    "tight_latest_score": 60,
+    "tight_latest_ts": 1796066211.694626
   },
   "CYPHUSDT": {
     "tight_start_ts": 1795867015.2024965,
     "tight_start_price": 1.592,
-    "tight_hours": 0.0,
-    "tight_latest_score": 58,
-    "tight_latest_ts": 1795867015.2024965
+    "tight_hours": 55.33239855998092,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066211.8373125
   },
   "AGPUUSDT": {},
   "USDBRLUSDT": {
     "tight_start_ts": 1795173107.0470562,
     "tight_start_price": 5.9547,
-    "tight_hours": 231.00084038608605,
-    "tight_latest_score": 67,
-    "tight_latest_ts": 1796004710.072446
+    "tight_hours": 248.08470284408992,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066211.977295
   },
   "TWSTUSDT": {},
   "XOMUSDT": {
@@ -4717,16 +4699,14 @@
   "NKEUSDT": {
     "tight_start_ts": 1795173107.6565042,
     "tight_start_price": 34.37,
-    "tight_hours": 232.33605172230136,
-    "tight_latest_score": 93,
-    "tight_latest_ts": 1796009517.4427044
+    "tight_hours": 248.08459358149105,
+    "tight_latest_score": -999,
+    "tight_latest_ts": 1796066212.1933975
   },
   "CTUSDT": {
     "tight_start_price": 0.13061,
     "tight_latest_score": 35,
-    "tight_latest_ts": 1796009517.5879555,
-    "tight_start_ts": 1795791104.2793808,
-    "tight_hours": 60.6703634929657
+    "tight_latest_ts": 1796039209.7737565
   },
   "MCDUSDT": {
     "tight_start_ts": 1795173107.9411252,
@@ -4738,9 +4718,9 @@
   "SOXXUSDT": {
     "tight_start_price": 126.38,
     "tight_latest_score": 45,
-    "tight_latest_ts": 1796009518.1664124,
+    "tight_latest_ts": 1796066212.7003002,
     "tight_start_ts": 1795277529.0833883,
-    "tight_hours": 203.33030084000694
+    "tight_hours": 219.0787824755245
   },
   "HUTUSDT": {
     "tight_start_ts": 1795867015.3508222,
@@ -4781,9 +4761,9 @@
   "EIDOUSDT": {
     "tight_start_ts": 1795235523.6895146,
     "tight_start_price": 10.14,
-    "tight_hours": 214.99838565972115,
-    "tight_latest_score": 70,
-    "tight_latest_ts": 1796009517.8778896
+    "tight_hours": 223.2462181022432,
+    "tight_latest_score": 40,
+    "tight_latest_ts": 1796039210.0746827
   },
   "EQTUSDT": {
     "tight_start_ts": 1795235524.0241523,
@@ -4832,59 +4812,59 @@
   "ANTUSDT": {
     "tight_start_ts": 1795317124.9233344,
     "tight_start_price": 89.36,
-    "tight_hours": 192.3314164523946,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796009518.022563
+    "tight_hours": 200.57925159235796,
+    "tight_latest_score": 48,
+    "tight_latest_ts": 1796039210.2290668
   },
   "SHOPUSDT": {
     "tight_start_ts": 1795791101.4794934,
     "tight_start_price": 140.47,
-    "tight_hours": 59.335188371075525,
-    "tight_latest_score": 40,
-    "tight_latest_ts": 1796004708.1576293
+    "tight_hours": 76.41887339982722,
+    "tight_latest_score": 42,
+    "tight_latest_ts": 1796066209.4237328
   },
   "NVDLUSDT": {
     "tight_start_ts": 1795947716.4003372,
     "tight_start_price": 13.4,
-    "tight_hours": 17.16683839380741,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009517.018555
+    "tight_hours": 32.91508165909185,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066210.69431
   },
   "BYDUSDT": {
     "tight_start_ts": 1795791103.275355,
     "tight_start_price": 7.583,
-    "tight_hours": 0.0,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1795791103.275355
+    "tight_hours": 76.41888756222195,
+    "tight_latest_score": 58,
+    "tight_latest_ts": 1796066211.270579
   },
   "APLDUSDT": {},
   "AMDLUSDT": {
     "tight_start_ts": 1796002006.2097862,
     "tight_start_price": 32.04,
-    "tight_hours": 2.0866953247123297,
-    "tight_latest_score": 43,
-    "tight_latest_ts": 1796009518.3129551
+    "tight_hours": 17.83517999258306,
+    "tight_latest_score": 45,
+    "tight_latest_ts": 1796066212.8577595
   },
   "XIAOMIUSDT": {
     "tight_start_ts": 1796002606.971229,
     "tight_start_price": 3.443,
-    "tight_hours": 1.9198561494880253,
-    "tight_latest_score": 54,
-    "tight_latest_ts": 1796009518.4533672
+    "tight_hours": 17.668340642783377,
+    "tight_latest_score": 67,
+    "tight_latest_ts": 1796066212.997543
   },
   "HK1888USDT": {
     "tight_start_ts": 1796009518.6036103,
     "tight_start_price": 25.22,
-    "tight_hours": 0.0,
-    "tight_latest_score": 55,
-    "tight_latest_ts": 1796009518.6036103
+    "tight_hours": 15.748481345242924,
+    "tight_latest_score": 35,
+    "tight_latest_ts": 1796066213.1364532
   },
   "MSTUUSDT": {
     "tight_start_ts": 1795955198.9500542,
     "tight_start_price": 9.16,
-    "tight_hours": 15.088550566302406,
-    "tight_latest_score": 35,
-    "tight_latest_ts": 1796009517.7320929
+    "tight_hours": 30.837105831901233,
+    "tight_latest_score": 53,
+    "tight_latest_ts": 1796066212.531049
   },
   "EWZSUSDT": {
     "tight_start_ts": 1795867016.25371,

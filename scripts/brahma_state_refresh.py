@@ -1855,6 +1855,48 @@ def main():
                 with open(_tmp27, 'w') as _fw27: _jf27.dump(_st27, _fw27, ensure_ascii=False)
                 _of27.replace(_tmp27, str(_sfp27))
         except Exception: pass
+        # [P0 near_short距离门控 2026-11-30 苏摩111]
+        # 铁律：near_short_entry_lo > 现价×1.05（+5%）→ 价格已跌离，信号无效，立即清除
+        # 根因：manual_analysis在高位建near_short，价格大跌后entry_lo距现价+10%仍在推送
+        try:
+            import requests as _rq_ns_dist, json as _jns, os as _ons, time as _tns
+            for _sym_ns in ['BTC', 'ETH']:
+                _sfp_ns = BASE / 'data' / f'brahma_state_{_sym_ns.lower()}.json'
+                if not _sfp_ns.exists(): continue
+                _st_ns = _jns.loads(_sfp_ns.read_text())
+                _ns_lo_d = float(_st_ns.get('near_short_entry_lo', 0) or 0)
+                if _ns_lo_d <= 0: continue
+                # 拉实时价
+                _px_ns = float(_rq_ns_dist.get(
+                    f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={_sym_ns}USDT',
+                    timeout=3).json().get('price', 0) or 0)
+                if _px_ns <= 0: continue
+                _dist_pct = (_ns_lo_d - _px_ns) / _px_ns * 100
+                # SHORT信号：entry_lo应该在现价上方，若超过+5%说明价格已大跌，信号失效
+                if _dist_pct > 5.0:
+                    for _fk_ns in ['near_short_entry_lo','near_short_entry_hi','near_short_sl',
+                                    'near_short_tp','near_short_rr','near_short_ready','near_short_source']:
+                        _st_ns[_fk_ns] = None
+                    _st_ns['cf_action'] = 'WAIT'
+                    _st_ns['near_short_invalidated_at'] = _tns.time()
+                    _st_ns['near_short_invalidated_reason'] = f'DIST_TOO_FAR:{_dist_pct:.1f}%>5% px={_px_ns:.0f} entry={_ns_lo_d:.0f}'
+                    _tmp_ns = str(_sfp_ns) + '.tmp'
+                    with open(_tmp_ns, 'w') as _fw_ns: _jns.dump(_st_ns, _fw_ns, ensure_ascii=False)
+                    _ons.replace(_tmp_ns, str(_sfp_ns))
+                    print(f'[near_short_dist] {_sym_ns} near_short失效: entry_lo={_ns_lo_d:.0f} 距现价{_dist_pct:.1f}%>5% 已清除', file=__import__('sys').stderr)
+                elif _dist_pct < -2.0:
+                    # entry_lo已跌破（现价>entry_lo+2%），空单挂单区已过，失效
+                    for _fk_ns in ['near_short_entry_lo','near_short_entry_hi','near_short_sl',
+                                    'near_short_tp','near_short_rr','near_short_ready','near_short_source']:
+                        _st_ns[_fk_ns] = None
+                    _st_ns['cf_action'] = 'WAIT'
+                    _st_ns['near_short_invalidated_at'] = _tns.time()
+                    _st_ns['near_short_invalidated_reason'] = f'PRICE_PASSED:{_dist_pct:.1f}%<-2% px={_px_ns:.0f} entry={_ns_lo_d:.0f}'
+                    _tmp_ns = str(_sfp_ns) + '.tmp'
+                    with open(_tmp_ns, 'w') as _fw_ns: _jns.dump(_st_ns, _fw_ns, ensure_ascii=False)
+                    _ons.replace(_tmp_ns, str(_sfp_ns))
+                    print(f'[near_short_dist] {_sym_ns} near_short失效: 现价已跌破entry_lo {_dist_pct:.1f}%<-2% 已清除', file=__import__('sys').stderr)
+        except Exception: pass
         # [感知中枢 2026-11-20 苏摩111] state写入后自动刷新 brahma_ctx
         try:
             import sys as _sys_ctx; _sys_ctx.path.insert(0, str(BASE / 'scripts'))

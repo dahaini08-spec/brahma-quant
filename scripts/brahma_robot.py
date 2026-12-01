@@ -78,6 +78,25 @@ def _save_state(state: dict):
     except Exception:
         pass
 
+# ── [P1-Robot 2026-11-30 苏摩111] VIP卡片提取辅助（走format_full_report入场区优先级）
+def _extract_vip_from_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
+    """用format_full_report重算入场区，提取VIP卡片（`````...`````块）返回。
+    根因：format_vip直接读step11_entry_lo（旧缓存），绕过swing>OB>liq三级优先级。
+    修复：robot推送时经过format_full_report重算，确保与brahma_read_analysis一致。"""
+    try:
+        import re as _re
+        sys.path.insert(0, str(BASE / 'scripts'))
+        from brahma_output_template import format_full_report as _ffr
+        full = _ffr(sym.upper(), d, live_px=live_px)
+        blocks = _re.findall(r'```([^`]+)```', full)
+        for b in blocks:
+            if '姓赵不宣' in b:
+                return b.strip()
+    except Exception as _ve:
+        print(f'[VIP-SSOT] {sym} fallback to format_vip: {_ve}')
+    return ''  # 调用方fallback到原format_vip
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 # M1：S级信号自动推送VIP
 # ══════════════════════════════════════════════════════════════════════════════
@@ -106,6 +125,11 @@ def check_signals(state: dict) -> dict:
             # [修复 2026-10-28 苏摩111] WATCH也允许推送，只有NONE/WAIT才跳过
             if r.get('direction', 'WAIT') in ('WAIT', 'NONE'): continue
             vip  = format_vip(d, r)
+            # [P1-Robot 2026-11-30 苏摩111] 经过format_full_report重算入场区（swing>OB>liq优先级）
+            _live_px_m1 = float(d.get('price', 0) or 0)
+            _vip_ssot_m1 = _extract_vip_from_full_report(sym, d, live_px=_live_px_m1)
+            if _vip_ssot_m1:
+                vip = _vip_ssot_m1  # 覆盖format_vip，使用SSOT统一入场区
             ctx  = d.get('_vip_context', {})
             tree = calc_prob_tree(d, r, vip_context=ctx)
             pt   = '\n'.join(format_prob_tree(tree, r['direction']))
@@ -284,6 +308,11 @@ def check_scheduled_broadcast(state: dict) -> dict:
         for sym in ['BTC', 'ETH']:
             raw  = fetch_all(sym); d = enrich(raw); r = reason_40yr(d)
             vip  = format_vip(d, r)
+            # [P1-Robot 2026-11-30 苏摩111] 经过format_full_report重算入场区
+            _live_px_m5 = float(d.get('price', 0) or 0)
+            _vip_ssot_m5 = _extract_vip_from_full_report(sym, d, live_px=_live_px_m5)
+            if _vip_ssot_m5:
+                vip = _vip_ssot_m5  # 覆盖format_vip，使用SSOT统一入场区
             ctx  = d.get('_vip_context', {})
             tree = calc_prob_tree(d, r, vip_context=ctx)
             pt   = '\n'.join(format_prob_tree(tree, r['direction']))

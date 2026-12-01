@@ -48,11 +48,17 @@ def get_regime(sym: str) -> str:
     return str(bs.get('regime') or bs.get('market_state_raw', {}).get('regime', 'CHOP_MID'))
 
 def get_hurst(sym: str) -> float:
-    """返回 Hurst 指数，优先 market_state_raw.hurst_4h"""
+    """返回 Hurst 指数
+    优先级: market_state_raw.hurst_4h → extra.ensemble.raw_vec.hurst → 顶层hurst_4h → 顶层hurst → 0.5(随机游走兜底)
+    [Fix 2026-12-01 苏摩111] 兜底从0.0改为0.5(随机游走)，增加顶层字段回落链
+    """
     bs = get_state(sym)
     ms = bs.get('market_state_raw', {})
     en = bs.get('extra', {}).get('ensemble', {}).get('raw_vec', {})
-    return float(ms.get('hurst_4h') or en.get('hurst') or 0.0)
+    # 优先级回落链：market_state_raw.hurst_4h → ensemble.hurst → 顶层hurst_4h → 顶层hurst → 0.5
+    val = (ms.get('hurst_4h') or en.get('hurst')
+           or bs.get('hurst_4h') or bs.get('hurst') or 0.5)
+    return float(val)
 
 def get_liq(sym: str) -> tuple[float, float]:
     """返回 (nearest_short_liq, nearest_long_liq)"""

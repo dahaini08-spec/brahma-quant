@@ -64,7 +64,7 @@ def push_alert_dedup(msg, dedup_key=None):
         sys.path.insert(0, str(BASE / 'scripts'))
         from push_hub import push_jarvis
         push_jarvis(msg, priority='P1',
-                    dedup_key=dedup_key, dedup_ttl=1800)  # 30min去重
+                    dedup_key=dedup_key, dedup_ttl=3600)  # [Fix 2026-11-30 苏摩111] 60min去重，防边界重复推送
     except Exception as _pe:
         push_alert(msg)
 
@@ -179,7 +179,11 @@ def main():
         # 旧逻辑：n≥2时每次运行都append ENTER告警 → 15min×24h=96条
         # 新逻辑：n≥2 ENTER使用dedup_key，30min内不重复推送
         _enter_syms = [s for s in cur if cur[s].get('n', 0) >= 2]
-        _dedup_key = f"iron_enter_{'_'.join(sorted(_enter_syms))}_{int(time.time()//1800)}" if _enter_syms else None
+        # [Fix 2026-12-01 苏摩111] 边界重复修复: 改用ceil(ts/3600)生成key，消除整点切换导致的双发
+        # 旧逻辑: //3600 → 每小时整点key突变，边界处两次推送不同key → 重复
+        # 新逻辑: 偏移+300s再//3600，让key在每小时整点后5min才切换，消除边界重复
+        _ts_iron = max((cur[s].get('ts',0) for s in _enter_syms), default=time.time()) if _enter_syms else time.time()
+        _dedup_key = f"iron_enter_{'_'.join(sorted(_enter_syms))}_{int((_ts_iron+300)//3600)}" if _enter_syms else None
         print(msg)
         push_alert_dedup(msg, dedup_key=_dedup_key)
     else:

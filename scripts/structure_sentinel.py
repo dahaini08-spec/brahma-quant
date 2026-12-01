@@ -579,10 +579,12 @@ def _quick_three_party(sym: str, dim: str, price: float) -> str:
         bw  = json.loads(bw_f.read_text()) if bw_f.exists() else {}
 
         regime  = bs.get('regime', 'CHOP_MID')
-        # hurst读取：优先market_state_raw.hurst_4h，再ensemble.raw_vec.hurst，再兜底0.0
+        # hurst读取：优先market_state_raw.hurst_4h，再ensemble.raw_vec.hurst，再顶层hurst_4h/hurst，再兜底0.5
+        # [Fix 2026-12-01 苏摩111] 增加顶层字段读取，与state_store.get_hurst()保持一致
         _ms = bs.get('market_state_raw', {})
         _ens = bs.get('extra', {}).get('ensemble', {}).get('raw_vec', {})
-        hurst   = float(_ms.get('hurst_4h', _ens.get('hurst', 0.0)) or 0.0)
+        hurst   = float(_ms.get('hurst_4h') or _ens.get('hurst')
+                        or bs.get('hurst_4h') or bs.get('hurst') or 0.5)  # 兜底0.5(随机游走)
         kl      = bs.get('key_levels', {})
         resist  = kl.get('resistance', [price*1.02])
         support = kl.get('support', [price*0.98])
@@ -640,7 +642,30 @@ def _push_alert(trigger: dict) -> None:
     dim      = trigger['dim']
     ts_utc   = datetime.now(timezone.utc).strftime('%m/%d %H:%M UTC')
 
-    vip_hint = _read_latest_vip(sym)
+    # [Fix 2026-12-01 苏摩111] 根据信号方向选择VIP点位
+    # OI反转/支撑池等多头信号 → 显示多单点位，不显示空单
+    _long_dims = ('D2_OI_REVERSAL', 'D6_POOL')
+    _short_dims = ('D5_WALL', 'D4_LSR', 'D1_LSR_CROWD', 'D3_OI_BURST')
+    if dim in _long_dims:
+        # 多头信号：读多单点位（liq_pool支撑附近）
+        import json as _jvip
+        try:
+            _st_vip = _jvip.load(open(str(DATA / f'brahma_state_{sym.lower()}.json')))
+            _liq_p = float(_st_vip.get('liq_pool',0) or 0)
+            _liq_w = float(_st_vip.get('liq_wall',0) or 0)
+            _atr_v = float(_st_vip.get('atr_1h',0) or 0)
+            if _liq_p > 0 and _atr_v > 0:
+                _sl_long = round(_liq_p * 0.985, 1)
+                _rr_long = round((_liq_w - _liq_p) / (_liq_p - _sl_long), 1) if _liq_p > _sl_long else 0
+                vip_hint = (f'🟢 多单区 ${_liq_p:,.0f}~${_liq_p*1.005:,.0f}  SL ${_sl_long:,.0f}  RR{_rr_long:.1f}\n'
+                           f'🔴 空单区（非当前方向，仅参考）${_liq_w:,.0f}\n'
+                           f'现价=${price:,.2f} | GEX{"✅" if float(_st_vip.get("gex_magnet_dist_pct",0) or 0)>=0.5 else "⛔"}\n')
+            else:
+                vip_hint = _read_latest_vip(sym)
+        except Exception:
+            vip_hint = _read_latest_vip(sym)
+    else:
+        vip_hint = _read_latest_vip(sym)
     priority_icon = {'CRITICAL': '🚨', 'HIGH': '⚠️', 'MED': '📡'}.get(priority, '📡')
 
     # CRITICAL级追加精简三方快评（Astra模式：关键节点架构师介入）
@@ -648,12 +673,21 @@ def _push_alert(trigger: dict) -> None:
     if priority == 'CRITICAL':
         astra_block = '\n\n' + _quick_three_party(sym, dim, price)
 
-    # [Fix 2026-11-30 苏摩111] 若cf=WAIT/score<80，VIP点位标注「仅供参考」
-    import json as _jss
+    # [Fix-v2 2026-11-30 苏摩111] cf/score实时读取，与感知行同源
+    import json as _jss, requests as _rqss
     try:
         _st_ss = _jss.load(open(str(DATA / f'brahma_state_{sym.lower()}.json')))
         _cf_ss = _st_ss.get('cf_action','WAIT')
         _sc_ss = float(_st_ss.get('score_final',0) or 0)
+        _ns_lo_ss = float(_st_ss.get('near_short_entry_lo',0) or 0)
+        # 实时验证near_short距离（与state_refresh同一套逻辑）
+        if _ns_lo_ss > 0:
+            try:
+                _px_ss = float(_rqss.get(f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={sym.upper()}USDT',timeout=2).json().get('price',0) or 0)
+                _dist_ss = (_ns_lo_ss - _px_ss) / _px_ss * 100 if _px_ss > 0 else 0
+                if _dist_ss > 5.0 or _dist_ss < -2.0:
+                    _cf_ss = 'WAIT'  # 距离失效，强制标注WAIT
+            except Exception: pass
         _vip_label = '━━━ 参考VIP点位（当前无入场信号，cf=WAIT）━━━' if _cf_ss == 'WAIT' or _sc_ss < 80 else '━━━ 参考VIP点位 ━━━'
     except Exception:
         _vip_label = '━━━ 参考VIP点位 ━━━'
