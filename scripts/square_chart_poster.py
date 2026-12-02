@@ -248,6 +248,15 @@ def load_analysis_data(sym: str) -> dict:
             _liq   = (st.get('extra') or {}).get('liq_snap', {})
             wall   = float(_liq.get('liq_short_5pct') or st.get('liq_short', 0) or 0)
             pool   = float(_liq.get('liq_long_5pct')  or st.get('liq_long', 0)  or 0)
+            # [2026-12-02 苏摩111 P0] 方向守卫：支撑必须在价格下方，压力必须在价格上方
+            # 根因：liq_long在价格上方时，video_post显示支撑>当前价→逻辑错误
+            if price > 0:
+                if wall > 0 and wall < price * 1.001:   # 压力不在上方→用BB上轨
+                    wall = float(st.get('bb_upper_1h',0) or st.get('bb_upper',0) or st.get('swing_high',0) or 0)
+                    if wall and wall < price * 1.001: wall = 0.0
+                if pool > 0 and pool > price * 0.999:   # 支撑不在下方→用BB下轨
+                    pool = float(st.get('bb_lower_1h',0) or st.get('bb_lower',0) or st.get('bb_1h_lo',0) or 0)
+                    if pool and pool > price * 0.999: pool = 0.0
             regime = str(st.get('regime', 'CHOP_MID') or 'CHOP_MID')
             sig    = str(st.get('signal_dir', '') or '')
             bias   = 'LONG' if sig == 'LONG' else 'SHORT' if sig == 'SHORT' else 'WATCH'

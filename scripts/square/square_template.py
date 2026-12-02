@@ -46,6 +46,48 @@ REFERRAL_CTA = ''  # [2026-11-06 苏摩111] 新规移除返佣链接
 # [2026-11-28 苏摩111 限流关闭] VIP_CTA_POOL清空
 VIP_CTA_POOL = []
 
+def _get_resistance(state: dict, price: float = 0) -> float:
+    """获取真实压力位：必须在价格上方，否则用BB上轨替代
+    [2026-12-02 苏摩111 P0] 修复: liq_wall/liq_short有时在价格下方导致价格逻辑错误
+    """
+    if price <= 0:
+        price = float(state.get('price', 0) or 0)
+    if price <= 0:
+        return 0.0
+    # 优先：liq_short/liq_wall（若在价格上方）
+    for k in ('liq_short', 'liq_wall'):
+        v = float(state.get(k, 0) or 0)
+        if v > price * 1.001:  # 至少0.1%以上才算压力
+            return v
+    # 降级：swing_high / bb_upper_1h / high_24h
+    for k in ('swing_high', 'bb_upper_1h', 'bb_upper', 'high_24h'):
+        v = float(state.get(k, 0) or 0)
+        if v > price * 1.001:
+            return v
+    return 0.0
+
+
+def _get_support(state: dict, price: float = 0) -> float:
+    """获取真实支撑位：必须在价格下方，否则用BB下轨替代
+    [2026-12-02 苏摩111 P0] 修复: liq_pool/liq_long有时在价格上方导致支撑显示错误
+    """
+    if price <= 0:
+        price = float(state.get('price', 0) or 0)
+    if price <= 0:
+        return 0.0
+    # 优先：liq_long/liq_pool（若在价格下方）
+    for k in ('liq_long', 'liq_pool'):
+        v = float(state.get(k, 0) or 0)
+        if 0 < v < price * 0.999:  # 至少0.1%以下才算支撑
+            return v
+    # 降级：bb_lower_1h / swing_low / low_24h
+    for k in ('bb_lower_1h', 'bb_lower', 'bb_1h_lo', 'swing_low', 'low_24h'):
+        v = float(state.get(k, 0) or 0)
+        if 0 < v < price * 0.999:
+            return v
+    return 0.0
+
+
 def _get_vip_cta() -> str:
     """[2026-11-28 苏摩111 限流关闭] 自动帖不返回VIP引流"""
     return ""
@@ -235,10 +277,58 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
             return ''
         return fmt.format(v)
 
-    btc_wall = _short('BTC', 'liq_wall')
-    btc_pool = _short('BTC', 'liq_pool')
-    eth_wall = _short('ETH', 'liq_wall')
-    eth_pool = _short('ETH', 'liq_pool')
+    # [2026-12-02 苏摩111 P0] 方向守卫：从brahma_state直接读正确方向价位
+    def _resist(sym):
+        """真实压力位（上方）"""
+        price = _num(sym, 'price', 0) or float(analysis_by_sym.get(sym,{}).get('price',0) or 0)
+        # 先尝试analysis_by_sym里的字段
+        for f in ('liq_short','liq_wall'):
+            v = _num(sym, f, 0)
+            if v > 0 and (price <= 0 or v > price * 1.001):
+                return v
+        # 降级：brahma_state bb_upper
+        try:
+            import json as _jj; from pathlib import Path as _PP
+            _sp = _PP(__file__).parent.parent.parent / 'data' / f'brahma_state_{sym.lower()}.json'
+            if _sp.exists():
+                _st = _jj.loads(_sp.read_text())
+                _p = float(_st.get('price',0) or price)
+                for _k in ('liq_short','liq_wall','bb_upper_1h','bb_upper','swing_high','high_24h'):
+                    _v = float(_st.get(_k,0) or 0)
+                    if _v > 0 and _v > _p * 1.001:
+                        return _v
+        except Exception: pass
+        return 0.0
+
+    def _support(sym):
+        """真实支撑位（下方）"""
+        price = _num(sym, 'price', 0) or float(analysis_by_sym.get(sym,{}).get('price',0) or 0)
+        for f in ('liq_long','liq_pool'):
+            v = _num(sym, f, 0)
+            if v > 0 and (price <= 0 or v < price * 0.999):
+                return v
+        # 降级：brahma_state bb_lower
+        try:
+            import json as _jj2; from pathlib import Path as _PP2
+            _sp = _PP2(__file__).parent.parent.parent / 'data' / f'brahma_state_{sym.lower()}.json'
+            if _sp.exists():
+                _st = _jj2.loads(_sp.read_text())
+                _p = float(_st.get('price',0) or price)
+                for _k in ('liq_long','liq_pool','bb_lower_1h','bb_lower','bb_1h_lo','swing_low','low_24h'):
+                    _v = float(_st.get(_k,0) or 0)
+                    if _v > 0 and _v < _p * 0.999:
+                        return _v
+        except Exception: pass
+        return 0.0
+
+    btc_wall_v = _resist('BTC')
+    btc_pool_v = _support('BTC')
+    eth_wall_v = _resist('ETH')
+    eth_pool_v = _support('ETH')
+    btc_wall = f'{btc_wall_v:,.0f}' if btc_wall_v else ''
+    btc_pool = f'{btc_pool_v:,.0f}' if btc_pool_v else ''
+    eth_wall = f'{eth_wall_v:,.0f}' if eth_wall_v else ''
+    eth_pool = f'{eth_pool_v:,.0f}' if eth_pool_v else ''
 
     bias_map = {'BTC': data_btc.get('bias', 'NONE'), 'ETH': data_eth.get('bias', 'NONE')}
     n_bear = sum(1 for b in bias_map.values() if b == 'SHORT')
@@ -320,10 +410,13 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
     for sym in ('BTC', 'ETH'):
         d = analysis_by_sym.get(sym, {})
         b = d.get('bias', 'NONE')
-        wall = d.get('liq_wall')
-        pool = d.get('liq_pool')
-        wall_s = _short(sym, 'liq_wall')
-        pool_s = _short(sym, 'liq_pool')
+        # [2026-12-02 苏摩111 P0] 用守卫版本确保压力在上方、支撑在下方
+        wall_v = _resist(sym)
+        pool_v = _support(sym)
+        wall = wall_v or d.get('liq_wall')
+        pool = pool_v or d.get('liq_pool')
+        wall_s = f'{wall_v:,.0f}' if wall_v else _short(sym, 'liq_wall')
+        pool_s = f'{pool_v:,.0f}' if pool_v else _short(sym, 'liq_pool')
         if b == 'SHORT':
             parts = []
             if wall_s:
