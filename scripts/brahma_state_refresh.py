@@ -1017,7 +1017,7 @@ def main():
                 _px7 = float(_state_copy.get('price') or 0)
                 # swing_high / swing_low：从1H K线近24根计算
                 if not _state_copy.get('swing_high') or not _state_copy.get('swing_low'):
-                    _kl7 = _fapi7(f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym7}&interval=1h&limit=24')
+                    _kl7 = _fapi7(f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym7}&interval=1h&limit=100')
                     if _kl7:
                         _swh7 = max(float(k[2]) for k in _kl7)
                         _swl7 = min(float(k[3]) for k in _kl7)
@@ -1185,9 +1185,9 @@ def main():
                 if _px_pj > 0 and _atr1h <= 0:
                     try:
                         _kl_atr = _rq_pj.get(
-                            f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym}USDT&interval=1h&limit=20'
+                            f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym}USDT&interval=1h&limit=100'
                             if not _sym.endswith('USDT') else
-                            f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym}&interval=1h&limit=20',
+                            f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym}&interval=1h&limit=100',
                             timeout=3
                         ).json()
                         if isinstance(_kl_atr, list) and len(_kl_atr) >= 15:
@@ -1202,9 +1202,9 @@ def main():
                 if _px_pj > 0 and _atr1h > 0:
                     # 方案1: BB上轨反弹做空（若RSI>60）
                     _kl = _rq_pj.get(
-                        f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym}USDT&interval=1h&limit=25'
+                        f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym}USDT&interval=1h&limit=100'
                         if not _sym.endswith('USDT') else
-                        f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym}&interval=1h&limit=25',
+                        f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym}&interval=1h&limit=100',
                         timeout=3
                     ).json()
                     if isinstance(_kl, list) and len(_kl) >= 20:
@@ -1377,7 +1377,7 @@ def main():
                 import requests as _req_p3a
                 _tk_p3 = _sym if _sym.endswith('USDT') else _sym+'USDT'
                 _kl_p3_1h = _req_p3a.get(
-                    f'https://fapi.binance.com/fapi/v1/klines?symbol={_tk_p3}&interval=1h&limit=250',
+                    f'https://fapi.binance.com/fapi/v1/klines?symbol={_tk_p3}&interval=1h&limit=1000',
                     timeout=5
                 ).json()
                 if isinstance(_kl_p3_1h, list) and len(_kl_p3_1h) >= 50:
@@ -1417,7 +1417,7 @@ def main():
                     try:
                         import requests as _rq_a4, numpy as _np_a4
                         _kl_4h_v = _rq_a4.get(
-                            f'https://fapi.binance.com/fapi/v1/klines?symbol={_tk_p3}&interval=4h&limit=20',
+                            f'https://fapi.binance.com/fapi/v1/klines?symbol={_tk_p3}&interval=4h&limit=100',
                             timeout=3).json()
                         if isinstance(_kl_4h_v,list) and len(_kl_4h_v)>=15:
                             _ha4=[float(x[2]) for x in _kl_4h_v]; _la4=[float(x[3]) for x in _kl_4h_v]; _ca4=[float(x[4]) for x in _kl_4h_v]
@@ -1524,7 +1524,7 @@ def main():
                 import requests as _req_p3d
                 _tk_p3d = _sym if _sym.endswith('USDT') else _sym+'USDT'
                 _kl_p3_15m = _req_p3d.get(
-                    f'https://fapi.binance.com/fapi/v1/klines?symbol={_tk_p3d}&interval=15m&limit=60',
+                    f'https://fapi.binance.com/fapi/v1/klines?symbol={_tk_p3d}&interval=15m&limit=200',
                     timeout=4
                 ).json()
                 if isinstance(_kl_p3_15m, list) and len(_kl_p3_15m) >= 15:
@@ -2597,7 +2597,7 @@ def _inject_fangcang_to_state():
                     import urllib.request as _ur, json as _js, statistics as _st
                     _sym_for_kl = sym_key.upper() + 'USDT' if not sym_key.upper().endswith('USDT') else sym_key.upper()
                     _kl = _js.loads(_ur.urlopen(
-                        f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym_for_kl}&interval=4h&limit=20',  # [BRAHMA-A07 2026-11-09 苏摩111] 合约标的K线必须走fapi
+                        f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym_for_kl}&interval=4h&limit=100',  # [BRAHMA-A07 2026-11-09 苏摩111] 合约标的K线必须走fapi
                         timeout=5).read())
                     _cl = [float(k[4]) for k in _kl]
                     _mean = _st.mean(_cl)
@@ -2878,7 +2878,7 @@ def _inject_realtime_fields_to_state():
                     f'https://fapi.binance.com/futures/data/openInterestHist?symbol={sym_usdt}&period=1h&limit=6',
                     timeout=5, context=_ctx).read())
                 _kl4c = _j.loads(_ur.urlopen(
-                    f'https://fapi.binance.com/fapi/v1/klines?symbol={sym_usdt}&interval=1h&limit=6',
+                    f'https://fapi.binance.com/fapi/v1/klines?symbol={sym_usdt}&interval=1h&limit=50',
                     timeout=5, context=_ctx).read())
                 _shock_n = 0
                 for _si in range(1, min(len(_oi4), len(_kl4c))):
@@ -3114,7 +3114,7 @@ def _inject_realtime_fields_to_state():
             try:
                 # 拉取1H/4H K线
                 _k1h_url = f'https://fapi.binance.com/fapi/v1/klines?symbol={sym_usdt}&interval=1h&limit=100'
-                _k4h_url = f'https://fapi.binance.com/fapi/v1/klines?symbol={sym_usdt}&interval=4h&limit=60'
+                _k4h_url = f'https://fapi.binance.com/fapi/v1/klines?symbol={sym_usdt}&interval=4h&limit=1000'
                 _k1h = _j.loads(_ur.urlopen(_k1h_url, timeout=6, context=_ctx).read())
                 _k4h = _j.loads(_ur.urlopen(_k4h_url, timeout=6, context=_ctx).read())
 
