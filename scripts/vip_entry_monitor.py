@@ -93,6 +93,16 @@ def run():
         near_lo   = abs(px - entry_lo) / px < 0.003
         near_hi   = abs(px - entry_hi) / px < 0.003
 
+        # [P0 价格已超出触发区保护 2026-12-02 苏摩111]
+        # SHORT: 价格已跌破entry_lo*0.98 = 触发区已过，跳过
+        if direction == 'short' and px < entry_lo * 0.98:
+            print(f'[vip_entry_monitor] {sym} SHORT价格已越过触发区 px={px:.2f}<entry_lo*0.98={entry_lo*0.98:.2f} 跳过')
+            continue
+        # LONG: 价格已涨破entry_hi*1.02 = 触发区已过，跳过
+        if direction == 'long' and px > entry_hi * 1.02:
+            print(f'[vip_entry_monitor] {sym} LONG价格已越过触发区 px={px:.2f}>entry_hi*1.02={entry_hi*1.02:.2f} 跳过')
+            continue
+
         if not (in_zone or near_lo or near_hi): continue
 
         key = f'entry_{sym}_{direction}_{int(entry_lo)}'
