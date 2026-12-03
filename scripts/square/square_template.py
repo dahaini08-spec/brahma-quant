@@ -330,7 +330,13 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
     eth_wall = f'{eth_wall_v:,.0f}' if eth_wall_v else ''
     eth_pool = f'{eth_pool_v:,.0f}' if eth_pool_v else ''
 
-    bias_map = {'BTC': data_btc.get('bias', 'NONE'), 'ETH': data_eth.get('bias', 'NONE')}
+    # [2026-12-03 苏摩111 P0] signal_dir→bias映射（brahma_state直接存signal_dir字段）
+    def _bias(d):
+        b = d.get('bias') or d.get('signal_dir','')
+        if isinstance(b, str) and b.upper() in ('LONG','SHORT','WATCH','WAIT','NONE','NEUTRAL'):
+            return b.upper() if b.upper() not in ('WATCH','WAIT','NEUTRAL') else 'NONE'
+        return 'NONE'
+    bias_map = {'BTC': _bias(data_btc), 'ETH': _bias(data_eth)}
     n_bear = sum(1 for b in bias_map.values() if b == 'SHORT')
     n_bull = sum(1 for b in bias_map.values() if b == 'LONG')
 
@@ -417,7 +423,15 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         pool = pool_v or d.get('liq_pool')
         wall_s = f'{wall_v:,.0f}' if wall_v else _short(sym, 'liq_wall')
         pool_s = f'{pool_v:,.0f}' if pool_v else _short(sym, 'liq_pool')
-        if b == 'SHORT':
+        # [2026-12-03 苏摩111 P0] 区间守卫：pressure-support距离<1.5%→强制WAIT
+        # 根因：震荡区间内wall/pool过近→给出无法操作的假价位→读者按此交易即亏损
+        _price_now = wall_v if wall_v else _num(sym, 'price', 0)
+        _interval_pct = 0.0
+        if wall_v > 0 and pool_v > 0 and _price_now > 0:
+            _interval_pct = (wall_v - pool_v) / _price_now * 100
+        _force_wait = (_interval_pct > 0 and _interval_pct < 1.5)
+
+        if b == 'SHORT' and not _force_wait:
             parts = []
             if wall_s:
                 parts.append(f'上方止损墙${wall_s}是反弹阻力')
@@ -427,10 +441,10 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
                 seg = f'{sym}：系统判空。' + '，'.join(parts) + '。'
             else:
                 _d = analysis_by_sym.get(sym, {})
-                _w = float(_d.get('liq_wall',0) or _d.get('liq_short',0) or 0)
+                _w = float(_d.get('liq_short',0) or _d.get('liq_wall',0) or 0)
                 seg = (f'{sym}：系统判空。🚧 等反弹到${_w:,.0f}附近收阴再入场。'
                        if _w > 0 else f'{sym}：系统判空。等反弹到止损墙收阴确认再入场。')
-        elif b == 'LONG':
+        elif b == 'LONG' and not _force_wait:
             parts = []
             if pool_s:
                 parts.append(f'下方支撑池${pool_s}是回踩买点')
@@ -440,9 +454,14 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
                 seg = f'{sym}：系统看多。' + '，'.join(parts) + '。'
             else:
                 _d = analysis_by_sym.get(sym, {})
-                _p = float(_d.get('liq_pool',0) or _d.get('liq_long',0) or 0)
+                _p = float(_d.get('liq_long',0) or _d.get('liq_pool',0) or 0)
                 seg = (f'{sym}：系统看多。🛡️ 等回踩${_p:,.0f}收阳确认再试多。'
                        if _p > 0 else f'{sym}：系统看多。等回踩支撑收阳确认再试多。')
+        elif b in ('SHORT','LONG') and _force_wait:
+            # 区间过窄→降级为WAIT表述，不给假价位
+            _dir = '判空' if b=='SHORT' else '看多'
+            seg = (f'{sym}：系统{_dir}，但区间过窄（{_interval_pct:.1f}%），等结构拉开再动手。'
+                   + '\n  今天不给入场条件——等哪边先走出来再跟，不猜中间位置。')
         else:
             # [2026-11-28 苏摩111] WAIT场景加价位emoji视觉强调
             if wall_s and pool_s:

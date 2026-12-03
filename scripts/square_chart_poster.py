@@ -411,6 +411,11 @@ def build_and_post_chart(syms=('BTC', 'ETH'), dry_run=False) -> bool:
         print('[chart] 24h内重复，跳过')
         return False
 
+    # [2026-12-03 苏摩111 P0] 内容守卫：<50字=空帖拦截
+    if len(text_content.strip()) < 50:
+        print(f'[chart] 内容过短({len(text_content.strip())}字<50字)，拦截不发（防空帖）')
+        return False
+
     if dry_run:
         print('[chart DRY-RUN]')
         print(f'  图表数量: {len(images_b64)}')

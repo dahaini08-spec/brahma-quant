@@ -365,13 +365,13 @@ def run(dry_run=False):
         f'▌BTC  ${btc_price:,.0f}',
         f'  体制: {regime_cn(btc_regime, btc_regime)}  信号: {bias_cn(btc_bias, btc_bias)}',
         # [2026-11-30 苏摩111 P1] 止损墙/支撑池距离<1%过滤，异常数据不显示
-        f'  🚧 压力 ${btc_wall:,.0f}  (+{(btc_wall/btc_price-1)*100:.1f}%)' if btc_wall and (btc_wall/btc_price-1)*100 >= 1.0 else ('  止损墙: 数据更新中' if not btc_wall else f'  🚧 压力 ${btc_wall:,.0f}（结构紧贴，请谨慎参考）'),
-        f'  🛡️ 支撑 ${btc_pool:,.0f}  (-{(1-btc_pool/btc_price)*100:.1f}%)' if btc_pool and (1-btc_pool/btc_price)*100 >= 1.0 else ('  支撑池: 数据更新中' if not btc_pool else f'  🛡️ 支撑 ${btc_pool:,.0f}（结构紧贴，请谨慎参考）'),
+        f'  🚧 压力 ${btc_wall:,.0f}  (+{(btc_wall/btc_price-1)*100:.1f}%)' if btc_wall and (btc_wall/btc_price-1)*100 >= 1.0 else ('  止损墙: 数据更新中' if not btc_wall else f'  压力: 数据更新中'),
+        f'  🛡️ 支撑 ${btc_pool:,.0f}  (-{(1-btc_pool/btc_price)*100:.1f}%)' if btc_pool and (1-btc_pool/btc_price)*100 >= 1.0 else ('  支撑池: 数据更新中' if not btc_pool else f'  支撑: 数据更新中'),
         '',
         f'▌ETH  ${eth_price:,.2f}',
         f'  体制: {regime_cn(eth_regime, eth_regime)}  信号: {bias_cn(eth_bias, eth_bias)}',
-        f'  🚧 压力 ${eth_wall:,.2f}  (+{(eth_wall/eth_price-1)*100:.1f}%)' if eth_wall and (eth_wall/eth_price-1)*100 >= 1.0 else ('  止损墙: 数据更新中' if not eth_wall else f'  🚧 压力 ${eth_wall:,.2f}（结构紧贴，请谨慎参考）'),
-        f'  🛡️ 支撑 ${eth_pool:,.2f}  (-{(1-eth_pool/eth_price)*100:.1f}%)' if eth_pool and (1-eth_pool/eth_price)*100 >= 1.0 else ('  支撑池: 数据更新中' if not eth_pool else f'  🛡️ 支撑 ${eth_pool:,.2f}（结构紧贴，请谨慎参考）'),
+        f'  🚧 压力 ${eth_wall:,.2f}  (+{(eth_wall/eth_price-1)*100:.1f}%)' if eth_wall and (eth_wall/eth_price-1)*100 >= 1.0 else ('  止损墙: 数据更新中' if not eth_wall else f'  压力: 数据更新中'),
+        f'  🛡️ 支撑 ${eth_pool:,.2f}  (-{(1-eth_pool/eth_price)*100:.1f}%)' if eth_pool and (1-eth_pool/eth_price)*100 >= 1.0 else ('  支撑池: 数据更新中' if not eth_pool else f'  支撑: 数据更新中'),
         '',
     ]
 
