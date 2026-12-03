@@ -100,10 +100,21 @@ _catchup_post "scripts/square_video_poster.py"        "video_post" 9 22
 _catchup_post "scripts/square/square_edu_poster.py"   "education"  6 22
 
 # 价格预警监控（P0修复 2026-10-10 苏摩111: nohup→setsid，脱离控制终端防gateway重启带走）
-if ! pgrep -f "price_alert_monitor" > /dev/null 2>&1; then
+# [P0-resurrect fix 2026-12-03 苏摩111] 加入日志新鲜度守卫
+# 原因: price_alert_monitor是单次运行脚本(非长驻进程)，pgrep永远找不到进程→每次resurrect都重启
+# 修复: 若日志在过去15分钟内有更新 → 进程正常运行中，跳过本次启动
+_ALERT_LOG="/root/.openclaw/workspace/trading-system/logs/price_alert.log"
+_ALERT_FRESH=false
+if [ -f "$_ALERT_LOG" ]; then
+    _ALERT_AGE=$(( ( $(date +%s) - $(stat -c %Y "$_ALERT_LOG") ) / 60 ))
+    [ "$_ALERT_AGE" -lt 15 ] && _ALERT_FRESH=true
+fi
+if ! pgrep -f "price_alert_monitor" > /dev/null 2>&1 && ! $_ALERT_FRESH; then
     echo "[resurrect] price_alert_monitor 重启"
-    setsid python3 /root/.openclaw/workspace/trading-system/scripts/price_alert_monitor.py \
+    setsid timeout 55 python3 /root/.openclaw/workspace/trading-system/scripts/price_alert_monitor.py \
         >> /root/.openclaw/workspace/trading-system/logs/price_alert.log 2>&1 &
+elif $_ALERT_FRESH; then
+    : # 日志新鲜(< 15min) → 跳过，防止重复启动
 fi
 
 # ══ State自愈层 [封印 2026-10-22 苏摩111] ══════════════════════════════
