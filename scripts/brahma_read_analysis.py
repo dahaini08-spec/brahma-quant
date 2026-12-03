@@ -68,7 +68,15 @@ def load_state(sym: str) -> dict:
         if isinstance(_k1h,list) and len(_k1h)>=15:
             c1h=[float(k[4]) for k in _k1h]
             st['rsi_1h_live'] = _rt_rsi(c1h,14)
+            st['rsi_1h']      = st['rsi_1h_live']  # [Fix-RSI15M 2026-12-03 苏摩111] 同步覆盖rsi_1h
             st['atr_1h']      = _rt_atr(_k1h,14)  # 覆盖缓存ATR
+        # [Fix-RSI15M 2026-12-03 苏摩111] 新增15M RSI实时计算——模版读取rsi_15m=0.0根治
+        try:
+            _k15m = _rq_rt.get(f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym_q}&interval=15m&limit=30',timeout=4).json()
+            if isinstance(_k15m,list) and len(_k15m)>=15:
+                c15m=[float(k[4]) for k in _k15m]
+                st['rsi_15m'] = _rt_rsi(c15m,14)
+        except Exception: pass  # 15M失败不影响主流
         if isinstance(_k4h,list) and len(_k4h)>=10:
             c4h=[float(k[4]) for k in _k4h]
             st['rsi_4h_live'] = _rt_rsi(c4h,6)

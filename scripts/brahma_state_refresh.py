@@ -3263,7 +3263,13 @@ def _inject_realtime_fields_to_state():
                                 if _olo > _px_rt * 0.995:
                                     state['entry_lo'] = round(_olo, 1)
                                     state['entry_hi'] = round(_ohi, 1)
-                            # else: 保留旧entry_lo（liq兜底由format_full_report处理）
+                            # [Fix-EntryHi 2026-12-03 苏摩111] 兜底：entry_hi=None导致EV=0根治
+                            # swing/OB都不满足时，用当前价±0.5%兜底
+                            if not state.get('entry_hi'):
+                                _e_lo = float(state.get('entry_lo') or _px_rt)
+                                state['entry_hi'] = round(_e_lo * 1.005, 1)
+                                if not state.get('entry_lo'):
+                                    state['entry_lo'] = round(_px_rt * 1.000, 1)
                         elif _sig == 'LONG':
                             if _swing_ok_l:
                                 state['entry_lo'] = round(_swl * 0.995, 1)
@@ -3275,6 +3281,11 @@ def _inject_realtime_fields_to_state():
                                 if _ohi < _px_rt * 1.005:
                                     state['entry_lo'] = round(_olo, 1)
                                     state['entry_hi'] = round(_ohi, 1)
+                            # [Fix-EntryHi-Long 2026-12-03 苏摩111] LONG方向兜底
+                            if not state.get('entry_hi'):
+                                _e_hi = float(state.get('entry_hi') or _px_rt)
+                                state['entry_lo'] = round(_px_rt * 0.995, 1)
+                                state['entry_hi'] = round(_px_rt * 1.000, 1)
                         print(f'[rt_inject_v2] {sym_key} entry_ssot: sig={_sig} entry_lo={state.get("entry_lo")} swing_h={_swh} swing_l={_swl}')
                 except Exception as _ee:
                     print(f'[rt_inject_v2] {sym_key} entry_ssot_err: {_ee}')
