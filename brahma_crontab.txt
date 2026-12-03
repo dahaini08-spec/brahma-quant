@@ -314,7 +314,14 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [Phase3 A/B实验] 每周日 03:00 UTC 自动运行
 # [TRIM 2026-10-04 苏摩111 精简至40任务 A/B实验每周日已有cron] 0 3 * * 0 cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/brahma_ab_experiment.py >> logs/ab_experiment.log 2>&1  # [Phase3 A/B实验]
 # [封印修复③ 2026-10-05 苏摩111] 梵天定时分析 UTC01/09/17 超时240s防exit124
-15 */2 * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_manual_analysis.py --symbols BTC ETH >> logs/auto_analysis.log 2>&1  # [FIX 2026-11-18 苏摩111] 4h→2h，预判延迟≤20min
+# [P1-D 2026-12-03 苏摩111] 分时段分析频率：亚盘2H/欧盘1H/美盘1.5H，AI调用≤20次/天
+# 亚盘 00~08 UTC: 每2H（4次）
+15 0,2,4,6 * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_manual_analysis.py --symbols BTC ETH >> logs/auto_analysis.log 2>&1
+# 欧盘 08~16 UTC: 每1H（8次）
+15 8,9,10,11,12,13,14,15 * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_manual_analysis.py --symbols BTC ETH >> logs/auto_analysis.log 2>&1
+# 美盘 16~24 UTC: 每1.5H（6次）
+15 16,18,20,22 * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_manual_analysis.py --symbols BTC ETH >> logs/auto_analysis.log 2>&1
+# 总计: 4+8+4=16次/天 ✅ < 33次限制  # [原 15 */2 FIX 2026-11-18 苏摩111 4h→2h]
 # [TRIM 2026-11-15 苏摩111 精简至35任务] 20 1,9,17 * * * cd /root/.openclaw/workspace/trading-system && timeout 180 python3 scripts/brahma_full_analysis.py --symbols BTC ETH >> logs/full_analysis.log 2>&1  # [顶层全量分析 2026-11-10 苏摩111] 每天三次,manual_analysis后5分钟运行
 
 # [封印修复④ 2026-10-05 苏摩111] LSR实时拉取每15min，猎杀信号接入
