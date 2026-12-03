@@ -3128,6 +3128,16 @@ def _inject_realtime_fields_to_state():
                 state['rsi_1h'] = _rsi(_k1h)
                 state['rsi_4h'] = _rsi(_k4h)
 
+                # EMA写入 [P1-A 2026-12-03]
+                def _ema(cl, n):
+                    e=cl[0]; k=2/(n+1)
+                    for c in cl[1:]: e=c*k+e*(1-k)
+                    return round(e, 4)
+                _cl1h = [float(k[4]) for k in _k1h]
+                state['ema20_1h'] = _ema(_cl1h, 20)
+                state['ema50_1h'] = _ema(_cl1h, 50)
+                state['ema200_1h'] = _ema(_cl1h, 200)
+
                 # ATR精确计算
                 def _atr(kl, p=14):
                     trs=[]
@@ -3273,9 +3283,15 @@ def _inject_realtime_fields_to_state():
             except Exception as _ve:
                 print(f'[rt_inject_v2] {sym_key} v2_err: {_ve}')
 
+            # [Fix-FieldAlias 2026-12-03 苏摩111] 模版字段别名层——state字段名和模版读取名对齐
+            state.setdefault('taker_ratio_1h',  state.get('taker_1h'))     # 别名: taker_1h
+            state.setdefault('taker_ratio_15m', state.get('taker_15m'))    # 别名: taker_15m
+            state.setdefault('oi_signal_1h', state.get('oi_signal') or state.get('oi_direction') or state.get('oi_trend'))  # 别名
+            state.setdefault('oi_pct_change', state.get('oi_1h_chg') or state.get('oi_1h'))   # 别名
+            state.setdefault('funding_rate', state.get('fr') or state.get('fr_now'))          # 别名: fr
             tmp.write_text(_j.dumps(state, ensure_ascii=False))
             tmp.replace(state_f)
-            print(f'[rt_inject] {sym_key}: lsr_big={state.get("lsr_big")} fr_now={state.get("fr_now")} oi_signal={state.get("oi_signal")}')
+            print(f'[rt_inject] {sym_key}: lsr_big={state.get("lsr_big")} fr_now={state.get("fr_now")} oi_signal={state.get("oi_signal")} alias_ok={bool(state.get("taker_ratio_1h"))}')
         except Exception as _e:
             print(f'[rt_inject] {sym_key} err: {_e}')
 

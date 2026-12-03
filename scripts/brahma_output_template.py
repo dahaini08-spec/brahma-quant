@@ -526,8 +526,9 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
     _swh = float(d.get('swing_high', 0) or 0)
     _swl = float(d.get('swing_low', 0) or 0)
     # swing结构位有效：距当前价2%-5%范围内
-    _swing_valid_short = _swh > p * 1.005 and _swh < p * 1.08
-    _swing_valid_long  = _swl > p * 0.92  and _swl < p * 0.995
+    # [Fix-ImmediateEntry 2026-12-03 苏摩111] 价格已在swing_high附近(±2%)=即时入场，扩展下边界0.98
+    _swing_valid_short = _swh > p * 0.98 and _swh < p * 1.08  # 原1.005→0.98，捕获「当前价已在入场区」
+    _swing_valid_long  = _swl > p * 0.92  and _swl < p * 1.02  # 原0.995→1.02，捕获「当前价已在入场区」
     _entry_lo_raw = d.get('entry_lo', 0.0)
     _entry_hi_raw = d.get('entry_hi', 0.0)
     _signal_dir   = d.get('signal_dir', d.get('direction', ''))
@@ -1303,8 +1304,14 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
             '```',
             f'🌿 姓赵不宣 | {sym} 今日布局',
             f'——— {sym} ${p:,.1f} ———',
-            f'{icon} {dir_cn}｜挂单区 ${_e_lo:,.1f}~${_e_hi:,.1f}',
-            f'触发条件: {"价格进入区间 + 1H收阴确认" if signal_dir=="SHORT" else "价格进入区间 + 1H收阳确认"}',
+            # [Fix-ImmediateEntry 2026-12-03 苏摩111] 价格已在入场区→即时入场
+            *(
+                [f'{icon} {dir_cn}｜⚡即时入场 ${_e_lo:,.1f}~${_e_hi:,.1f}（当前价已在区间）',
+                 f'触发条件: {"1H收阴确认即可" if signal_dir=="SHORT" else "1H收阳确认即可"}']
+                if (_e_lo <= p <= _e_hi * 1.005) else
+                [f'{icon} {dir_cn}｜挂单区 ${_e_lo:,.1f}~${_e_hi:,.1f}',
+                 f'触发条件: {"价格进入区间 + 1H收阴确认" if signal_dir=="SHORT" else "价格进入区间 + 1H收阳确认"}']
+            ),
             f'[{"逆势短多(大方向SHORT,顺势=空)" if signal_dir=="SHORT" else "顺势做多" if signal_dir=="LONG" else "WAIT方向未确认"}｜时框:1H-4H反弹]',
             *(
                 [f'🎯 高频锁利 ${_tp_short:,.1f}（3×ATR_1H，震荡出场）',
