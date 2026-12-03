@@ -3295,6 +3295,28 @@ def _inject_realtime_fields_to_state():
                 print(f'[rt_inject_v2] {sym_key} v2_err: {_ve}')
 
             # [Fix-FieldAlias 2026-12-03 苏摩111] 模版字段别名层——state字段名和模版读取名对齐
+            # [Fix-SLTP 2026-12-03 苏摩111] sl/tp1兜底计算—Layer3 EV依赖这两个字段
+            # 根因: sl=0导致tp1=0导致ev_pct=0导致Layer3拒绝
+            _px_sl   = float(state.get('price', 0) or 0)
+            _sig_sl  = str(state.get('signal_dir', '') or '')
+            _elo_sl  = float(state.get('entry_lo', 0) or 0)
+            _ehi_sl  = float(state.get('entry_hi', 0) or 0)
+            _atr1h_sl= float(state.get('atr_1h', 0) or state.get('atr', 0) or _px_sl * 0.006)
+            _atr4h_sl= float(state.get('atr_4h', 0) or _px_sl * 0.012)
+            _swl_sl  = float(state.get('swing_low', 0) or 0)
+            _swh_sl  = float(state.get('swing_high', 0) or 0)
+            if not state.get('sl') or float(state.get('sl') or 0) == 0:
+                if 'SHORT' in _sig_sl and _ehi_sl > 0:
+                    state['sl'] = round(_ehi_sl + max(_ehi_sl * 0.02, _atr4h_sl * 1.5), 1)
+                elif 'LONG' in _sig_sl and _elo_sl > 0:
+                    state['sl'] = round(_elo_sl - max(_elo_sl * 0.02, _atr4h_sl * 1.5), 1)
+            if not state.get('tp1') or float(state.get('tp1') or 0) == 0:
+                if 'SHORT' in _sig_sl:
+                    _tp1_sl = _swl_sl if (_swl_sl > 0 and _swl_sl < _px_sl * 0.97) else round(_px_sl - _atr4h_sl * 2.5, 1)
+                    state['tp1'] = _tp1_sl
+                elif 'LONG' in _sig_sl:
+                    _tp1_sl = _swh_sl if (_swh_sl > _px_sl * 1.03) else round(_px_sl + _atr4h_sl * 2.5, 1)
+                    state['tp1'] = _tp1_sl
             state.setdefault('taker_ratio_1h',  state.get('taker_1h'))     # 别名: taker_1h
             state.setdefault('taker_ratio_15m', state.get('taker_15m'))    # 别名: taker_15m
             state.setdefault('oi_signal_1h', state.get('oi_signal') or state.get('oi_direction') or state.get('oi_trend'))  # 别名
