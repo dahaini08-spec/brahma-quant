@@ -69,7 +69,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # liqmap OKX REST轮询 — :09每2h（替代常驻WS）
 # [TRIM 2026-10-04 苏摩111 精简至40任务 OKX清算数据低优先级，liq_heatmap已有Binance数据] 09 */2 * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/liq_okx_fetcher.py >> logs/liqmap.log 2>&1
 # HAR-RV缓存独立刷新 — :11每4h（[9.27HAR-RV cron挂回 苏摩111] 防分析链懒加载失活；原子写已修并发根因）
-13 * * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/hurst_refresh.py >> logs/hurst_refresh.log 2>&1  # [P1-2 Hurst实时4H’1H 2026-11-10 苏摩111]
+17 * * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/hurst_refresh.py >> logs/hurst_refresh.log 2>&1  # [P1-2 Hurst实时4H’1H 2026-11-10 苏摩111]
 11,41 * * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/har_rv_refresh.py >> logs/har_rv_refresh.log 2>&1  # [P1-2 HAR-RV实时4H’1H 2026-11-10 苏摩111]
 # 依赖自愈兜底 — 每15min（[9.27wheelhouse 苏摩111] overlaybd重置回滚dist-packages，wheelhouse持久层恢复）
 # [TRIM 2026-10-04 苏摩111 精简至40任务 依赖检查每日1次足够，已注释掉独立cron] 0 * * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/ensure_deps.py  >> logs/ensure_deps.log 2>&1 # [2.0降频 15min→1h]
@@ -102,7 +102,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [TRIM 2026-10-04 苏摩111 精简至40任务 鲸鱼监控低价值，OI+LSR已覆盖] 33 */4 * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/whale_monitor.py >> logs/whale_monitor.log 2>&1
 # liq heatmap — :45 每4h
 # [TRIM 2026-11-15 苏摩111 精简至35任务] */30 * * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/field_monitor.py >> logs/field_monitor.log 2>&1  # [封印 2026-11-06 苏摩111] 字段级健康监控（每10min）  # [整治 2026-11-10 苏摩111] 10min→30min，state每小时更新
-5,35 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/liq_data_keeper.py >> logs/liq_keeper.log 2>&1  # [恢复 2026-11-28 苏摩111] 清算热图30min间隔
+9,39 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/liq_data_keeper.py >> logs/liq_keeper.log 2>&1  # [恢复 2026-11-28 苏摩111] 清算热图30min间隔
 3 * * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/oi_heatmap_builder.py --symbols BTC ETH >> logs/heatmap.log 2>&1  # [恢复 2026-11-28 苏摩111] 清算热力图每小时更新
 # brahma autocheck — :50 每6h
 # [TRIM 2026-10-04 苏摩111 精简至40任务 系统自检由autonomous_loop覆盖] 50 */6 * * * cd /root/.openclaw/workspace/trading-system && timeout 300 python3 scripts/brahma_autocheck.py --push >> logs/syscron.log  # [2.0 timeout] 2>&1
@@ -205,7 +205,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 4 */4 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 -c "from brahma_brain.gex_unified import scan_gex; [scan_gex(s,force=True) for s in ['BTC','ETH']]" >> logs/gex_cron.log 2>&1  # [P1-F 2026-10-10] 4H→1H ZeroFlip感知及时
 # vol_beta刷新 — 每4小时
 # [9.18 修复] vol_beta从:00移到:04错峰
-4 */4 * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 -c "from brahma_brain.vol_beta_engine import run; run('BTC'); run('ETH')" >> logs/vol_beta_cron.log 2>&1
+6 */4 * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 -c "from brahma_brain.vol_beta_engine import run; run('BTC'); run('ETH')" >> logs/vol_beta_cron.log 2>&1
 
 # process-guardian — 每10min纯脚本,不消耗AI积分
 # [P1-③ 2026-09-30 苏摩111] process_guardian下线（与process_resurrect 100%重叠，收敛5→3）
@@ -215,7 +215,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [9.21] 已由Autopilot区块的paper_executor替代(每1H:15)
 # signal-settler — 每6h纯脚本,WR反馈闭环结算 [9.15苏摩111 从OpenClaw cron移入supercronic]
 # [9.18 修复] signal_settler从:00移到:52错峰
-52 */6 * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/signal_settler.py --push >> logs/settler.log 2>&1
+# [DECOMMISSIONED 2026-12-03 苏摩111 signal_settler封禁] 52 */6 * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/signal_settler.py --push >> logs/settler.log 2>&1
 #*/30 * * * * cd /root/.openclaw/workspace/trading-system && /usr/bin/python3 -c "from brahma_brain.prediction_verifier import verify_predictions; s=verify_predictions(4.0); print(f'prediction_verify: {s}')" >> logs/prediction_verify.log 2>&1
 
 # macro数据刷新 — 每天06:00 UTC（北京14:00）
@@ -348,7 +348,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [TRIM 2026-11-15 苏摩111 精简至35任务] 7 */4 * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_flow_batch.lock timeout 120 python3 scripts/brahma_flow_batch.py --pool B_WATCH >> logs/flow_batch.log 2>&1  # B组20标的每4小时
 # [P1删除 2026-11-06 苏摩111 4H已覆盖] 7 */8 * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_flow_batch.lock timeout 120 python3 scripts/brahma_flow_batch.py --pool C_OPPO >> logs/flow_batch.log 2>&1   # C组12标的每8小时
 # Layer2: 信号路由（:23，batch完成后16min，有充足时间）
-23 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 -c "import sys,json,pathlib; sys.path.insert(0,'scripts'); sys.path.insert(0,'brahma_brain'); from brahma_signal_router import route_signals; f='data/batch_signals.json'; d=json.load(open(f)) if pathlib.Path(f).exists() else {}; route_signals([d[s] for s in d if not s.startswith('_')]) if d else None" >> logs/signal_router.log 2>&1
+27 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 -c "import sys,json,pathlib; sys.path.insert(0,'scripts'); sys.path.insert(0,'brahma_brain'); from brahma_signal_router import route_signals; f='data/batch_signals.json'; d=json.load(open(f)) if pathlib.Path(f).exists() else {}; route_signals([d[s] for s in d if not s.startswith('_')]) if d else None" >> logs/signal_router.log 2>&1
 
 # ── [封印 2026-10-19 苏摩111] 梵天2.0强制深度分析+神经感知 ───────────────
 # 每小时:20深度分析BTC+ETH并缓存到data/deep_analysis_latest.json
@@ -366,7 +366,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # L2深度: 每30分钟，含方仓匹配，有信号推送
 # [降频 2026-10-28 苏摩111] 30min版42_monitor删除（15min版已覆盖） --mode signal >> logs/monitor_42.log 2>&1
 # [封印 2026-10-20 苏摩111] ①state_refresh两档刷新：43分=轻量（只GEX价格），13分=完整（含fangcang）
-23,43 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_sr.lock timeout 60 python3 scripts/gex_quick_refresh.py >> logs/state_refresh.log 2>&1  # [Fix-P0 2026-12-01 苏摩111] bash单引号嵌套根治→独立脚本
+26,48 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_sr.lock timeout 60 python3 scripts/gex_quick_refresh.py >> logs/state_refresh.log 2>&1  # [Fix-P0 2026-12-01 苏摩111] bash单引号嵌套根治→独立脚本
 # prediction_settler — 梵天3.0预测结算 [封印 2026-10-26 苏摩111]
 # 每4H:17分运行，检查OPEN预测，对照实时价格结算，自动写入方仓
 # [TRIM 2026-11-15 苏摩111 精简至35任务] 17 */4 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/prediction_settler.py --quiet >> logs/prediction_settler.log 2>&1
@@ -419,7 +419,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [TRIM 2026-11-15 苏摩111 精简至35任务] */30 * * * * cd /root/.openclaw/workspace/trading-system && python3 scripts/smc_pine_exporter.py >> logs/smc_pine.log 2>&1
 
 # [方案A 2026-11-05] Qdrant预热（每小时第5分钟，state_refresh后）
-5 * * * * cd /root/.openclaw/workspace/trading-system && python3 -c "import sys; sys.path.insert(0,"brahma_brain"); from fangcang_engine import FangcangEngine; FangcangEngine()" >> logs/fangcang_warmup.log 2>&1
+8 * * * * cd /root/.openclaw/workspace/trading-system && python3 -c "import sys; sys.path.insert(0,"brahma_brain"); from fangcang_engine import FangcangEngine; FangcangEngine()" >> logs/fangcang_warmup.log 2>&1
 # [TRIM 2026-11-15 苏摩111 精简至35任务] */2 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/market_snapshot.py >> logs/market_snapshot.log 2>&1  # [整治降频 2026-11-10 苏摩111] 1min→2min 每分钟1次过激进
 # [自动注释 2026-11-29] 脚本vol_engine.py不存在
 # 15 */4 * * * cd /root/.openclaw/workspace/trading-system && timeout 300 python3 scripts/vol_engine.py >> logs/vol_engine.log 2>&1
