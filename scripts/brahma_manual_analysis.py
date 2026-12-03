@@ -3539,6 +3539,26 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
     except Exception as _ce2:
         pass  # council接入失败静默降级，不影响主流程
 
+    # [Fix-P0Z-HCME2VIP 2026-12-03 苏摩111] D4→VIP反馈链
+    # 根因: HCME long_pct<25%=85%历史案例偏空，但final_direction可能仍为LONG
+    # 修复: HCME强偏空信号(long_pct<25%+sim>=0.85) → 强制覆盖final_direction=SHORT
+    try:
+        _hcme_lp   = float((fc or {}).get('long_prob', 0) or (fc or {}).get('long_pct', 100) or 100)
+        _hcme_sim  = float((fc or {}).get('hcme_wr_adj', 0) or (fc or {}).get('wr_adj', 0) or 0)
+        _hcme_conf = str((fc or {}).get('confidence', '') or '')
+        # HCME强空条件: long_pct<25% + sim>=0.85 + final非空头
+        if _hcme_lp < 25 and _hcme_sim >= 0.85 and final_direction != 'SHORT':
+            final_direction = 'SHORT'
+            final_reason = f'[HCME强制覆盖✅ long_pct={_hcme_lp:.0f}%<25% sim={_hcme_sim:.2f}] {final_reason}'
+            print(f'[Fix-P0Z] {sym} HCME强制方向SHORT: long_pct={_hcme_lp:.0f}% sim={_hcme_sim:.2f}')
+        # HCME强多条件: long_pct>75% + sim>=0.85 + final非多头
+        elif _hcme_lp > 75 and _hcme_sim >= 0.85 and final_direction != 'LONG':
+            final_direction = 'LONG'
+            final_reason = f'[HCME强制覆盖✅ long_pct={_hcme_lp:.0f}%>75% sim={_hcme_sim:.2f}] {final_reason}'
+            print(f'[Fix-P0Z] {sym} HCME强制方向LONG: long_pct={_hcme_lp:.0f}% sim={_hcme_sim:.2f}')
+    except Exception as _hz:
+        pass  # HCME覆盖失败静默降级
+
     # [P1-② 2026-11-29 苏摩111] 信号反馈回路：写入consecutive_wait/signal_dir到state
     # 根因: 每次分析对上次结论完全无记忆，连续WAIT无法感知信号退化
     # 修复: 写入历史字段，下次分析/推送可感知累积状态
