@@ -1227,7 +1227,9 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
                 _sl = round(_e_hi + max(_e_hi * 0.015, _atr1h_v * 1.5), 1)  # 高频：1.5×ATR_1H
             else:
                 _sl = round(_e_hi + max(_e_hi * 0.025, _atr4h_v * 1.5), 1)  # 趋势：1.5×ATR_4H
-            _tp1  = round(_swl_e, 1) if _swl_e > 0 else round(p - _atr4h_v * 2, 1)  # 趋势目标
+            # [Fix-P1TP 2026-12-03 苏摩111] swing_low跌破时TP=0根治
+            # swing_low有效且在当前价下方才用作TP；否则用ATR多倍兜底
+            _tp1  = round(_swl_e, 1) if (_swl_e > 0 and _swl_e < p * 0.98) else round(p - _atr4h_v * 2.5, 1)  # 趋势目标
             _tp_short = round(_e_lo - _atr1h_v * 3, 1)  # 高频近端目标（3×ATR_1H）
             _tp2  = round(_tp1 - _atr1h_v * 2, 1)
             _tp3  = round(_tp2 - _atr1h_v * 2, 1)

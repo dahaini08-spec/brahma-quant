@@ -5162,6 +5162,17 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
 
         # [修复② 2026-10-10 苏摩111] 追加三方一致性评分表（SOUL.md强制要求）
         try:
+            # [Fix-P1B3 2026-12-03 苏摩111] 同步state最新signal_dir到_fmt_dict
+            try:
+                import json as _jcs, pathlib as _pcs
+                _sf_cs = _pcs.Path(__file__).parent.parent / 'data' / f'brahma_state_{sym.lower()}.json'
+                if _sf_cs.exists():
+                    _st_cs = _jcs.loads(_sf_cs.read_text())
+                    if _st_cs.get('signal_dir') and _st_cs['signal_dir'] not in ('NONE',''):
+                        _fmt_dict['signal_dir'] = _st_cs['signal_dir']
+                    _fmt_dict.setdefault('ev_pct', _st_cs.get('ev_pct', 0))
+                    _fmt_dict.setdefault('confidence', _st_cs.get('confidence', 'MED'))
+            except Exception: pass
             _cons = _fmt_consensus(_fmt_dict, _fmt_dict)  # 单标的时BTC=ETH=同一个dict做示意
             if _cons and len(_cons) > 20:
                 lines.append('')
