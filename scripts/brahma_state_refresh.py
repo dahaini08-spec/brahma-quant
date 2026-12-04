@@ -3176,6 +3176,15 @@ def _inject_realtime_fields_to_state():
                                         else 'NEGATIVE' if all(f<0 for f in _frs) else 'MIXED')
                 state['fr_avg_8h'] = round(sum(_frs)/len(_frs),5)
 
+                # [P2-FR 2026-12-04 苏摩111] FR套利信号接入D4共振
+                _fr = float(state.get('funding_rate') or state.get('fr') or state.get('fr_now') or 0)
+                if _fr > 0.0005:   # FR>0.05% 多头付费→偏空
+                    state['fr_d4_vote'] = 'BEAR'
+                elif _fr < -0.0005:  # FR<-0.05% 空头付费→偏多
+                    state['fr_d4_vote'] = 'BULL'
+                else:
+                    state['fr_d4_vote'] = 'NEUTRAL'
+
                 # Swing High/Low（4H 20根，强制更新）
                 state['swing_high'] = round(max(float(k[2]) for k in _k4h[-20:]),2)
                 state['swing_low']  = round(min(float(k[3]) for k in _k4h[-20:]),2)

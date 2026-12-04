@@ -2650,6 +2650,11 @@ def step10_vip(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk) -> str:
     if 'BULL' in reg_now: bull_votes += 2
     if 'BEAR' in reg_now: bear_votes += 2
 
+    # [P2-FR 2026-12-04 苏摩111] FR套利信号接入D4共振（从state读取fr_d4_vote）
+    _fr_vote = state.get('fr_d4_vote', 'NEUTRAL') if isinstance(state, dict) else 'NEUTRAL'
+    if _fr_vote == 'BEAR': bear_votes += 1
+    elif _fr_vote == 'BULL': bull_votes += 1
+
     _vote_bias = 'LONG' if bull_votes > bear_votes else ('SHORT' if bear_votes > bull_votes else 'NEUTRAL')
 
     # [P1-2收尾 2026-09-26 苏摩111] 死穴门控所需的score/SL估算（tier计算依赖）

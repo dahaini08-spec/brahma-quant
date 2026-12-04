@@ -352,7 +352,9 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 
 # ── [封印 2026-10-19 苏摩111] 梵天2.0强制深度分析+神经感知 ───────────────
 # 每小时:20深度分析BTC+ETH并缓存到data/deep_analysis_latest.json
-20 * * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 -c "import sys,json,time; sys.path.insert(0,'brahma_brain'); sys.path.insert(0,'scripts'); from brahma_deep_analysis import run_deep_analysis; from pathlib import Path; r=run_deep_analysis(['BTC','ETH']); Path('data/deep_analysis_latest.json').write_text(json.dumps({'ts':time.time(),'output':r})); print('[deep_analysis] done', time.strftime('%H:%M'))" >> logs/deep_analysis.log 2>&1
+# [P2-注释 2026-12-03 苏摩111] deep_analysis_latest.json写入但无人读取(confirmed: grep全库无消费者)
+# brahma_deep_analysis.py模块本身仍被42_monitor/manual_analysis/robot直接import使用，仅停止缓存写入
+# 20 * * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 -c "import sys,json,time; sys.path.insert(0,'brahma_brain'); sys.path.insert(0,'scripts'); from brahma_deep_analysis import run_deep_analysis; from pathlib import Path; r=run_deep_analysis(['BTC','ETH']); Path('data/deep_analysis_latest.json').write_text(json.dumps({'ts':time.time(),'output':r})); print('[deep_analysis] done', time.strftime('%H:%M'))" >> logs/deep_analysis.log 2>&1
 
 # ── [封印 2026-10-19 苏摩111] 神经感知VIP监控 ──────────────────────────────
 # [整治注释 2026-11-10 苏摩111 m7_vip_monitor已覆盖] */15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 45 python3 scripts/brahma_vip_watcher.py >> logs/vip_watcher.log 2>&1
@@ -442,3 +444,4 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 
 # [P0修复 2026-11-20 苏摩111] CVD/liq实时刷新 — 每20分钟，错峰:02/:22/:42
 2,22,42 * * * * cd /root/.openclaw/workspace/trading-system && timeout 25 python3 scripts/gex_cvd_refresh.py --symbols BTC ETH >> logs/gex_cvd_refresh.log 2>&1
+*/15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_altcoin_scanner.py >> logs/altcoin_scanner.log 2>&1  # [P2-Alt 2026-12-04 苏摩111] SOL/BNB/XRP/DOGE多标的异动扫描
