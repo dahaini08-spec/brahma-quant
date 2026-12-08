@@ -101,17 +101,18 @@ def push_alert(hits):
     lines.append('\n→ 苏摩自主判断入场，梵天仅提供信号')
     msg = '\n'.join(lines)
 
-    # 通过openclaw发送
+    # 通过openclaw发送 [Fix-P0 2026-12-08 苏摩111] --to→-t --target + thread-id分开
     import subprocess
     cmd = ['openclaw', 'message', 'send',
            '--channel', 'jarvis',
-           '--to', '73295708:thread:01a1ed80-5524-7065-b797-de90aba136ab',
+           '-t', '73295708',
+           '--thread-id', '01a1ed80-5524-7065-b797-de90aba136ab',
            '--message', msg]
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode == 0:
         print(f'[scanner] 推送成功: {len(hits)}个标的')
     else:
-        print(f'[scanner] 推送失败: {result.stderr}')
+        print(f'[scanner] 推送失败: {result.stderr.strip()}')
 
 if __name__ == '__main__':
     alert_state = load_state()
