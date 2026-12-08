@@ -5163,6 +5163,46 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
                     if _v not in (None, '', 0, 0.0, [], {}):
                         _fmt_dict[_fk] = _v
         except: pass
+        # [Fix-FVGState 2026-12-08 苏摩111] FVG结构化字段直接写入state（宪法模版固化）
+        # 根因：fvg变量只在run_analysis内存中，从未持久化到brahma_state_*.json
+        # 修复：run_analysis末尾将fvg字段写回state文件，供D1/S7宪法模版读取
+        try:
+            import json as _jfvg, pathlib as _pfvg
+            _sfvg = _pfvg.Path(__file__).parent.parent / 'data' / f'brahma_state_{sym.lower()}.json'
+            if _sfvg.exists() and isinstance(locals().get('fvg'), dict):
+                _stfvg = _jfvg.loads(_sfvg.read_text())
+                _fvg_local = locals()['fvg']
+                # bear/bull FVG dict写入
+                _fvg_map_local = _fvg_local.get('fvg_map', {})
+                for _tf_fvg, _tf_key in [('1H','fvg_bear_1h'),('1H','fvg_bull_1h'),
+                                          ('4H','fvg_bear_4h'),('4H','fvg_bull_4h')]:
+                    _tf_entries = _fvg_map_local.get(_tf_fvg, [])
+                    if isinstance(_tf_entries, list):
+                        _bear_list = [x for x in _tf_entries if x.get('type','')=='BEAR']
+                        _bull_list = [x for x in _tf_entries if x.get('type','')=='BULL']
+                        if _bear_list and _tf_key.endswith('_bear_'+_tf_key.split('_')[-1]):
+                            _stfvg['fvg_bear_' + _tf_fvg.lower()] = _bear_list[0]
+                        if _bull_list and _tf_key.endswith('_bull_'+_tf_key.split('_')[-1]):
+                            _stfvg['fvg_bull_' + _tf_fvg.lower()] = _bull_list[0]
+                # 简化版：直接写magnet和consensus
+                if _fvg_local.get('magnet') and float(_fvg_local['magnet']) > 0:
+                    _stfvg['fvg_magnet'] = float(_fvg_local['magnet'])
+                if _fvg_local.get('consensus'):
+                    _stfvg['fvg_consensus'] = _fvg_local['consensus']
+                # 写入各周期磁铁
+                for _tf_m, _fk_m in [('1H','fvg_1h_magnet'),('4H','fvg_4h_magnet')]:
+                    _tf_list_m = _fvg_map_local.get(_tf_m, [])
+                    if _tf_list_m:
+                        _mid_m = _tf_list_m[0].get('mid', 0)
+                        if _mid_m: _stfvg[_fk_m] = float(_mid_m)
+                # 原子写
+                import tempfile as _tmpfvg, os as _osfvg
+                _tmpf = str(_sfvg) + '.tmp'
+                with open(_tmpf, 'w') as _tf: _jfvg.dump(_stfvg, _tf, ensure_ascii=False)
+                _osfvg.replace(_tmpf, str(_sfvg))
+                print(f'[FVGState] {sym} fvg_magnet={_stfvg.get("fvg_magnet")} consensus={_stfvg.get("fvg_consensus")}', file=__import__('sys').stderr)
+        except Exception as _fvg_e:
+            print(f'[WARN] FVGState写入失败(不阻断): {_fvg_e}', file=__import__('sys').stderr)
         _template_block = _fmt_report(sym, _fmt_dict)
         if _template_block:
             lines.append('')
@@ -5614,6 +5654,17 @@ def main():
                             'near_long_entry_lo', 'near_long_entry_hi', 'near_long_sl', 'near_long_rr']:
                     if _fk in _fr_sym:
                         _sync_fields[_fk] = _fr_sym[_fk]
+                # [Fix-Constitution 2026-12-08 苏摩111] FVG字段从state保留（宪法模版固化）
+                # full_reports是字符串格式，FVG需从state直接保留
+                for _fk in ['fvg_bear_1h', 'fvg_bull_1h', 'fvg_bear_4h', 'fvg_bull_4h',
+                            'fvg_magnet', 'fvg_consensus', 'fvg_1h_magnet', 'fvg_4h_magnet',
+                            'fvg_1h', 'fvg_4h', 'fvg_1d']:
+                    # 从_fr_sym读（若是dict且含该字段）
+                    if isinstance(_fr_sym, dict) and _fk in _fr_sym:
+                        _sync_fields[_fk] = _fr_sym[_fk]
+                    # 否则保留state中已有的值（不覆盖为None）
+                    elif _st_now.get(_fk) is not None:
+                        _sync_fields[_fk] = _st_now[_fk]
                 _st_now.update(_sync_fields)
                 _st_path.write_text(_json.dumps(_st_now, ensure_ascii=False, indent=2))
                 print(f'[state_sync] {_sym_sync} brahma_state_{_sym_sync.lower()}.json 回填完成 direction={_sync_fields["last_analysis_direction"]} score={_sync_fields["last_analysis_score"]}', file=sys.stderr)
