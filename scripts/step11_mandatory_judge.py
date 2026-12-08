@@ -459,7 +459,7 @@ class Step11Judge:
 
         wr_entry = wr_matrix.get(wr_key, {})
         wr = float(wr_entry.get('wr', 0.45) or 0.45)  # 默认历史胜率
-        n  = int(wr_entry.get('n', 0) or 0)
+        n  = int(wr_entry.get('n_valid', wr_entry.get('n', 0)) or 0)  # [Fix-WRField 2026-12-08] n_valid是正确字段名
         ev = wr * self.rr - (1 - wr)
 
         # [P2 2026-11-27 苏摩111] 刀10: EV滑点调整系数（极端ATR时降低EV估算）

@@ -30,10 +30,15 @@ def _should_skip():
     now = time.time()
     ttl_checks = [
         (DATA / 'cvd_realtime_btcusdt.json', 5*60),
+        (DATA / 'cvd_realtime_ethusdt.json', 5*60),
         (DATA / 'gex_state.json', 60*60),
         (DATA / 'vol_beta_state.json', 60*60),
         (DATA / 'circuit_breaker_state.json', 2*60*60),
-        (DATA / 'macro_regime_state.json', 300*60)  # [修复 2026-10-28] 正确文件名,
+        (DATA / 'macro_regime_state.json', 300*60),  # [修复 2026-10-28] 正确文件名
+        (DATA / 'liq_heatmap_btcusdt.json', 90*60),  # [Fix-SelfHeal 2026-12-08] 清算热图
+        (DATA / 'liq_heatmap_ethusdt.json', 90*60),
+        (DATA / 'brahma_state_btc.json', 90*60),     # 主链state
+        (DATA / 'brahma_state_eth.json', 90*60),
     ]
     expired = sum(1 for p,ttl in ttl_checks
                   if not p.exists() or (now - p.stat().st_mtime) > ttl)

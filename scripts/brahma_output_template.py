@@ -830,7 +830,9 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
                     globals()['_WR_CACHE'] = _j.loads(_wrf.read_text()).get('matrix', {})
                     globals()['_WR_CACHE_TS'] = _now
             _mat = globals().get('_WR_CACHE', {})
-            if _key in _mat and _mat[_key].get('total', 0) >= 8:
+            # [Fix-WRThreshold 2026-12-08 苏摩111] 用n_valid>=20可信阈值，避免样本太小的100%WR失真
+            _n_valid_check = int(_mat.get(_key, {}).get('n_valid', _mat.get(_key, {}).get('n', 0)) or 0)
+            if _key in _mat and _n_valid_check >= 20:
                 _real_wr = float(_mat[_key].get('wr', 0))
                 if _real_wr > 0:
                     wr_est = _real_wr

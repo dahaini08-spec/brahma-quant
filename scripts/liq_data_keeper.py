@@ -44,19 +44,35 @@ def extract_liq_structure(sym: str) -> dict:
     if px == 0:
         return {'error': '无current_px', 'sym': sym.upper()}
 
-    # [Fix-LiqFields 2026-12-08 苏摩111] 兼容oi_heatmap_builder实际字段名
-    # 实际文件使用 nearest_short_liq/nearest_long_liq，非sell_walls/buy_walls
-    liq_wall = round(float(hm.get('nearest_short_liq', 0) or 0), 2)
-    liq_pool = round(float(hm.get('nearest_long_liq',  0) or 0), 2)
-    wall_oi  = 0  # top_ask_clusters[1]可提取，暂用0
-    pool_oi  = 0  # top_bid_clusters[1]可提取，暂用0
-    # 兼容top_ask/bid_clusters提取OI量
-    ask_cl = hm.get('top_ask_clusters', [])
-    bid_cl = hm.get('top_bid_clusters', [])
-    if ask_cl and isinstance(ask_cl[0], list) and len(ask_cl[0]) >= 2:
-        wall_oi = round(float(ask_cl[0][1]) / 1e6, 2)  # 转为M
-    if bid_cl and isinstance(bid_cl[0], list) and len(bid_cl[0]) >= 2:
-        pool_oi = round(float(bid_cl[0][1]) / 1e6, 2)
+    # [Fix-LiqFields-v2 2026-12-08 苏摩111] 双格式兼容
+    # 格式A(旧): nearest_short_liq/nearest_long_liq
+    # 格式B(新): sell_walls[]/buy_walls[] 含price/dist_pct
+    liq_wall = round(float(hm.get('nearest_short_liq') or 0), 2)
+    liq_pool = round(float(hm.get('nearest_long_liq')  or 0), 2)
+    wall_oi  = 0
+    pool_oi  = 0
+    # 格式B：从sell_walls/buy_walls提取最近的（dist_pct最小且在合理范围内）
+    if liq_wall == 0:
+        sw = hm.get('sell_walls', [])
+        # 取上方最近的空头止损墙（price > px 且 dist_pct < 15%）
+        sw_above = [w for w in sw if isinstance(w,dict) and float(w.get('price',0))>px and float(w.get('dist_pct',99))<15]
+        if sw_above:
+            sw_near = sorted(sw_above, key=lambda w: float(w.get('dist_pct',99)))[0]
+            liq_wall = round(float(sw_near['price']), 2)
+            wall_oi  = round(float(sw_near.get('short_oi',0)), 0)
+    if liq_pool == 0:
+        bw = hm.get('buy_walls', [])
+        # 取下方最近的多头止损池（price < px 且 dist_pct < 15%）
+        bw_below = [w for w in bw if isinstance(w,dict) and float(w.get('price',0))<px and float(w.get('dist_pct',99))<15]
+        if bw_below:
+            bw_near = sorted(bw_below, key=lambda w: float(w.get('dist_pct',99)))[0]
+            liq_pool = round(float(bw_near['price']), 2)
+            pool_oi  = round(float(bw_near.get('long_oi',0)), 0)
+    # 两种格式都没有→用nearest_short/long_liq兜底（百分比近似）
+    if liq_wall == 0:
+        liq_wall = round(px * 1.02, 2)  # 2%近似
+    if liq_pool == 0:
+        liq_pool = round(px * 0.98, 2)
 
     hm_age_h = round((time.time() - hm_path.stat().st_mtime) / 3600, 2)
 
