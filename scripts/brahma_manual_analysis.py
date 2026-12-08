@@ -5670,7 +5670,7 @@ def main():
                     'score_final': _real_score,  # 覆盖brahma_core老分
                     'score': _real_score,
                     'cf_action': 'ENTER_' + _mid_dir if _mid_dir in ('SHORT','LONG') else 'ENTER_WATCH',
-                    'align_count': _align_capped if _align_capped > 0 else None,  # [Fix-AlignSync] ≤7上限
+                    'align_count': _align_capped if _align_capped > 0 else _st_now.get('align_count'),  # [Fix-AlignSync-v3] None时保留FVGState已写的值 ≤7上限
                 }
                 # 若 full_reports 包含 near_short 字段则一并回填
                 for _fk in ['near_short_entry_lo', 'near_short_entry_hi', 'near_short_sl', 'near_short_rr',

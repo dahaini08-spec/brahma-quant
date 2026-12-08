@@ -319,6 +319,9 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 15 0,2,4,6 * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_manual_analysis.py --symbols BTC ETH >> logs/auto_analysis.log 2>&1
 # 欧盘 08~16 UTC: 每1H（8次）
 15 8,9,10,11,12,13,14,15 * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_manual_analysis.py --symbols BTC ETH >> logs/auto_analysis.log 2>&1
+# [Fix-VIPValidator 2026-12-08 苏摩111] 主链运行后自主核查VIP策略逻辑
+20 8,9,10,11,12,13,14,15 * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_vip_validator.py >> logs/vip_validator.log 2>&1
+20 0,2,4,6,16,18,20,22 * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_vip_validator.py >> logs/vip_validator.log 2>&1
 # 美盘 16~24 UTC: 每1.5H（6次）
 15 16,18,20,22 * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_manual_analysis.py --symbols BTC ETH >> logs/auto_analysis.log 2>&1
 # [Fix-NightCoverage 2026-12-08 苏摩111] 深夜空档补全（BRAHMA_NO_LLM=1节省积分）
