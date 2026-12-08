@@ -283,9 +283,9 @@ def open_paper_position(signal: dict, positions_data: dict) -> bool:
     # [B线铁律 2026-09-26 苏摩111] RR硬门槛：盈亏比≥1.5，不达标直接SKIP
     # 复盘铁证：98笔闭环盈亏比0.34=数学必然亏损；此门是止血第一关
     rr = abs(tp1_price - price) / max(1e-9, abs(price - sl_price))
-    if rr < 1.5:
-        log(f'SKIP {sym} {side}: RR={rr:.2f} < 1.5 (B线盈亏比硬门槛，复盘铁证0.34病根)')
-        return False
+    # [苏摩111 2026-12-08] RR门槛取消，百倍合约高EV优先，仅记录不阻断
+    if rr < 0.5:  # 保留极端低RR告警（<0.5才警告）
+        log(f'WARN {sym} {side}: RR={rr:.2f} 极低，请注意风险')
 
     # [EV口径统一 2026-09-30 苏摩111] 9.28决策点2落地：EXECUTE判定用RR口径净EV（分数口径EV只做排序不做硬门）
     # EV公式SSOT=cost_adapter.ev_rr_net（原4处实现收敛到1处，本处只调不写）

@@ -772,7 +772,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
             # G5 废弃
             'G6':  _entry > 0,
             'G7':  abs(_sl_v - _entry) >= _atr1h * 1.5 if _entry and _sl_v else True,
-            'G8':  _rr_v >= 1.5,
+            'G8':  True,  # [苏摩111 2026-12-08] RR门槛取消，百倍合约高EV优先
             'G9':  True,
             'G10': True,
             'G11': True,
@@ -1419,9 +1419,16 @@ def format_vip_card(btc: dict, eth: dict, ts: str = '') -> str:
         tp2   = d.get('tp2', 0)
         tp3   = d.get('tp3', 0)
         rr    = d.get('rr', 0)
+        ev    = float(d.get('ev_pct', 0) or 0)
         lev   = d.get('leverage', 5)
         pos   = d.get('position_size_pct', 1)
         icon  = '🔴' if sig == 'SHORT' else '🟢'
+        # [P0-VIPGuard 2026-12-04 苏摩111] 挂单区距离守卫+EV守卫
+        # 距离>8%=挂单区已过期，不输出具体区间
+        _dist_pct = abs(float(e_lo or 0) - float(p or 0)) / float(p or 1) * 100 if p else 100
+        if _dist_pct > 8.0 or ev < 0:
+            _reason = f'距现价{_dist_pct:.1f}%过远' if _dist_pct > 8.0 else f'EV={ev:.3f}%负值'
+            return f'🟡 暂无布局｜{_reason}，等回踩结构后重新计算\n'
         return (
             f'{icon} {"空单" if sig=="SHORT" else "多单"}｜挂单区 ${e_lo:,.1f}~${e_hi:,.1f}\n'
             f'止损 ${sl:,.1f}｜目标 ${tp1:,.1f}→${tp2:,.1f}→${tp3:,.1f}\n'
