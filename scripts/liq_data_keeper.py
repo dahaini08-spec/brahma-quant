@@ -40,24 +40,23 @@ def extract_liq_structure(sym: str) -> dict:
     except Exception as e:
         return {'error': f'读取失败: {e}', 'sym': sym.upper()}
 
-    px = float(hm.get('current_px', 0))
+    px = float(hm.get('current_px', 0) or hm.get('price', 0) or 0)  # [Fix-LiqPx 2026-12-08 苏摩111] 兼容price字段
     if px == 0:
         return {'error': '无current_px', 'sym': sym.upper()}
 
-    sell_walls = hm.get('sell_walls', [])  # 空头止损聚集（上方=清算墙）
-    buy_walls  = hm.get('buy_walls',  [])  # 多头止损聚集（下/上均有）
-
-    # 清算墙：取上方最近的最大空头止损聚集
-    # 优先选price>当前价的sell_wall（空头止损在上方=被上涨轧空）
-    wall_candidates = [w for w in sell_walls if w.get('price', 0) > px * 0.99]
-    liq_wall = round(wall_candidates[0]['price'], 2) if wall_candidates else 0
-    wall_oi  = round(wall_candidates[0].get('short_oi', 0), 0) if wall_candidates else 0
-
-    # 清算池：取下方最近的最大多头止损聚集
-    # buy_walls里dist_pct<0表示在当前价下方
-    pool_candidates = [w for w in buy_walls if w.get('price', 0) < px * 1.01]
-    liq_pool = round(pool_candidates[0]['price'], 2) if pool_candidates else 0
-    pool_oi  = round(pool_candidates[0].get('long_oi', 0), 0) if pool_candidates else 0
+    # [Fix-LiqFields 2026-12-08 苏摩111] 兼容oi_heatmap_builder实际字段名
+    # 实际文件使用 nearest_short_liq/nearest_long_liq，非sell_walls/buy_walls
+    liq_wall = round(float(hm.get('nearest_short_liq', 0) or 0), 2)
+    liq_pool = round(float(hm.get('nearest_long_liq',  0) or 0), 2)
+    wall_oi  = 0  # top_ask_clusters[1]可提取，暂用0
+    pool_oi  = 0  # top_bid_clusters[1]可提取，暂用0
+    # 兼容top_ask/bid_clusters提取OI量
+    ask_cl = hm.get('top_ask_clusters', [])
+    bid_cl = hm.get('top_bid_clusters', [])
+    if ask_cl and isinstance(ask_cl[0], list) and len(ask_cl[0]) >= 2:
+        wall_oi = round(float(ask_cl[0][1]) / 1e6, 2)  # 转为M
+    if bid_cl and isinstance(bid_cl[0], list) and len(bid_cl[0]) >= 2:
+        pool_oi = round(float(bid_cl[0][1]) / 1e6, 2)
 
     hm_age_h = round((time.time() - hm_path.stat().st_mtime) / 3600, 2)
 
