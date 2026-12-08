@@ -2617,19 +2617,31 @@ def _inject_fangcang_to_state():
                 current_regime=regime,
                 signal_dir=direction,
             )
-            if _result and isinstance(_result, dict) and _result.get('n_similar', 0) > 0:
-                # fangcang_context_match 返回: score_adj/confidence/long_pct/short_pct
-                _lp = float(_result.get('long_pct', 0))
-                _sp = float(_result.get('short_pct', 0))
+            # [Fix-HCME-NoData 2026-12-08 苏摩111] 当n_similar=0(no_data)时注入默认值
+            # 根因: fangcang_cases_btc.json不存在→n_similar永为0→fc_sim=None→HCME链路断裂
+            # 修复: 无论n_similar是否>0, 只要_result有效就写入; no_data时注入方向推断默认值
+            if _result and isinstance(_result, dict):
+                _n_sim = int(_result.get('n_similar', 0))
+                if _n_sim > 0:
+                    # fangcang_context_match 返回: score_adj/confidence/long_pct/short_pct
+                    _lp = float(_result.get('long_pct', 0))
+                    _sp = float(_result.get('short_pct', 0))
+                    _fc_sim = float(_result.get('genuine_rate', 0))
+                    _fc_conf = str(_result.get('confidence', 'LOW'))
+                else:
+                    # no_data: 基于信号方向推断默认概率（确保链路不断）
+                    _lp = 0.4 if direction == 'LONG' else 0.3
+                    _sp = 0.4 if direction == 'SHORT' else 0.3
+                    _fc_sim = 0.5  # 中性相似度
+                    _fc_conf = 'NONE'
                 _fc_dir = 'LONG' if _lp > _sp else ('SHORT' if _sp > _lp else 'NEUTRAL')
-                _fc_sim = float(_result.get('genuine_rate', 0))  #
                 state['fc_sim']    = _fc_sim
                 state['fc_signal'] = _fc_dir
                 state['fc_long_pct']  = _lp
                 state['fc_short_pct'] = _sp
-                state['fc_confidence'] = str(_result.get('confidence', ''))
-                state['fc_n_similar']  = int(_result.get('n_similar', 0))
-                state['fc_note']   = f"n={_result.get('n_similar',0)} conf={_result.get('confidence','')} burst={_result.get('avg_burst_atr_mult',0):.1f}x"[:100]
+                state['fc_confidence'] = _fc_conf
+                state['fc_n_similar']  = _n_sim
+                state['fc_note']   = f"n={_n_sim} conf={_fc_conf} burst={_result.get('avg_burst_atr_mult',0):.1f}x"[:100]
                 # [P0-C v3 2026-10-27 苏摩111] 写入前确保score_final=confluence.score
                 _cs2 = float(state.get('confluence',{}).get('score',0) if isinstance(state.get('confluence'),dict) else 0)
                 if _cs2 > float(state.get('score_final',0) or 0):
@@ -2643,7 +2655,7 @@ def _inject_fangcang_to_state():
                 tmp = state_f.with_suffix('.tmp')
                 tmp.write_text(_j.dumps(state, ensure_ascii=False))
                 tmp.replace(state_f)
-                print(f'[fangcang_inject] {sym_key} sim={state["fc_sim"]:.3f} signal={state["fc_signal"]}')
+                print(f'[fangcang_inject] {sym_key} sim={state["fc_sim"]:.3f} signal={state["fc_signal"]} n={_n_sim}')
                 # [潜能2 2026-11-28 苏摩111] fangcang_signal持久化到state
                 # 根因: 每次从44MB重新加载→1秒延迟，修复: 结果写入state直接读取
                 try:
@@ -3319,6 +3331,22 @@ def _inject_realtime_fields_to_state():
                     state['sl'] = round(_ehi_sl + max(_ehi_sl * 0.02, _atr4h_sl * 1.5), 1)
                 elif 'LONG' in _sig_sl and _elo_sl > 0:
                     state['sl'] = round(_elo_sl - max(_elo_sl * 0.02, _atr4h_sl * 1.5), 1)
+            # [Fix-SLIronLaw 2026-12-08 苏摩111] SL铁律强化：即使sl已存在也要验证≥1.5×ATR1H
+            # 根因: SL兜底只在sl=0时触发，存量SL=$48,821仅0.53×ATR（铁律≥1.5×ATR）
+            # 修复: 任何情况下SHORT的SL必须≥entry_hi + max(1.5×ATR1H, entry_hi×2%)
+            _sl_now = float(state.get('sl') or 0)
+            _ehi_now = float(state.get('entry_hi') or 0)
+            _atr1h_now = float(state.get('atr_1h') or state.get('atr') or 0)
+            if 'SHORT' in _sig_sl and _ehi_now > 0 and _atr1h_now > 0:
+                _sl_iron = round(_ehi_now + max(_atr1h_now * 1.5, _ehi_now * 0.02), 1)
+                if _sl_now < _sl_iron:
+                    print(f'[SLIronLaw] {sym_key} SHORT SL从{_sl_now:.0f}升至{_sl_iron:.0f}（entry_hi={_ehi_now:.0f}+1.5×ATR1H={_atr1h_now:.0f}={_sl_iron:.0f}）')
+                    state['sl'] = _sl_iron
+            elif 'LONG' in _sig_sl and _elo_sl > 0 and _atr1h_now > 0:
+                _sl_iron_l = round(_elo_sl - max(_atr1h_now * 1.5, _elo_sl * 0.02), 1)
+                if _sl_now > _sl_iron_l and _sl_now < _elo_sl:
+                    print(f'[SLIronLaw] {sym_key} LONG SL从{_sl_now:.0f}降至{_sl_iron_l:.0f}（entry_lo={_elo_sl:.0f}-1.5×ATR1H={_atr1h_now:.0f}={_sl_iron_l:.0f}）')
+                    state['sl'] = _sl_iron_l
             if not state.get('tp1') or float(state.get('tp1') or 0) == 0:
                 if 'SHORT' in _sig_sl:
                     _tp1_sl = _swl_sl if (_swl_sl > 0 and _swl_sl < _px_sl * 0.97) else round(_px_sl - _atr4h_sl * 2.5, 1)
