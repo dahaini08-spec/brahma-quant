@@ -519,10 +519,13 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
     # ── 共振 ──
     align      = d.get('align_count', 0)
     # [封印 2026-10-08 苏摩111] P0-② 入场区改为近端OB结构
-    # [P1-C 2026-11-17 苏摩111] 入场区统一优先级: swing结构位 > OB > liq
-    # 优先级: ①swing_low/high（达摩院实盘结构位，EV以此为准）
-    #         ②有效OB区间（近端，age<50bars）
-    #         ③清算墙/支撑池±0.5%（机械兜底）
+    # [Fix-SSOT 2026-12-08 苏摩111] SSOT铁律：entry_lo优先读state，swing仅fallback
+    # 宪法：所有VIP推送entry_lo = state.entry_lo（rt_inject_v2 SSOT）
+    # 优先级: ①state.entry_lo/hi（主链SSOT，直接用）
+    #         ②swing_low/high（state无数据时fallback）
+    #         ③有效OB区间（近端，age<50bars）
+    #         ④清算墙/支撑池±0.5%（机械兜底）
+    # 违反此铁律 = 两次推送entry不一致（已发生 2026-12-08）
     _swh = float(d.get('swing_high', 0) or 0)
     _swl = float(d.get('swing_low', 0) or 0)
     # swing结构位有效：距当前价2%-5%范围内
@@ -539,8 +542,17 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
     #   OB 
     _bear_obs = [o for o in _valid_obs_sorted if str(o.get('type','')).upper() == 'BEAR' or o.get('lo',0) > p]
     _bull_obs = [o for o in _valid_obs_sorted if str(o.get('type','')).upper() == 'BULL' or o.get('hi',0) < p]
-    if _signal_dir == 'SHORT':
-        if _swing_valid_short:  # ①swing结构位优先（达摩院入场区）
+    # [Fix-SSOT 2026-12-08 苏摩111] 优先用state.entry_lo/hi（SSOT）
+    _use_state_entry = (
+        float(_entry_lo_raw or 0) > 0 and
+        float(_entry_hi_raw or 0) > 0 and
+        abs(float(_entry_lo_raw) - p) / p < 0.20  # 在20%范围内才认为有效
+    )
+    if _use_state_entry:
+        entry_lo = float(_entry_lo_raw)
+        entry_hi = float(_entry_hi_raw)
+    elif _signal_dir == 'SHORT':
+        if _swing_valid_short:  # ②swing结构位fallback（达摩院入场区）
             entry_lo = round(_swh * 1.000, 1)
             entry_hi = round(_swh * 1.005, 1)
         elif _bear_obs:          # ②近端OB次优
@@ -556,7 +568,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
             entry_lo = _entry_lo_raw or (liq_s * 0.995 if liq_s > p else p * 1.005)
             entry_hi = _entry_hi_raw or (liq_s * 1.000 if liq_s > p else p * 1.010)
     elif _signal_dir == 'LONG':
-        if _swing_valid_long:    # ①swing结构位优先
+        if _swing_valid_long:    # ②swing结构位fallback
             entry_lo = round(_swl * 0.995, 1)
             entry_hi = round(_swl * 1.000, 1)
         elif _bull_obs:          # ②近端OB次优
