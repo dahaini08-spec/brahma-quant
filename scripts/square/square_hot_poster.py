@@ -1364,7 +1364,7 @@ def post_to_square(content: str, dry_run: bool = False) -> bool:
             # 找与实时价格最近的那个
             _closest_pv = min(_prices_pv, key=lambda x: abs(x - _live_pv))
             _diff_pv = abs(_closest_pv - _live_pv) / _live_pv
-            if _diff_pv > 0.08:  # 偏差>8%拒绝
+            if _diff_pv > 0.05:  # [Fix-PriceGuard 2026-12-08 苏摩111] 8%→5%
                 _msg_pv = (f'🚨 [价格验证失败] {_sym_pv}文案价格${_closest_pv:,.0f}'
                            f' vs 实时${_live_pv:,.0f} 偏差={_diff_pv*100:.1f}% 拒绝发帖')
                 print(f'[post_guard] {_msg_pv}', file=__import__('sys').stderr)

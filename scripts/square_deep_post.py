@@ -612,7 +612,7 @@ def run(dry_run: bool = False, skip_llm: bool = False):
         _guard_sym = ok_syms[0] if ok_syms else 'BTC'
         _guard_ok, _guard_reason, _guard_detail = guard_before_post(
             content, sym=_guard_sym,
-            price_threshold=0.05,  # deep_post已有3%价格核验，这里放宽到5%防重复拦截
+            price_threshold=0.05,  # [Fix-PriceGuard 2026-12-08] 统一5%门控
             check_state_freshness=False
         )
         if not _guard_ok:

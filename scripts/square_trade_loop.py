@@ -219,7 +219,7 @@ def _post_to_square(content: str, sig_data=None, pos_data=None) -> dict:
             if not _prices_v: continue
             _closest_v = min(_prices_v, key=lambda x: abs(x - _live_v))
             _diff_v = abs(_closest_v - _live_v) / _live_v
-            if _diff_v > 0.08:
+            if _diff_v > 0.05:  # [Fix-PriceGuard 2026-12-08 苏摩111] 8%→5%，52000 vs 47684=8.7%漏网
                 _msg_v = f'🚨 [价格门控] {_sym_v}文案${_closest_v:,.0f} vs 实时${_live_v:,.0f} 偏差={_diff_v*100:.1f}% 拒绝'
                 _log(_msg_v)
                 try:
