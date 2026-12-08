@@ -2651,7 +2651,7 @@ def step10_vip(sym, price, d, fvg, ob, liq, res, oi, sm, vol, mac, risk) -> str:
     if 'BEAR' in reg_now: bear_votes += 2
 
     # [P2-FR 2026-12-04 苏摩111] FR套利信号接入D4共振（从state读取fr_d4_vote）
-    _fr_vote = state.get('fr_d4_vote', 'NEUTRAL') if isinstance(state, dict) else 'NEUTRAL'
+    _fr_vote = d.get('fr_d4_vote', 'NEUTRAL') if isinstance(d, dict) else 'NEUTRAL'  # [Fix-StateRef 2026-12-08 苏摩111] state→d
     if _fr_vote == 'BEAR': bear_votes += 1
     elif _fr_vote == 'BULL': bull_votes += 1
 
@@ -5166,12 +5166,14 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
         # [Fix-FVGState 2026-12-08 苏摩111] FVG结构化字段直接写入state（宪法模版固化）
         # 根因：fvg变量只在run_analysis内存中，从未持久化到brahma_state_*.json
         # 修复：run_analysis末尾将fvg字段写回state文件，供D1/S7宪法模版读取
+        # [Fix-FVGState-v2 2026-12-08] locals()在嵌套try内无法访问外层fvg，改为直接引用
+        _fvg_outer = fvg if isinstance(fvg, dict) else {}  # 在try外提前捕获
         try:
             import json as _jfvg, pathlib as _pfvg
             _sfvg = _pfvg.Path(__file__).parent.parent / 'data' / f'brahma_state_{sym.lower()}.json'
-            if _sfvg.exists() and isinstance(locals().get('fvg'), dict):
+            if _sfvg.exists() and _fvg_outer:
                 _stfvg = _jfvg.loads(_sfvg.read_text())
-                _fvg_local = locals()['fvg']
+                _fvg_local = _fvg_outer
                 # bear/bull FVG dict写入
                 _fvg_map_local = _fvg_local.get('fvg_map', {})
                 for _tf_fvg, _tf_key in [('1H','fvg_bear_1h'),('1H','fvg_bull_1h'),
@@ -5640,6 +5642,10 @@ def main():
                 # 中期方向更可靠
                 _mid_dir = _s12.get('mid_dir','') or _real_direction
                 # 只回填 near_short / near_long 相关字段（不覆盖 state_refresh 的实时字段）
+                # [Fix-AlignSync 2026-12-08 苏摩111] align_count从cycles提取回填state
+                _cyc_s11 = _cyc_sym.get('s11', {})
+                _align_raw = _cyc_s11.get('align_count', _fr_sym.get('align_count', 0) if isinstance(_fr_sym,dict) else 0)
+                _align_capped = min(7, int(_align_raw)) if _align_raw else 0
                 _sync_fields = {
                     'last_analysis_ts': _sync_time.time(),
                     'last_analysis_direction': _mid_dir,
@@ -5648,6 +5654,7 @@ def main():
                     'score_final': _real_score,  # 覆盖brahma_core老分
                     'score': _real_score,
                     'cf_action': 'ENTER_' + _mid_dir if _mid_dir in ('SHORT','LONG') else 'ENTER_WATCH',
+                    'align_count': _align_capped if _align_capped > 0 else None,  # [Fix-AlignSync] ≤7上限
                 }
                 # 若 full_reports 包含 near_short 字段则一并回填
                 for _fk in ['near_short_entry_lo', 'near_short_entry_hi', 'near_short_sl', 'near_short_rr',
