@@ -303,7 +303,29 @@ def run(syms: list, dry_run: bool = False) -> None:
                             _parsed['price'] = float(_st2.get('price',0) or 0)
                 analysis_by_sym[sym] = _parsed
             else:
-                analysis_by_sym[sym] = fresh[sym]
+                # [2026-12-08 苏摩111 P0] KeyError守卫：fresh无对应sym时降级到brahma_state
+                if sym in fresh:
+                    analysis_by_sym[sym] = fresh[sym]
+                else:
+                    _sp3 = _P(__file__).parent.parent / 'data' / f'brahma_state_{sym.lower()}.json'
+                    if _sp3.exists():
+                        _st3 = _json.loads(_sp3.read_text())
+                        analysis_by_sym[sym] = {
+                            'price':     float(_st3.get('price',0) or 0),
+                            'bias':      _st3.get('signal_dir','NONE') or 'NONE',
+                            'regime':    _st3.get('regime','CHOP_MID') or 'CHOP_MID',
+                            'liq_wall':  float(_st3.get('liq_short',0) or _st3.get('liq_wall',0) or 0),
+                            'liq_pool':  float(_st3.get('liq_long',0)  or _st3.get('liq_pool',0)  or 0),
+                            'liq_short': float(_st3.get('liq_short',0) or 0),
+                            'liq_long':  float(_st3.get('liq_long',0)  or 0),
+                            'lsr_retail':float(_st3.get('lsr_retail',65) or 65),
+                            'fr_pct':    float(_st3.get('fr_pct',0) or 0),
+                            '_source':   'state_direct',
+                        }
+                        print(f'[{sym}] fresh无数据→直接读brahma_state', flush=True)
+                    else:
+                        print(f'[{sym}] 无数据源，跳过', flush=True)
+                        continue
             continue
             print(f'[{sym}] 生成分析报告...', flush=True)
             try:
