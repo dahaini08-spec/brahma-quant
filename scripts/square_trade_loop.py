@@ -204,6 +204,24 @@ def _post_to_square(content: str, sig_data=None, pos_data=None) -> dict:
         except Exception as _nc_e:
             _log(f'[叙事检查异常(放行)]: {_nc_e}')
 
+    # 🛡️ [P0 2026-12-08 苏摩111] 全维度实时数据核验（取代简单价格门控）
+    # 宪法：梵天合约量化系统，所有发帖基于实时数据，逐维度核验
+    try:
+        import sys as _sv_sys; _sv_sys.path.insert(0, str(BASE / 'scripts'))
+        from square_data_validator import validate_post_data as _vpd
+        _sv_sym = 'ETH' if 'ETH' in content.upper() and 'BTC' not in content.upper() else 'BTC'
+        _sv_ok, _sv_issues, _sv_detail = _vpd(content, _sv_sym)
+        if not _sv_ok:
+            _sv_msg = '🚨 [全维度数据核验失败] ' + ' | '.join(_sv_issues[:3])
+            _log(_sv_msg)
+            try:
+                from push_hub import push_jarvis as _pj_sv
+                _pj_sv(_sv_msg + ' 实时BTC=${:,.0f}'.format(_sv_detail.get('live_px',0)), priority='P0')
+            except Exception: pass
+            return {'blocked': True, 'issues': _sv_issues}
+    except Exception as _sv_e:
+        _log(f'[全维度核验异常(放行)]: {_sv_e}')
+
     # 🛡️ [P0 2026-11-15 苏摩111] 统一实时价格验证（覆盖所有帖子类型）
     # 根因: sig_data=None时跳过验证→旧价格帖子直接发出（BTC $74,381 vs 实际$65,419）
     try:

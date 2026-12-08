@@ -1341,6 +1341,17 @@ SL%参考：
 
 def post_to_square(content: str, dry_run: bool = False) -> bool:
     """发布到广场。返回True=成功"""
+    # ══ [P0 2026-12-08 苏摩111] 全维度实时数据核验 ══
+    import sys as _sv2_sys; _sv2_sys.path.insert(0, str(Path(__file__).parent.parent))
+    try:
+        from square_data_validator import validate_post_data as _vpd2
+        _sv2_sym = 'ETH' if 'ETH' in content.upper() and 'BTC' not in content.upper() else 'BTC'
+        _sv2_ok, _sv2_issues, _sv2_detail = _vpd2(content, _sv2_sym)
+        if not _sv2_ok:
+            print(f'[hot_poster 全维度核验] ❌ 拒绝: {" | ".join(_sv2_issues[:2])}', file=__import__("sys").stderr)
+            return False
+    except Exception as _sv2_e:
+        print(f'[hot_poster 核验异常(放行)]: {_sv2_e}', file=__import__("sys").stderr)
     # ══ [P0 价格实时验证 2026-11-15 苏摩111] ══
     # 根因: brahma_state价格可能过期(数小时旧数据)，LLM失败时用旧价格生成文案
     # 修复: 发帖前强制拉取fapi实时价格，与正文中价格对比，偏差>8%则拒绝
