@@ -20,8 +20,10 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 # UTC小时 → type映射（与原cron时间一致）
+# [2026-12-08 苏摩111 P0] 补全UTC 4:00映射（crontab触发1,4,7,9,11,13但router漏了4）
 HOUR_TO_TYPE = {
     1:  ('hot_tickers',    ['--no-delay']),
+    4:  ('market_summary', ['--no-delay']),   # 补全：早盘市场速览
     7:  ('top_gainers',    ['--no-delay']),
     9:  ('pump_alert',     []),
     11: ('market_summary', []),

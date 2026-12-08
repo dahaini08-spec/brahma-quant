@@ -190,11 +190,28 @@ def generate_fallback_post(pack: dict) -> str:
     sym_data = pack.get('symbols', {})
 
     lines = []
-    # 开场 — 价格+情绪公式
+    # [2026-12-08 苏摩111 P0] 开场价格从fapi实时拉取，不用pack里可能过期的price
+    # 根因：pack里price是run_analysis时的值，gateway重启后可能是数天前数据
+    import urllib.request as _ureq, ssl as _ssl3, json as _json3
+    _ctx3 = _ssl3.create_default_context(); _ctx3.check_hostname=False; _ctx3.verify_mode=_ssl3.CERT_NONE
+    def _live_price(sym):
+        try:
+            url = f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={sym}USDT'
+            r = _json3.loads(_ureq.urlopen(url, timeout=5, context=_ctx3).read())
+            return float(r['price'])
+        except: return 0.0
+    _live_btc = _live_price('BTC')
+    _live_eth = _live_price('ETH')
+
     btc_d = sym_data.get('BTC', {})
-    btc_p = float(btc_d.get('price', 0) or 0)
+    # 实时价格优先，兜底用pack
+    btc_p = _live_btc if _live_btc > 0 else float(btc_d.get('price', 0) or 0)
     lsr = float(btc_d.get('lsr_retail', 0) or 0)
     fr  = float(btc_d.get('fr_pct', 0) or 0)
+    # 同步更新eth实时价
+    eth_d = sym_data.get('ETH', {})
+    if _live_eth > 0:
+        eth_d['price'] = _live_eth
 
     if btc_p > 0:
         if lsr > 70:
@@ -226,6 +243,9 @@ def generate_fallback_post(pack: dict) -> str:
                      'BEAR_RECOVERY':'反弹↗','BEAR_EARLY':'熊初↘'}.get(regime, regime)
         bias_cn = {'LONG':'看多🟢','SHORT':'看空🔴','WATCH':'观望⚪'}.get(bias, '等待⚪')
 
+        # 实时价格覆盖
+        if sym == 'BTC' and _live_btc > 0: price = _live_btc
+        elif sym == 'ETH' and _live_eth > 0: price = _live_eth
         if price > 0:
             lines.append(f'{sym} ${price:,.0f} ｜ {regime_cn} ｜ 信号：{bias_cn}')
             # [2026-11-30 苏摩111 P2] 价位<1%距离不显示（数据紧贴异常过滤）
@@ -288,14 +308,21 @@ def generate_fallback_post(pack: dict) -> str:
     lines.append('')
 
     # 互动CTA
-    if btc_p > 0:
+    # [2026-12-08 苏摩111] 用实时价格构建CTA，确保价位准确
+    _btc_now = _live_btc if _live_btc > 0 else btc_p
+    if _btc_now > 0:
         wall2 = float(btc_d.get('liq_short',0) or btc_d.get('liq_wall',0) or 0)
         pool2 = float(btc_d.get('liq_long',0)  or btc_d.get('liq_pool',0)  or 0)
+        # 方向守卫
+        if wall2 > 0 and wall2 < _btc_now * 1.001: wall2 = 0.0
+        if pool2 > 0 and pool2 > _btc_now * 0.999: pool2 = 0.0
         if wall2 > 0 and pool2 > 0:
             cta = (f'你今天在等哪个价位？\n'
                    f'评论 A（等上方${wall2:,.0f}做空）B（等下方${pool2:,.0f}做多）C（今天不动）')
+        elif lsr > 68:
+            cta = f'散户{lsr:.0f}%做多，你站哪边？评论 A（跟散户做多）B（逆势做空）C（观望空仓）'
         else:
-            cta = '你今天怎么操作？评论 A（看空）B（看多）C（空仓等信号）'
+            cta = f'BTC ${_btc_now:,.0f}，你今天怎么操作？评论 A（看空等反弹）B（看多等支撑）C（空仓观望）'
     else:
         cta = '你今天怎么操作？评论 A（看空）B（看多）C（空仓等信号）'
 
