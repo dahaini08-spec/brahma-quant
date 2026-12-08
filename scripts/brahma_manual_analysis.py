@@ -1358,7 +1358,7 @@ def step4_resonance(d: dict, fvg: dict, ob: dict, liq: dict, oi: dict = None, vo
     return {
         'resonance':   resonance,
         'score':       score,
-        'align_count': _align,          # [P0-2] 方向一致计数（Gate4依据）
+        'align_count': min(7, int(_align)),  # [P0-① 2026-12-08 苏摩111] 上限守卫：溢出修复
         'resonance_ratio': _resonance_ratio,  # [P0-1] 体制加权共振比
         'regime_key': _regime_key,     # [P0-1] 实际生效的体制权重键
         'has_fvg':     has_fvg,
@@ -3636,7 +3636,7 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
                          _gex_match if _gex_score != 0 else False,
                          _fc_match if _fc_dir != 'NEUTRAL' else False,
                          _cma_match if _cma else False])
-        res['align_count'] = _tb_align   # 回写，Step11 G4 读此值
+        res['align_count'] = min(7, int(_tb_align))  # [P0-① 2026-12-08 苏摩111] 上限守卫
         d['_tb_align_recomputed'] = _tb_align
         print(f'[{sym}] G4重算: tb_dir={_tb_dir} align={_tb_align}/7 (原signal_dir口径={res.get("_orig_align",0)})', flush=True)
     else:
@@ -3855,8 +3855,8 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
                 _s11_fc != 'NEUTRAL' and ((_s11_bull and _s11_fc=='LONG') or (not _s11_bull and _s11_fc=='SHORT')),
                 bool('_cma' in dir() and _cma) and ((_s11_bull and _s11_cma_on) or (not _s11_bull and not _s11_cma_on)),
             ])
-            res['align_count'] = _s11_align
-            print(f'[{sym}] G4预计算: dir={_s11_dir} align={_s11_align}/7', flush=True)
+            res['align_count'] = min(7, int(_s11_align))  # [P0-① 2026-12-08 苏摩111] 上限守卫
+            print(f'[{sym}] G4预计算: dir={_s11_dir} align={min(7,int(_s11_align))}/7', flush=True)
         # [P0-C v4 2026-10-27 苏摩111] Step11前最后一道保障：强制d['bs']['score_final']=confluence.score
         _bs_ref = d.get('bs', {})
         _cf_s11 = float(_bs_ref.get('confluence', {}).get('score', 0)
@@ -4852,7 +4852,7 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
             'liq_long2':  float(liq.get('second_long',  0) if isinstance(liq, dict) else 0),
 
             # ── D4 共振 ──
-            'align_count': int(_res.get('align_count', d.get('align_count', 0))),
+            'align_count': min(7, int(_res.get('align_count', d.get('align_count', 0)))),  # [P0-① 2026-12-08 苏摩111] 上限守卫
             'entry_lo':  float(_tb.get('entry_lo', d.get('entry_lo', 0))),
             'entry_hi':  float(_tb.get('entry_hi', d.get('entry_hi', 0))),
             'oi_direction': str(oi.get('signal', d.get('oi_direction', '?')) if isinstance(oi, dict) else '?'),
@@ -4927,11 +4927,14 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
             'tp3':             float(_tb.get('tp3', d.get('tp3', 0))),
             'rr':              float(_tb.get('rr',  d.get('rr',  0))),
             # [封印修复②] ev_pct = (reward×0.52 - risk×0.48) / entry
+            # [P0-② 2026-12-08 苏摩111] SL强制从state读取，禁止自算
             'ev_pct':          float(_tb.get('ev_pct') or d.get('ev_pct') or (
                 lambda el, er, ep: round((el*0.52 - er*0.48)/ep*100, 3) if el>0 and er>0 and ep>0 else 0.0
             )(abs(float(_tb.get('entry_hi', d.get('entry_hi',0))) - float(_tb.get('tp1', d.get('tp1',0)))),
-              abs(float(_tb.get('sl', d.get('sl',0))) - float(_tb.get('entry_hi', d.get('entry_hi',0)))),
-              float(_tb.get('entry_hi', d.get('entry_hi',1))))),
+              abs(float((_tb.get('sl') or d.get('sl') or 0) or
+                        (_tb.get('entry_hi', d.get('entry_hi',0)) + float(d.get('atr_1h') or 0) * 1.5)) -
+                  float(_tb.get('entry_hi', d.get('entry_hi',0)))),
+              float(_tb.get('entry_hi', d.get('entry_hi',1))))),  # [P0-②守卫] sl从state/d读取，fallback=entry_hi+ATR1H×1.5
             'leverage':        int(_tb.get('leverage', d.get('leverage', 5))),
             'position_size_pct': float(_tb.get('position_size_pct', d.get('position_size_pct', 1))),
             # [封印 2026-10-17 苏摩111] RSI先行豁免 → 仓位×1/3（CHOP降档信号）
