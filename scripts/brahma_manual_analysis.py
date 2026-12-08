@@ -5186,17 +5186,25 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
                             _stfvg['fvg_bear_' + _tf_fvg.lower()] = _bear_list[0]
                         if _bull_list and _tf_key.endswith('_bull_'+_tf_key.split('_')[-1]):
                             _stfvg['fvg_bull_' + _tf_fvg.lower()] = _bull_list[0]
-                # 简化版：直接写magnet和consensus
-                if _fvg_local.get('magnet') and float(_fvg_local['magnet']) > 0:
-                    _stfvg['fvg_magnet'] = float(_fvg_local['magnet'])
+                # [Fix-FVGMagnet-v2 2026-12-08 苏摩111] magnet从fvg_map各周期条目提取
+                # 旧逻辑只用fvg_local['magnet']，ETH有BEAR FVG但magnet可能=0
+                # 新逻辑：遍历fvg_map各周期，提取最近的FVG mid作为磁铁位
+                _best_magnet = float(_fvg_local.get('magnet') or 0)
+                _px_now = float(_stfvg.get('price', 0) or _stfvg.get('px', 0) or 0)
+                for _tf_m, _fk_m in [('15M','fvg_15m_magnet'),('1H','fvg_1h_magnet'),('4H','fvg_4h_magnet'),('1D','fvg_1d_magnet')]:
+                    _tf_list_m = _fvg_map_local.get(_tf_m, [])
+                    if isinstance(_tf_list_m, list) and _tf_list_m:
+                        _mid_m = float(_tf_list_m[0].get('mid', 0) or 0)
+                        if _mid_m > 0:
+                            _stfvg[_fk_m] = _mid_m
+                            # 选最近的FVG mid作为主磁铁
+                            if _best_magnet == 0 or (_px_now > 0 and abs(_mid_m - _px_now) < abs(_best_magnet - _px_now)):
+                                _best_magnet = _mid_m
+                if _best_magnet > 0:
+                    _stfvg['fvg_magnet'] = _best_magnet
+                # 写consensus
                 if _fvg_local.get('consensus'):
                     _stfvg['fvg_consensus'] = _fvg_local['consensus']
-                # 写入各周期磁铁
-                for _tf_m, _fk_m in [('1H','fvg_1h_magnet'),('4H','fvg_4h_magnet')]:
-                    _tf_list_m = _fvg_map_local.get(_tf_m, [])
-                    if _tf_list_m:
-                        _mid_m = _tf_list_m[0].get('mid', 0)
-                        if _mid_m: _stfvg[_fk_m] = float(_mid_m)
                 # 原子写
                 import tempfile as _tmpfvg, os as _osfvg
                 _tmpf = str(_sfvg) + '.tmp'
@@ -5642,9 +5650,17 @@ def main():
                 # 中期方向更可靠
                 _mid_dir = _s12.get('mid_dir','') or _real_direction
                 # 只回填 near_short / near_long 相关字段（不覆盖 state_refresh 的实时字段）
-                # [Fix-AlignSync 2026-12-08 苏摩111] align_count从cycles提取回填state
-                _cyc_s11 = _cyc_sym.get('s11', {})
-                _align_raw = _cyc_s11.get('align_count', _fr_sym.get('align_count', 0) if isinstance(_fr_sym,dict) else 0)
+                # [Fix-AlignSync-v2 2026-12-08 苏摩111] align_count根治
+                # cycles.s11={bull,bear,total}不含align_count
+                # 从summary._align_map读取（run_analysis存入）
+                _align_map = _summary.get('_align_map', {})
+                _align_raw = _align_map.get(_sym_up, _align_map.get(_sym_sync, 0))
+                # fallback: 从cycles.meta读
+                if not _align_raw:
+                    _align_raw = _cyc_sym.get('meta',{}).get('align_count', 0)
+                # 最终fallback: 从当前state文件读（state_refresh可能已更新）
+                if not _align_raw and _st_now.get('align_count'):
+                    _align_raw = _st_now.get('align_count', 0)
                 _align_capped = min(7, int(_align_raw)) if _align_raw else 0
                 _sync_fields = {
                     'last_analysis_ts': _sync_time.time(),

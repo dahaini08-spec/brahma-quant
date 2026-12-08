@@ -335,7 +335,11 @@ def check_macro_regime(state: dict) -> dict:
     if now - state.get('last_macro_check', 0) < 3600: return state  # 1H检查一次
     state['last_macro_check'] = now
     try:
-        from macro_regime_engine import run_macro_regime
+        try:
+            from macro_regime_engine import run_macro_regime
+        except ImportError:
+            print('[M8] macro_regime_engine不存在，跳过', flush=True)
+            return state
         macro = run_macro_regime()
         for sym in ['BTC', 'ETH']:
             new_r = macro.get(sym, {}).get('macro_regime', 'UNKNOWN')
@@ -409,7 +413,11 @@ def check_weekly_levels(state: dict) -> dict:
     if now - state.get('last_weekly_check', 0) < 900: return state
     state['last_weekly_check'] = now
     try:
-        from macro_regime_engine import run_macro_regime
+        try:
+            from macro_regime_engine import run_macro_regime
+        except ImportError:
+            print('[M8] macro_regime_engine不存在，跳过', flush=True)
+            return state
         macro = run_macro_regime()
         for sym in ['BTC', 'ETH']:
             ticker = sym + 'USDT'
