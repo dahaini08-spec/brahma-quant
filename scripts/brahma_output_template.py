@@ -1256,8 +1256,13 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
         elif signal_dir == 'LONG' and _swl_e < p * 0.999 and _swl_e > 0:
             # swing_low有效 → 重算LONG SL/TP/RR
             # [Fix-HF-RR 2026-11-30 苏摩111] 高频档用ATR_1H作SL基准
-            _e_lo = round(_swl_e * 0.995, 1)
-            _e_hi = round(_swl_e * 1.000, 1)
+            # [Fix-SSOT-VIP 2026-12-09 苏摩111] SSOT铁律：entry_lo已由SSOT写回，不能被swing_low覆盖
+            # 只有SSOT entry_lo无效时（=0或距price>20%）才fallback到swing_low
+            _ssot_entry_valid = (entry_lo > 0 and abs(entry_lo - p) / p < 0.20)
+            if not _ssot_entry_valid:
+                _e_lo = round(_swl_e * 0.995, 1)
+                _e_hi = round(_swl_e * 1.000, 1)
+            # else: 保持 _e_lo = entry_lo（SSOT值），不覆盖
             _hf_mode = _atr1h_v < 200
             if _hf_mode:
                 _sl = round(_e_lo - max(_e_lo * 0.015, _atr1h_v * 1.5), 1)  # 高频：1.5×ATR_1H
@@ -1438,13 +1443,17 @@ def format_vip_card(btc: dict, eth: dict, ts: str = '') -> str:
         tp3   = d.get('tp3', 0)
         rr    = d.get('rr', 0)
         ev    = float(d.get('ev_pct', 0) or 0)
+        # [Fix-VIPGuard-v3 2026-12-09 苏摩111] ev_pct=0时从ev_val反算，防止ETH EV负漏网
+        if ev == 0.0:
+            _ev_val = float(d.get('ev_val', 0) or d.get('ev_dollar', 0) or 0)
+            _e_ref  = float(e_hi or e_lo or 1)
+            if _ev_val != 0 and _e_ref > 0:
+                ev = _ev_val / _e_ref * 100
         lev   = d.get('leverage', 5)
         pos   = d.get('position_size_pct', 1)
         icon  = '🔴' if sig == 'SHORT' else '🟢'
-        # [P0-VIPGuard 2026-12-04 苏摩111] 挂单区距离守卫+EV守卫
-        # 距离>8%=挂单区已过期，不输出具体区间
         _dist_pct = abs(float(e_lo or 0) - float(p or 0)) / float(p or 1) * 100 if p else 100
-        # [Fix-VIPGuard-v2 2026-12-09 苏摩111] EV主导+放宽距离到15%
+        # [Fix-VIPGuard-v2+v3 2026-12-09 苏摩111] EV主导守卫（含反算）
         if ev < 0:
             return f'🟡 暂无布局｜EV={ev:.3f}%负值，等EV转正\n'
         if _dist_pct > 15.0:
