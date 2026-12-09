@@ -326,6 +326,20 @@ def post_video_to_square(video_path: str, caption: str, dry_run=False) -> bool:
         return True
     else:
         print(f'[video] ❌ 发布失败: {resp}')
+        # [2026-12-09 苏摩111 P0] 失败时写日志，不再静默
+        try:
+            with open(LOG, 'a') as _lf:
+                _lf.write(json.dumps({'ts': time.time(), 'post_type': 'video_post',
+                    'post_id': None, 'chars': len(caption),
+                    'preview': caption[:200], 'error': str(resp)},
+                    ensure_ascii=False) + '\n')
+        except Exception: pass
+        # 推Jarvis告警
+        try:
+            import sys as _sys3; _sys3.path.insert(0, str(Path(__file__).parent))
+            from push_hub import push_jarvis
+            push_jarvis(f'⚠️ video_post发布失败\n原因: {resp}\n内容预览: {caption[:100]}', priority='P1', source='video_poster')
+        except Exception: pass
         return False
 
 

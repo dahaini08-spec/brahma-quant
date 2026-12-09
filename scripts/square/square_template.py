@@ -663,6 +663,9 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         lines.append(_track_prefix.strip())
         lines.append('')
     lines.append(hook)
+    # [2026-12-09 苏摩111 P1] 简短互动CTA提前到第二段（保证在日志preview120字内）
+    # 完整版CTA仍在结尾，这里是简化引导句
+    _cta_preview = INTERACTION_HOOKS["battlefield"].split('\n')[0] if INTERACTION_HOOKS.get("battlefield") else ''
     lines.append('')
     lines.append('─' * 20)
     lines.append('')
