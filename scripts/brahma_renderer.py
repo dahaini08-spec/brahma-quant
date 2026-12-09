@@ -56,6 +56,35 @@ def render_vip(d: dict) -> str:
     trigger = '价格进入区间 + 1H收阴确认' if is_short else '价格进入区间 + 1H收阳确认'
 
     # 目标价格行
+    # [Fix-ShortTP 2026-12-09 苏摩111] 空单TP必须在entry下方，多单TP必须在entry上方
+    # 根因：state.tp1由多单逻辑计算，signal切SHORT时tp1可能仍为上方目标
+    if is_short:
+        # 空单：tp必须 < entry_lo（入场区下沿）
+        if tp1 > 0 and tp1 >= e_lo:  # tp1在入场价上方或相等=错误
+            # 用swing_low / liq_pool作为空单目标
+            liq_pool = float(d.get('liq_pool', 0) or 0)
+            swing_low = float(d.get('swing_low', 0) or 0)
+            atr4h = float(d.get('atr_4h', atr_1h * 2) or atr_1h * 2)
+            if liq_pool > 0 and liq_pool < e_lo:
+                tp1 = liq_pool
+            elif swing_low > 0 and swing_low < e_lo:
+                tp1 = swing_low
+            else:
+                tp1 = round(e_lo - atr4h * 2, 1)  # 兜底：entry-2×ATR4H
+            tp2 = round(tp1 * 0.992, 1)
+            tp3 = round(tp1 * 0.985, 1)
+    else:
+        # 多单：tp必须 > entry_hi（入场区上沿）
+        if tp1 > 0 and tp1 <= e_hi:
+            atr4h = float(d.get('atr_4h', atr_1h * 2) or atr_1h * 2)
+            liq_wall = float(d.get('liq_wall', 0) or 0)
+            if liq_wall > e_hi:
+                tp1 = liq_wall
+            else:
+                tp1 = round(e_hi + atr4h * 2, 1)
+            tp2 = round(tp1 * 1.008, 1)
+            tp3 = round(tp1 * 1.015, 1)
+
     tp_parts = [f'${tp1:,.1f}']
     if tp2 > 0:
         tp_parts.append(f'${tp2:,.1f}')
