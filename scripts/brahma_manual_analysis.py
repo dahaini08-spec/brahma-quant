@@ -5213,6 +5213,20 @@ def run_analysis(sym: str, push_jarvis: bool = True) -> str:  # noqa: 返回str�
                 print(f'[FVGState] {sym} fvg_magnet={_stfvg.get("fvg_magnet")} consensus={_stfvg.get("fvg_consensus")}', file=__import__('sys').stderr)
         except Exception as _fvg_e:
             print(f'[WARN] FVGState写入失败(不阻断): {_fvg_e}', file=__import__('sys').stderr)
+        # [Fix-SignalDirSync 2026-12-09 苏摩111] 必须在_fmt_report调用前同步state.signal_dir
+        # 根因：旧逻辑在_fmt_report调用后才同步，导致VIP卡片方向错误
+        try:
+            import json as _jsd, pathlib as _psd
+            _sf_sd = _psd.Path(__file__).parent.parent / 'data' / f'brahma_state_{sym.lower()}.json'
+            if _sf_sd.exists():
+                _st_sd = _jsd.loads(_sf_sd.read_text())
+                if _st_sd.get('signal_dir') and _st_sd['signal_dir'] not in ('NONE',''):
+                    _fmt_dict['signal_dir'] = _st_sd['signal_dir']
+                for _sdk in ['entry_lo','entry_hi','sl','tp1','tp2','tp3','ev_pct','ev_val','score_final','align_count']:
+                    _sdv = _st_sd.get(_sdk)
+                    if _sdv not in (None, 0, 0.0, ''):
+                        _fmt_dict[_sdk] = _sdv
+        except Exception as _sde: pass
         _template_block = _fmt_report(sym, _fmt_dict)
         if _template_block:
             lines.append('')
