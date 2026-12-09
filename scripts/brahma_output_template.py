@@ -1173,6 +1173,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
             _tp2  = round(_tp1 * 0.992, 1)
             _rr   = round((_e_hi - _tp1) / (_sl - _e_hi), 1) if _sl > _e_hi and _e_hi > _tp1 else 0
             lines += [
+        # [DEPRECATED 梵天100-Phase3 2026-12-09] 旧VIP分支，主路径已迁至brahma_renderer.render_vip()
                 '```',
                 f'🌿 姓赵不宣 | {sym} 今日布局',
                 f'——— {sym} ${p:,.1f} ———',
@@ -1194,6 +1195,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
             _e_mid = (_e_lo + _e_hi) / 2
             _rr   = round((_tp1 - _e_mid) / (_e_mid - _sl), 1) if _e_mid > _sl and _tp1 > _e_mid else 0
             lines += [
+        # [DEPRECATED 梵天100-Phase3 2026-12-09] 旧VIP分支，主路径已迁至brahma_renderer.render_vip()
                 '```',
                 f'🌿 姓赵不宣 | {sym} 今日布局',
                 f'——— {sym} ${p:,.1f} ———',
@@ -1207,6 +1209,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
             ]
         else:
             lines += [
+        # [DEPRECATED 梵天100-Phase3 2026-12-09] 旧VIP分支，主路径已迁至brahma_renderer.render_vip()
                 '```',
                 f'🌿 姓赵不宣 | {sym} 今日布局',
                 f'——— {sym} ${p:,.1f} ———',
@@ -1298,6 +1301,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
         # [P0修复 2026-10-10 苏摩111] Step11=WAIT时 显示等待，不显示入场区
     if blocked:
         lines += [
+        # [DEPRECATED 梵天100-Phase3 2026-12-09] 旧VIP分支，主路径已迁至brahma_renderer.render_vip()
             '```',
             f'🌿 姓赵不宣 | {sym} 今日布局',
             f'——— {sym} ${p:,.1f} ———',
@@ -1321,6 +1325,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
                 _ev_guard = _ev_v / _eh_ref * 100
         if _ev_guard < 0:
             lines += [
+        # [DEPRECATED 梵天100-Phase3 2026-12-09] 旧VIP分支，主路径已迁至brahma_renderer.render_vip()
                 '```',
                 f'🌿 姓赵不宣 | {sym} 今日布局',
                 f'——— {sym} ${p:,.1f} ———',
@@ -1345,6 +1350,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
         if '_rr' not in dir() or _rr == 0:
             _rr = round((_e_lo - _tp1) / (_sl - _e_lo), 1) if _sl > _e_lo > _tp1 > 0 else 0
         lines += [
+        # [DEPRECATED 梵天100-Phase3 2026-12-09] 旧VIP分支，主路径已迁至brahma_renderer.render_vip()
             '```',
             f'🌿 姓赵不宣 | {sym} 今日布局',
             f'——— {sym} ${p:,.1f} ———',
