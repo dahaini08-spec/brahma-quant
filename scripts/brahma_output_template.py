@@ -1447,7 +1447,28 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
 
 
 def format_vip_card(btc: dict, eth: dict, ts: str = '') -> str:
-    """最终VIP策略卡片（姓赵不宣标准格式）"""
+    """[梵天100-Phase3 DEPRECATED 2026-12-09 苏摩111]
+    VIP卡片逻辑已迁移至 brahma_renderer.render_vip()
+    此函数保留签名兼容性，内部重定向到新renderer
+    """
+    try:
+        import sys as _sys3; from pathlib import Path as _p3
+        _br = str(_p3(__file__).parent)
+        if _br not in _sys3.path: _sys3.path.insert(0, _br)
+        from brahma_renderer import render_vip as _rv3
+        from brahma_data_bus import load_databus as _ldb3
+        parts = []
+        for sym, d in [('BTC', btc), ('ETH', eth)]:
+            try:
+                db = _ldb3(sym)
+                parts.append(_rv3(db))
+            except Exception:
+                pass  # fallback到旧逻辑
+        if len(parts) == 2:
+            return '\n\n'.join(parts)
+    except Exception:
+        pass  # 新renderer不可用，降级到旧逻辑
+    # ── 旧逻辑保留作fallback ──
     if not ts:
         ts = datetime.now(timezone.utc).strftime('%m/%d %H:%M UTC')
 
