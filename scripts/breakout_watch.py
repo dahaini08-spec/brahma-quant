@@ -53,7 +53,8 @@ BASE = Path(__file__).parent.parent
 sys.path.insert(0, str(BASE))
 
 # ── 参数（封印值，修改需苏摩111）──────────────────────────────
-VOLUME_MULT          = 3.0    # 量能突变倍数阈值
+VOLUME_MULT          = 1.5    # [P2-Fly 2026-12-04 苏摩111] 果蝇C1阈值×3→×1.5
+                               # 量能突变倍数阈值
 LSR_SHORT_THRESHOLD  = 45.0   # 全账户空头%阈值（散户偏空=轧空燃料）
 SMART_LONG_THRESHOLD = 58.0   # 大户多头%阈值（聪明钱站多）
 CHOP_RANGE_PCT       = 1.5    # 4H横盘区间宽度（%）
