@@ -347,6 +347,25 @@ def mode_vip(results: list, NOW: str):
         _vip_brain = _vip_p(__file__).parent
         if str(_vip_brain) not in _vip_sys.path:
             _vip_sys.path.insert(0, str(_vip_brain))
+        # [梵天100-Phase2 2026-12-09 苏摩111] 优先用新brahma_renderer唯一EV守卫出口
+        # 根因: format_full_report有8分支可绕过EV守卫，改用单一路径brahma_renderer
+        try:
+            from brahma_renderer import render_vip as _render_vip_new
+            from brahma_data_bus import load_databus as _load_db
+            _vip_ok2 = 0
+            for r in results:
+                try:
+                    _db = _load_db(r['sym'])
+                    _card = _render_vip_new(_db)
+                    print(_card)
+                    print()
+                    _vip_ok2 += 1
+                except Exception as _e_new:
+                    pass
+            if _vip_ok2 > 0:
+                return  # 新renderer成功，直接返回
+        except Exception as _e_renderer:
+            pass  # 新renderer不可用，降级到旧路径
         from brahma_output_template import format_full_report as _fmt_vip
         _vip_ok = 0
         for r in results:
