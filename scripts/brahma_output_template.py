@@ -283,8 +283,10 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
     _sl_min      = _atr1h_pre * 1.5
 
     # 第一问：主力在哪里（清算地图+OI+CVD推断）
-    _q1_liq    = (f'上方${_liq_s_pre:,.0f}(+{_liq_s_pct:.1f}%)建了空仓止损' if _liq_s_pct > 0
-              else f'下方${_liq_l_pre:,.0f}(-{_liq_l_pct:.1f}%)建了多仓止损' if _liq_l_pct > 0
+    # [梵天100-P0 2026-12-09 苏摩111] 修复文案歧义：「建了空仓止损」→「有空头止损密集区」
+    # 旧文案让苏摩误解为「主力在做空」，实际是清算墙（空头止损集中区）
+    _q1_liq    = (f'上方${_liq_s_pre:,.0f}(+{_liq_s_pct:.1f}%)有空头止损密集区，打破即触发轧空助推' if _liq_s_pct > 0
+              else f'下方${_liq_l_pre:,.0f}(-{_liq_l_pct:.1f}%)有多头止损密集区，跌破即触发连锁清算' if _liq_l_pct > 0
               else '清算数据暂缺')
     _q1_cvd    = ('买方主动进攻' if _cvd_pre > 200 else
               '卖方主动进攻' if _cvd_pre < -200 else '双方观望')
@@ -326,14 +328,24 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
         except: pass
     _liq_ms_pct = (_liq_max_above_p - p)/p*100 if p>0 and _liq_max_above_p>p else _liq_s_pct
     _liq_ml_pct = (p - _liq_max_below_p)/p*100  if p>0 and _liq_max_below_p>0 and _liq_max_below_p<p else _liq_l_pct
-    _q3_near   = ('上方清算墙' if _liq_ms_pct > 0 and (_liq_ms_pct < _liq_ml_pct or _liq_ml_pct == 0)
-              else '下方清算池' if _liq_ml_pct > 0 else '方向待确认')
-    _q3_target = (f'${_liq_max_above_p:,.0f}(+{_liq_ms_pct:.1f}%)' if '上方' in _q3_near
-              else f'${_liq_max_below_p:,.0f}(-{_liq_ml_pct:.1f}%)' if '下方' in _q3_near else '—')
-    _q3_back   = (f'下方OI密集区${_liq_max_below_p:,.0f}' if '上方' in _q3_near and _liq_max_below_p>0
-              else f'上方OI密集区${_liq_max_above_p:,.0f}' if '下方' in _q3_near and _liq_max_above_p>0
-              else '另一侧清算区')
-    _q3        = f'最省力路径→先去{_q3_near}{_q3_target}触发连锁清算，再反向拉{_q3_back}'
+    # [梵天100-P0 2026-12-09 苏摩111] 修复❸最省力路径：以FVG磁铁+最近清算为主导
+    # 旧逻辑：用OI密度最大桶决定方向（可能和FVG/预判矛盾）
+    # 新逻辑：FVG磁铁下方存在时→先回调填磁铁，再反弹猎杀上方空头止损
+    _fvg_mag  = float(d.get('fvg_magnet', 0) or 0)
+    _fvg_con  = d.get('fvg_consensus', 'NONE') or 'NONE'
+    _fvg_pct  = (_fvg_mag - p) / p * 100 if p > 0 and _fvg_mag > 0 else 0
+    if _fvg_mag > 0 and _fvg_mag < p and abs(_fvg_pct) < 15:
+        # FVG磁铁在下方：先回调填磁铁，再反弹猎杀
+        _q3 = f'最省力→先回调填FVG磁铁${_fvg_mag:,.0f}({_fvg_pct:.1f}%)，再反弹猎杀上方空头止损${_liq_s_pre:,.0f}'
+    elif _fvg_mag > 0 and _fvg_mag > p and abs(_fvg_pct) < 15:
+        # FVG磁铁在上方：先上测磁铁，再回踩清洗多头
+        _q3 = f'最省力→先上测FVG磁铁${_fvg_mag:,.0f}(+{abs(_fvg_pct):.1f}%)，再回踩清洗多头止损${_liq_l_pre:,.0f}'
+    elif _liq_ml_pct > 0 and (_liq_ml_pct < _liq_ms_pct or _liq_ms_pct == 0):
+        # 下方清算更近：先砸下方
+        _q3 = f'最省力→先去下方清算池${_liq_max_below_p:,.0f}(-{_liq_ml_pct:.1f}%)触发连锁清算，再反向拉上方OI密集区${_liq_max_above_p:,.0f}'
+    else:
+        # 上方清算更近：先拉上方
+        _q3 = f'最省力→先去上方清算墙${_liq_max_above_p:,.0f}(+{_liq_ms_pct:.1f}%)扫空头止损，再反转砸向下方清算池${_liq_max_below_p:,.0f}'
 
     # 第四问：我在哪里等（OB锚点）
     _q4_a      = (f'A线：${_liq_l_pre:,.0f}清洗后 1H收阳+OI止跌 → 做多' if _liq_l_pct > 0

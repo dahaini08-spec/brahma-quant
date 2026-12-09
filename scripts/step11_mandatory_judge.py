@@ -442,7 +442,27 @@ class Step11Judge:
         return True
 
     def gate11_ev_positive(self) -> bool:
-        """Gate11: 期望值EV > 0（最终量化裁判）"""
+        """Gate11: 期望值EV > 0（最终量化裁判）
+        [梵天100-P0 2026-12-09 苏摩111] SSOT铁律：优先读state.ev_pct（达摩院已计算）
+        根因：Step11自算WR→EV 与 达摩院WR矩阵→EV 双轨冲突 → Step11说ENTER达摩院说拒绝
+        修复：state.ev_pct存在且非零时直接用，消除双轨矛盾
+        """
+        # [SSOT-G11 2026-12-09 苏摩111] 达摩院EV优先
+        _state_ev = float(self.mac.get('ev_pct', 0) or 0)
+        if _state_ev == 0.0:
+            _ev_val = float(self.mac.get('ev_val', 0) or 0)
+            _e_ref = float(self.mac.get('entry_hi', 0) or self.mac.get('entry_lo', 0) or 1)
+            if _ev_val != 0 and _e_ref > 0:
+                _state_ev = _ev_val / _e_ref * 100
+        if _state_ev != 0.0:
+            if _state_ev <= 0:
+                self.blocked_by = f'Gate11_达摩院EV≤0:{_state_ev:+.3f}%'
+                self.reason.append(f'❌ G11 达摩院EV={_state_ev:+.3f}% ≤ 0，拒绝 [SSOT]')
+                return False
+            else:
+                self.reason.append(f'✅ G11 达摩院EV={_state_ev:+.3f}% > 0，通过 [SSOT]')
+                return True
+        # fallback: state无EV时用WR矩阵计算
         # EV = WR × RR - (1-WR) 简化模型
         wr_key = f'{self.regime}:{self.direction}'
         wr_matrix = {}
