@@ -586,6 +586,10 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
     else:
         entry_lo = _entry_lo_raw or (liq_s * 0.998 if liq_s > p else liq_l * 1.000)
         entry_hi = _entry_hi_raw or (liq_s * 1.000 if liq_s > p else liq_l * 1.005)
+    # [Fix-SSOT-Writeback 2026-12-09 苏摩111] 计算完成后写回d，让VIP卡片/_dir_block读同一个SSOT值
+    # 根因：format_vip_card._dir_block读d.get('entry_lo')，若不写回则读旧值
+    d['entry_lo'] = entry_lo
+    d['entry_hi'] = entry_hi
     oi_dir     = d.get('oi_direction', '?')
     cvd_1h     = d.get('cvd_1h', 0)
     gex        = float(d.get('gex', 0.0)) if not isinstance(d.get('gex'), dict) else 0.0  # [P0防御] gex可能是dict
@@ -1056,7 +1060,7 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
         f'| **κ(Kappa)** | **{kappa:+.3f}** | {kap_icon} |',
         f'| **GEX** | **{gex:+.2f}M** | {"正Gamma锁价" if gex > 0 else "负Gamma推波"} |',
         # [改造③ v3.0] ZeroFlip + top_strikes GEX磁铁
-        f'| **GEX ZeroFlip** | **\${d.get("gex_zero_flip", d.get("zero_flip", 0)):,.0f}** | {("⚠️ 当前在ZeroFlip下方(负Gamma区)→做市商空头对冲" if p < d.get("gex_zero_flip", d.get("zero_flip", float("inf"))) else "✅ 当前在ZeroFlip上方(正Gamma区)→做市商多头对冲，空单需谨慎")} |' if d.get('gex_zero_flip') or d.get('zero_flip') else '',
+        f'| **GEX ZeroFlip** | **\${d.get("gex_zero_flip", d.get("zero_flip", 0)):,.0f}** | {("⚠️ 当前在ZeroFlip下方(负Gamma区)→做市商空头对冲" if p < d.get("gex_zero_flip", d.get("zero_flip", float("inf"))) else ("✅ 当前在ZeroFlip上方(正Gamma区)→做市商多头对冲，空单需谨慎" if gex > 0 else "⚠️ 当前在ZeroFlip上方但GEX负→负Gamma推波，方向加速"))} |' if d.get('gex_zero_flip') or d.get('zero_flip') else '',
         f'| **GEX磁铁** | {str(d.get("gex_top_strikes", [])[:3])} | 期权最大持仓位=引力中心 |' if d.get('gex_top_strikes') else '',
         f'| IV分位 | **{iv_rank:.1f}%** | {iv_icon} |',
         f'| ATR 1H | ${atr_1h:,.0f} | SL最小≥${atr_1h*1.5:,.0f}（1.5×） |',
@@ -1513,8 +1517,15 @@ def format_vip_card(btc: dict, eth: dict, ts: str = '') -> str:
 # ── 三方一致性评分表（附在VIP后面）──
 def format_consensus_table(btc: dict, eth: dict) -> str:
     def _ev_str(d):
-        ev = d.get('ev_pct', 0)
-        return f'+{ev:.3f}% ✅' if ev > 0 else f'{ev:.3f}% ❌'
+        # [Fix-P1-5 2026-12-09 苏摩111] 优先ev_val读取，ev_pct=0时反算
+        ev = float(d.get('ev_pct', 0) or 0)
+        if ev == 0.0:
+            # 尝试从达摩院EV字段反算
+            ev_val = float(d.get('ev_val', 0) or d.get('ev_dollar', 0) or 0)
+            entry_hi = float(d.get('entry_hi', 0) or 1)
+            if ev_val != 0 and entry_hi > 0:
+                ev = ev_val / entry_hi * 100
+        return f'+{ev:.3f}% ✅' if ev > 0 else (f'0.000% ⚠️' if ev == 0 else f'{ev:.3f}% ❌')
 
     return (
         '\n## 📊 三方一致性评分\n\n'
