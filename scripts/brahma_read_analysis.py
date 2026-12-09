@@ -366,6 +366,7 @@ def mode_vip(results: list, NOW: str):
                 return  # 新renderer成功，直接返回
         except Exception as _e_renderer:
             pass  # 新renderer不可用，降级到旧路径
+        # [DEPRECATED 梵天100-Phase3 2026-12-09] 此路径已被brahma_renderer替代，保留作fallback
         from brahma_output_template import format_full_report as _fmt_vip
         _vip_ok = 0
         for r in results:
