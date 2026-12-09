@@ -458,7 +458,17 @@ class Step11Judge:
             pass
 
         wr_entry = wr_matrix.get(wr_key, {})
-        wr = float(wr_entry.get('wr', 0.45) or 0.45)  # 默认历史胜率
+        # [Fix-WRMatrix-v9 2026-12-09 苏摩111] 优先wr_corrected(expired修正)，n<30降权
+        wr_raw = float(wr_entry.get('wr_corrected', wr_entry.get('wr', 0.45)) or 0.45)
+        n_conf = wr_entry.get('confidence', 'LOW' if n < 30 else 'MED')
+        if n < 20:
+            wr = 0.45  # 样本太少，回归历史均值
+            self.reason.append(f'⚠️ WR样本n={n}<20，回归均值WR=0.45')
+        elif n < 30:
+            wr = (wr_raw + 0.45) / 2  # n=20~30，混合历史均值
+            self.reason.append(f'⚠️ WR样本n={n}<30，混合WR={wr:.2f}[{n_conf}]')
+        else:
+            wr = wr_raw  # 默认历史胜率
         n  = int(wr_entry.get('n_valid', wr_entry.get('n', 0)) or 0)  # [Fix-WRField 2026-12-08] n_valid是正确字段名
         ev = wr * self.rr - (1 - wr)
 

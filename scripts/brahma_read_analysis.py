@@ -337,17 +337,35 @@ def mode_vip(results: list, NOW: str):
     # [Fix-CutConflict 2026-11-30 苏摩111] 移除s11方向冲突→仓位减半警告
     # 梵天只输出分析策略，不做迷惑性仓位干预
     # [Fix-VIPPrint 2026-12-01 苏摩111] 直接从full_reports提取完整VIP卡片，不用r[]重组
+    # [Fix-SSOT-VIPCache 2026-12-09 苏摩111] 从state实时生成VIP卡片，不用缓存的full_reports
+    # 根因：auto_analysis_latest.json VIP卡片在Fix-SSOT前生成，entry仍用swing_low
+    # 修复：用format_full_report(state)实时生成，确保entry_lo=state.entry_lo
     import json as _vip_j, re as _vip_re
     from pathlib import Path as _vip_p
     try:
-        _aa = _vip_j.loads((_vip_p(__file__).parent.parent/'data'/'auto_analysis_latest.json').read_text())
-        _fr_all = _aa.get('full_reports', {})
+        import sys as _vip_sys
+        _vip_brain = _vip_p(__file__).parent
+        if str(_vip_brain) not in _vip_sys.path:
+            _vip_sys.path.insert(0, str(_vip_brain))
+        from brahma_output_template import format_full_report as _fmt_vip
         _vip_ok = 0
         for r in results:
-            _fr_sym = _fr_all.get(r['sym'], '')
-            _cards = _vip_re.findall(r'(🌿 姓赵不宣.*?🌿 姓赵不宣 \| 不是建议)', _fr_sym, _vip_re.DOTALL)
-            if _cards:
-                print(_cards[0])
+            _vip_state_path = _vip_p(__file__).parent.parent / 'data' / f'brahma_state_{r["sym"].lower()}.json'
+            if not _vip_state_path.exists():
+                continue
+            _vip_sd = _vip_j.loads(_vip_state_path.read_text())
+            # 实时获取价格
+            try:
+                import urllib.request as _vip_ur, json as _vip_jj
+                _vip_lpx = float(_vip_jj.loads(_vip_ur.urlopen(
+                    f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={r["sym"]}USDT',
+                    timeout=4).read()).get('price', 0))
+            except Exception:
+                _vip_lpx = float(r.get('px', 0) or 0)
+            _vip_fr = _fmt_vip(r['sym'], _vip_sd, live_px=_vip_lpx)
+            _vip_cards = _vip_re.findall(r'(🌿 姓赵不宣.*?🌿 姓赵不宣 \| 不是建议)', _vip_fr, _vip_re.DOTALL)
+            if _vip_cards:
+                print(_vip_cards[0])
                 print()
                 _vip_ok += 1
         if _vip_ok > 0:
