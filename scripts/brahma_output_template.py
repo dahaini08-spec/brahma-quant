@@ -1311,6 +1311,25 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
             '```',
         ]
     else:
+        # [Fix-EVGuard-v4 2026-12-09 苏摩111] full_report末尾VIP卡片EV守卫
+        # 根因：此分支绕过了_dir_block的VIPGuard，导致EV负仍显示挂单区
+        _ev_guard = float(d.get('ev_pct', 0) or 0)
+        if _ev_guard == 0.0:
+            _ev_v = float(d.get('ev_val', 0) or 0)
+            _eh_ref = float(entry_hi or entry_lo or 1)
+            if _ev_v != 0 and _eh_ref > 0:
+                _ev_guard = _ev_v / _eh_ref * 100
+        if _ev_guard < 0:
+            lines += [
+                '```',
+                f'🌿 姓赵不宣 | {sym} 今日布局',
+                f'——— {sym} ${p:,.1f} ———',
+                f'🟡 暂无布局｜EV={_ev_guard:.3f}%负值，等EV转正',
+                '',
+                '🌿 姓赵不宣 | 不是建议',
+                '```',
+            ]
+            return '\n'.join(l for l in lines if l is not None)
         # [Fix-P0 2026-11-30 苏摩111] 兜底：signal_dir=NEUTRAL时icon/dir_cn/变量未定义
         _atr1h_fb = float(d.get('atr_1h', p * 0.004) or p * 0.004)
         if 'icon' not in dir(): icon = '🔴' if signal_dir == 'SHORT' else ('🟢' if signal_dir == 'LONG' else '⚪')
