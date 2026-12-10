@@ -165,18 +165,42 @@ def compute_signal(sym: str) -> dict:
         tp2   = round(tp_ref * 1.015, 1)
         tp3   = round(tp_ref * 1.030, 1)
     else:  # SHORT
-        raw_e_hi2 = round(swing_high * 1.005, 1)
-        raw_e_lo2 = round(swing_high * 1.000, 1)
-        e_lo  = raw_e_lo2
-        e_hi  = raw_e_hi2
+        # [Fix-RR-SHORT 2026-12-10 苏摩111]
+        # 根因: entry=swing_high 和 TP=liq_pool距离过大→RR虹高至4.75
+        # 修复: entry锁定liq_wall(近期阻力)，SL=1.5×ATR1H，TP=当前价-2×ATR4H
+        if liq_wall > px * 1.005 and liq_wall < px * 1.08:
+            # liq_wall在当前价上方0.5%~8%=最有效阻力位
+            e_lo  = round(liq_wall, 1)
+            e_hi  = round(liq_wall * 1.005, 1)
+        elif swing_high > px * 1.01 and swing_high < px * 1.08:
+            # 近期高点作为备选
+            e_lo  = round(swing_high, 1)
+            e_hi  = round(swing_high * 1.005, 1)
+        else:
+            # 兖底: 当前价+2%~3%
+            e_hi  = round(px * 1.025, 1)
+            e_lo  = round(px * 1.020, 1)
         sl    = round(e_hi + max(atr1h * 1.5, e_hi * 0.02), 1)
-        tp_ref = liq_pool if liq_pool < px * 0.97 else round(px - atr4h * 2.5, 1)
-        tp1   = round(tp_ref, 1)
-        tp2   = round(tp_ref * 0.985, 1)
-        tp3   = round(tp_ref * 0.970, 1)
+        # TP = 当前价 - 2×ATR4H（控制RR在合理范围）
+        tp_ref_s = liq_pool if (liq_pool > 0 and liq_pool < px * 0.97) else round(px - atr4h * 2.0, 1)
+        tp1   = round(tp_ref_s, 1)
+        tp2   = round(tp_ref_s * 0.985, 1)
+        tp3   = round(tp_ref_s * 0.970, 1)
 
     # RR + EV
     rr = round(abs(tp1 - e_lo) / abs(e_lo - sl), 2) if abs(e_lo - sl) > 0 else 0
+    # [Fix-RR-Cap 2026-12-10 苏摩111] RR上限保护，超过3.0说明入场区或TP设置有问题
+    if rr > 3.5:
+        # 强制按RR=2.5反算TP
+        if direction == 'LONG' and e_lo > sl:
+            tp1 = round(e_lo + (e_lo - sl) * 2.5, 1)
+            tp2 = round(tp1 * 1.01, 1)
+            tp3 = round(tp1 * 1.02, 1)
+        elif direction == 'SHORT' and sl > e_hi:
+            tp1 = round(e_lo - (sl - e_hi) * 2.5, 1)
+            tp2 = round(tp1 * 0.99, 1)
+            tp3 = round(tp1 * 0.98, 1)
+        rr = round(abs(tp1 - e_lo) / abs(e_lo - sl), 2) if abs(e_lo - sl) > 0 else 2.5
     wr_data = _read_wr(regime, direction)
     wr = float(wr_data.get('wr', 0.45))
     ev_pct = round(wr * rr - (1 - wr), 3)
