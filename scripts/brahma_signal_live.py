@@ -1,0 +1,220 @@
+"""
+brahma_signal_live.py — 5min实时信号+EV计算
+[梵天200-Phase1 2026-12-10 苏摩111]
+
+职责: 读取实时体制→查WR矩阵→计算EV→生成entry/SL/TP→写SSOT
+接入: brahma-event-trigger cron 调用（regime_live之后）
+输出: 自动调用 write_ssot()
+
+设计原则:
+  - 新建独立文件，主链禁止修改
+  - <300行
+  - 以SSOT为唯一输出，renderer读SSOT渲染
+"""
+import json, time, sys
+import urllib.request
+from pathlib import Path
+
+BASE = Path(__file__).parent.parent
+sys.path.insert(0, str(BASE / 'scripts'))
+
+WR_PATH   = BASE / 'data' / 'wr_matrix_live.json'
+LIVE_PATH = BASE / 'data' / 'regime_state_live.json'
+
+
+def _fetch_price(sym: str) -> float:
+    url = f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={sym.upper()}USDT'
+    return float(json.loads(urllib.request.urlopen(url, timeout=5).read())['price'])
+
+
+def _fetch_klines(sym: str, interval: str, limit: int) -> list:
+    url = (f'https://fapi.binance.com/fapi/v1/klines'
+           f'?symbol={sym.upper()}USDT&interval={interval}&limit={limit}')
+    return json.loads(urllib.request.urlopen(url, timeout=6).read())
+
+
+def _ema(cs, n):
+    k = 2 / (n + 1); e = cs[0]
+    for c in cs[1:]: e = c * k + e * (1 - k)
+    return e
+
+
+def _atr(ks: list, p: int = 14) -> float:
+    trs = []
+    for i in range(1, len(ks)):
+        h, l = float(ks[i][2]), float(ks[i][3])
+        pc = float(ks[i - 1][4])
+        trs.append(max(h - l, abs(h - pc), abs(l - pc)))
+    return sum(trs[-p:]) / p if trs else 0.0
+
+
+def _read_wr(regime: str, direction: str) -> dict:
+    """读WR矩阵，返回{wr, n, ev_pct_base}"""
+    try:
+        wm = json.loads(WR_PATH.read_text())
+        key = f'{regime}:{direction}'
+        for k, v in wm.items():
+            if k.upper() == key.upper():
+                return v
+    except Exception:
+        pass
+    return {'wr': 0.45, 'n': 0, 'rr': 2.0}
+
+
+def compute_signal(sym: str) -> dict:
+    """计算实时信号，返回完整结果dict"""
+    # 读实时体制
+    regime_live = ''
+    try:
+        if LIVE_PATH.exists():
+            d = json.loads(LIVE_PATH.read_text())
+            age = time.time() - float(d.get('ts', 0))
+            if age < 600:
+                regime_live = d.get(sym.upper(), {}).get('regime', '')
+    except Exception:
+        pass
+
+    # 价格和K线
+    px   = _fetch_price(sym)
+    k1h  = _fetch_klines(sym, '1h', 200)
+    k4h  = _fetch_klines(sym, '4h', 60)
+
+    c1h  = [float(k[4]) for k in k1h]
+    c4h  = [float(k[4]) for k in k4h]
+    h4h  = [float(k[2]) for k in k4h]
+    l4h  = [float(k[3]) for k in k4h]
+
+    atr1h = _atr(k1h, 14)
+    atr4h = _atr(k4h, 14)
+
+    e8_1h  = _ema(c1h, 8)
+    e21_1h = _ema(c1h, 21)
+    e8_4h  = _ema(c4h, 8)
+    e21_4h = _ema(c4h, 21)
+
+    # 结构关键价位（近期有效低点，不超过当前价-10%）
+    swing_high = max(h4h[-30:])
+    # entry_lo取近期10根4H低点（避免拉太远）
+    swing_low_raw = min(l4h[-30:])
+    swing_low_near= min(l4h[-10:])   # 近10根4H低点（更有效）
+    # 选择：在价格下方3%~12%之间的最近低点
+    if px * 0.88 <= swing_low_near <= px * 0.97:
+        swing_low = swing_low_near
+    elif px * 0.88 <= swing_low_raw <= px * 0.97:
+        swing_low = swing_low_raw
+    else:
+        swing_low = px * 0.95   # 兜底：当前价-5%
+
+    # 读FVG磁铁（从state文件）
+    fvg_magnet = 0.0
+    try:
+        sym_lower = sym.lower()
+        sp = BASE / 'data' / f'brahma_state_{sym_lower}.json'
+        if sp.exists():
+            st = json.loads(sp.read_text())
+            fvg_magnet = float(st.get('fvg_magnet', 0) or 0)
+            liq_wall   = float(st.get('liq_wall', 0) or 0)
+            liq_pool   = float(st.get('liq_pool', 0) or 0)
+            gex_zf     = float(st.get('gex_zeroflip', 0) or 0)
+        else:
+            liq_wall = liq_pool = gex_zf = 0.0
+    except Exception:
+        liq_wall = liq_pool = gex_zf = fvg_magnet = 0.0
+
+    # 体制（优先live，回落state）
+    regime = regime_live
+    if not regime:
+        try:
+            sp = BASE / 'data' / f'brahma_state_{sym.lower()}.json'
+            regime = json.loads(sp.read_text()).get('regime', 'CHOP_MID')
+        except Exception:
+            regime = 'CHOP_MID'
+
+    # 信号方向（简化逻辑，主力方向）
+    if 'BULL' in regime:
+        direction = 'LONG'
+    elif 'BEAR' in regime:
+        direction = 'SHORT'
+    else:
+        # CHOP: GEX ZF决定方向
+        direction = 'LONG' if (gex_zf > 0 and px > gex_zf) else 'SHORT'
+
+    # entry / SL / TP
+    if direction == 'LONG':
+        raw_e_lo = round(swing_low * 0.995, 1)
+        raw_e_hi = round(swing_low * 1.000, 1)
+        # entry_hi=max(swing_low, fvg_magnet) 铁律
+        if fvg_magnet > raw_e_hi and fvg_magnet < px * 0.998:
+            e_hi = round(fvg_magnet, 1)
+        else:
+            e_hi = raw_e_hi
+        e_lo  = raw_e_lo
+        sl    = round(e_lo - max(atr1h * 1.5, e_lo * 0.02), 1)
+        tp_ref = liq_wall if liq_wall > px * 1.03 else round(px + atr4h * 2.5, 1)
+        tp1   = round(tp_ref, 1)
+        tp2   = round(tp_ref * 1.015, 1)
+        tp3   = round(tp_ref * 1.030, 1)
+    else:  # SHORT
+        raw_e_hi2 = round(swing_high * 1.005, 1)
+        raw_e_lo2 = round(swing_high * 1.000, 1)
+        e_lo  = raw_e_lo2
+        e_hi  = raw_e_hi2
+        sl    = round(e_hi + max(atr1h * 1.5, e_hi * 0.02), 1)
+        tp_ref = liq_pool if liq_pool < px * 0.97 else round(px - atr4h * 2.5, 1)
+        tp1   = round(tp_ref, 1)
+        tp2   = round(tp_ref * 0.985, 1)
+        tp3   = round(tp_ref * 0.970, 1)
+
+    # RR + EV
+    rr = round(abs(tp1 - e_lo) / abs(e_lo - sl), 2) if abs(e_lo - sl) > 0 else 0
+    wr_data = _read_wr(regime, direction)
+    wr = float(wr_data.get('wr', 0.45))
+    ev_pct = round(wr * rr - (1 - wr), 3)
+
+    result = {
+        'sym':        sym,
+        'signal_dir': direction,
+        'regime':     regime,
+        'regime_src': 'live' if regime_live else 'state',
+        'price':      px,
+        'entry_lo':   e_lo,
+        'entry_hi':   e_hi,
+        'sl':         sl,
+        'tp1':        tp1,
+        'tp2':        tp2,
+        'tp3':        tp3,
+        'rr':         rr,
+        'wr':         wr,
+        'ev_pct':     ev_pct,
+        'atr_1h':     round(atr1h, 1),
+        'atr_4h':     round(atr4h, 1),
+        'fvg_magnet': fvg_magnet,
+        'swing_high': swing_high,
+        'swing_low':  swing_low,
+        'ts':         time.time(),
+        'updated_at': time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime()),
+    }
+    return result
+
+
+def run_all() -> dict:
+    """计算BTC+ETH信号并写入SSOT"""
+    from brahma_vip_ssot import write_ssot
+    results = {}
+    for sym in ['BTC', 'ETH']:
+        try:
+            d = compute_signal(sym)
+            write_ssot(sym, d, source='signal_live')
+            results[sym] = d
+            ev_flag = '🟢' if d['ev_pct'] > 0 else '🟡'
+            print(f'[signal_live] {sym}: {d["signal_dir"]} EV={d["ev_pct"]:+.3f}% '
+                  f'regime={d["regime"]}({d["regime_src"]}) {ev_flag}')
+            print(f'  entry={d["entry_lo"]:,.0f}~{d["entry_hi"]:,.0f} '
+                  f'sl={d["sl"]:,.0f} tp1={d["tp1"]:,.0f} rr={d["rr"]}')
+        except Exception as e:
+            print(f'[signal_live] {sym} err: {e}')
+    return results
+
+
+if __name__ == '__main__':
+    run_all()
