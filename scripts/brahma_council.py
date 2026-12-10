@@ -1,0 +1,245 @@
+"""
+brahma_council.py — AI三院议会独立评估
+[梵天300-Phase1 2026-12-10 苏摩111]
+
+职责: 三院独立运行→投票裁决→写入council_verdict.json
+  院1 量化院: 纯技术指标EV计算
+  院2 宏观院: 体制+趋势+RSI大级别
+  院3 结构院: SMC大结构+Fib+清算位置
+
+规则: 2/3赞成才输出VIP信号，防单一模型偏差
+接入: brahma-event-trigger每5min调用（signal_live之后）
+输出: data/council_verdict.json
+
+设计原则:
+  - 新建独立文件，主链禁止修改
+  - <300行
+"""
+import json, time, sys
+import urllib.request
+from pathlib import Path
+
+BASE         = Path(__file__).parent.parent
+VERDICT_PATH = BASE / 'data' / 'council_verdict.json'
+sys.path.insert(0, str(BASE / 'scripts'))
+
+FAPI = 'https://fapi.binance.com'
+
+
+def _fetch(url, default=None):
+    try: return json.loads(urllib.request.urlopen(url, timeout=6).read())
+    except: return default if default is not None else {}
+
+
+def _ema(cs, n):
+    k=2/(n+1); e=cs[0]
+    for c in cs[1:]: e=c*k+e*(1-k)
+    return e
+
+def _rsi(cs, p=14):
+    if len(cs)<p+1: return 50.0
+    d=[cs[i]-cs[i-1] for i in range(1,len(cs))]
+    g=[max(0,x) for x in d[-p:]]; l=[max(0,-x) for x in d[-p:]]
+    ag=sum(g)/p; al=sum(l)/p
+    return 100-100/(1+ag/al) if al>0 else 100.0
+
+
+# ─── 院1：量化院 ──────────────────────────────
+def house_quant(sym: str, px: float, state: dict) -> dict:
+    """纯数据：EV+WR+ATR铁律"""
+    ev   = float(state.get('ev_pct', 0) or 0)
+    sig  = state.get('signal_dir', 'WAIT')
+    e_lo = float(state.get('entry_lo', 0) or 0)
+    sl   = float(state.get('sl', 0) or 0)
+    atr  = float(state.get('atr_1h', 0) or 0)
+
+    vote   = 'ABSTAIN'
+    reason = []
+
+    if ev <= 0:
+        vote = 'VETO'
+        reason.append(f'EV={ev:+.3f}%≤0 拒绝')
+    elif sig == 'LONG' and sl >= e_lo:
+        vote = 'VETO'
+        reason.append(f'SL={sl:,.0f}≥entry_lo={e_lo:,.0f} 方向错误')
+    elif atr > 0 and abs(e_lo - sl) < atr * 1.5:
+        vote = 'WARN'
+        reason.append(f'SL距离{abs(e_lo-sl):.0f}<1.5×ATR={atr*1.5:.0f}')
+    else:
+        vote = 'APPROVE'
+        reason.append(f'EV={ev:+.3f}% SL铁律✅')
+
+    return {'house': '量化院', 'vote': vote, 'reason': '｜'.join(reason)}
+
+
+# ─── 院2：宏观院 ──────────────────────────────
+def house_macro(sym: str, px: float) -> dict:
+    """体制+多周期RSI+趋势强度"""
+    fsym = f'{sym.upper()}USDT'
+    vote   = 'ABSTAIN'
+    reason = []
+
+    k1d = _fetch(f'{FAPI}/fapi/v1/klines?symbol={fsym}&interval=1d&limit=30', [])
+    k1w = _fetch(f'{FAPI}/fapi/v1/klines?symbol={fsym}&interval=1w&limit=10', [])
+    if not k1d:
+        return {'house': '宏观院', 'vote': 'ABSTAIN', 'reason': '数据获取失败'}
+
+    c1d = [float(k[4]) for k in k1d]
+    c1w = [float(k[4]) for k in k1w] if k1w else c1d[-10:]
+
+    r1d = _rsi(c1d); r1w = _rsi(c1w)
+    e21_1d = _ema(c1d, 21)
+
+    # 1W超卖（历史大底机会）
+    if r1w < 25:
+        reason.append(f'1W RSI={r1w:.1f} 历史超卖区✅')
+        vote = 'APPROVE'
+    elif r1d < 30:
+        reason.append(f'1D RSI={r1d:.1f} 超卖区✅')
+        vote = 'APPROVE'
+    elif px > e21_1d and r1d > 50:
+        reason.append(f'1D EMA21以上 RSI={r1d:.1f}')
+        vote = 'APPROVE'
+    elif r1d > 70 or r1w > 70:
+        reason.append(f'1D/1W RSI过热({r1d:.1f}/{r1w:.1f}) 追多风险')
+        vote = 'WARN'
+    else:
+        reason.append(f'1D RSI={r1d:.1f} 中性')
+        vote = 'ABSTAIN'
+
+    return {'house': '宏观院', 'vote': vote, 'reason': '｜'.join(reason)}
+
+
+# ─── 院3：结构院 ──────────────────────────────
+def house_structure(sym: str, px: float, state: dict) -> dict:
+    """SMC: FVG位置+清算结构+GEX ZeroFlip"""
+    fvg      = float(state.get('fvg_magnet', 0) or 0)
+    liq_wall = float(state.get('liq_wall', 0) or 0)
+    liq_pool = float(state.get('liq_pool', 0) or 0)
+    gex_zf   = float(state.get('gex_zeroflip', 0) or 0)
+    sig      = state.get('signal_dir', 'WAIT')
+
+    vote   = 'ABSTAIN'
+    reason = []
+
+    # FVG磁铁位置
+    if fvg > 0:
+        fvg_dist = (px - fvg) / px * 100
+        if sig == 'LONG' and fvg < px:
+            reason.append(f'FVG磁铁${fvg:,.0f}在下方{abs(fvg_dist):.1f}%=下拉引力风险')
+            vote = 'WARN'
+        elif sig == 'SHORT' and fvg > px:
+            reason.append(f'FVG磁铁${fvg:,.0f}在上方{fvg_dist:.1f}%=上推引力风险')
+            vote = 'WARN'
+        else:
+            reason.append(f'FVG${fvg:,.0f}已过 结构干净✅')
+            vote = 'APPROVE'
+
+    # GEX ZeroFlip
+    if gex_zf > 0:
+        zf_dist = (px - gex_zf) / px * 100
+        if abs(zf_dist) < 1.0:
+            reason.append(f'GEX ZF${gex_zf:,.0f}极近({zf_dist:+.1f}%)=波动加速风险')
+            if vote != 'VETO': vote = 'WARN'
+        elif sig == 'LONG' and px > gex_zf:
+            reason.append(f'在ZF${gex_zf:,.0f}上方=正Gamma区✅')
+
+    # 清算结构
+    if liq_wall > 0 and sig == 'LONG':
+        tp_dist = (liq_wall - px) / px * 100
+        if tp_dist > 2:
+            reason.append(f'清算墙${liq_wall:,.0f}(+{tp_dist:.1f}%)=TP目标有效✅')
+            if vote == 'ABSTAIN': vote = 'APPROVE'
+
+    if not reason:
+        reason.append('结构数据不足')
+
+    return {'house': '结构院', 'vote': vote, 'reason': '｜'.join(reason)}
+
+
+# ─── 议会裁决 ─────────────────────────────────
+def council_vote(sym: str) -> dict:
+    """三院投票→裁决"""
+    px = 0.0
+    try:
+        px = float(_fetch(f'{FAPI}/fapi/v1/ticker/price?symbol={sym.upper()}USDT', {}).get('price', 0))
+    except: pass
+
+    # 读state
+    state = {}
+    try:
+        sp = BASE / 'data' / f'brahma_state_{sym.lower()}.json'
+        if sp.exists(): state = json.loads(sp.read_text())
+    except: pass
+
+    # 三院独立评估（互不知道对方结论）
+    h1 = house_quant(sym, px, state)
+    h2 = house_macro(sym, px)
+    h3 = house_structure(sym, px, state)
+
+    votes = [h['vote'] for h in [h1, h2, h3]]
+    n_approve = votes.count('APPROVE')
+    n_veto    = votes.count('VETO')
+
+    # 裁决规则: 1票VETO=否决 / 2/3 APPROVE=通过 / 否则=等待
+    if n_veto >= 1:
+        verdict = 'VETO'
+        verdict_msg = f'⛔ 议会否决（{n_veto}院否决）'
+    elif n_approve >= 2:
+        verdict = 'PASS'
+        verdict_msg = f'✅ 议会通过（{n_approve}/3赞成）'
+    else:
+        verdict = 'WAIT'
+        verdict_msg = f'⏳ 议会等待（仅{n_approve}/3赞成）'
+
+    result = {
+        'sym':        sym,
+        'verdict':    verdict,
+        'verdict_msg': verdict_msg,
+        'n_approve':  n_approve,
+        'n_veto':     n_veto,
+        'houses':     [h1, h2, h3],
+        'price':      px,
+        'ts':         time.time(),
+        'updated_at': time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime()),
+    }
+    print(f'[council] {sym}: {verdict_msg}')
+    for h in [h1, h2, h3]:
+        print(f'  {h["house"]}: {h["vote"]} — {h["reason"]}')
+    return result
+
+
+def run_all() -> dict:
+    state = {}
+    if VERDICT_PATH.exists():
+        try: state = json.loads(VERDICT_PATH.read_text())
+        except: state = {}
+
+    results = {}
+    for sym in ['BTC', 'ETH']:
+        try:
+            d = council_vote(sym)
+            results[sym] = d
+            state[sym]   = d
+        except Exception as e:
+            print(f'[council] {sym} err: {e}')
+
+    state['ts'] = time.time()
+    tmp = VERDICT_PATH.with_suffix('.tmp')
+    tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2))
+    tmp.replace(VERDICT_PATH)
+    return results
+
+
+def read_verdict(sym: str) -> dict:
+    try:
+        if not VERDICT_PATH.exists(): return {}
+        d   = json.loads(VERDICT_PATH.read_text())
+        age = time.time() - float(d.get('ts', 0))
+        if age > 600: return {}
+        return d.get(sym.upper(), {})
+    except: return {}
+
+
+if __name__ == '__main__':
+    run_all()
