@@ -1549,6 +1549,59 @@ def main():
             except Exception as _p3_warn_e:
                 _WARN_LEDGER[_sym if "_sym" in dir() else "?"] = _WARN_LEDGER.get(_sym if "_sym" in dir() else "?", {})  # noqa
 
+            # ── P3-④B: regime与market_phase同步 [Fix-RegimeSync 2026-12-10 苏摩111] ──
+            # 根因：market_phase计算后未同步到state.regime，导致regime永远是CHOP_MID
+            # 新逻辑：用EMA20/EMA50/RSI三维判断，比trend多数票更准确
+            _new_regime = None
+            try:
+                _ema20 = float(_state_copy.get('ema_8_1h', 0) or _state_copy.get('ema_20_1h', 0) or 0)
+                _ema50 = float(_state_copy.get('ema_21_1h', 0) or _state_copy.get('ema_50_1h', 0) or 0)
+                _ema200 = float(_state_copy.get('ema_200_1h', 0) or 0)
+                _rsi_1h = float(_state_copy.get('rsi_1h', 50) or 50)
+                _cur_px = float(_state_copy.get('price', 0) or 0)
+                _rsi_4h = float(_state_copy.get('rsi_4h', 50) or 50)
+                _rsi_1d = float(_state_copy.get('rsi_1d', 50) or 50)
+
+                if _ema20 > 0 and _ema50 > 0 and _cur_px > 0:
+                    _px_vs_ema20_pct = (_cur_px - _ema20) / _ema20 * 100 if _ema20 > 0 else 0
+                    if _cur_px > _ema20 and _ema20 > _ema50 and _rsi_1h > 55:
+                        _new_regime = 'BULL_TREND'
+                    elif _cur_px > _ema20 and _ema20 > _ema50 and _rsi_1h > 48:
+                        _new_regime = 'BULL_EARLY'  # EMA排列多头但RSI未超买
+                    elif _ema20 > _ema50 and _px_vs_ema20_pct >= -0.3 and _rsi_1h > 50:
+                        _new_regime = 'BULL_EARLY'  # 价格轻微回调至EMA8以下(<0.3%)，EMA多头排列维持
+                    elif _cur_px < _ema50 and _ema20 < _ema50 and _rsi_1h < 45:
+                        _new_regime = 'BEAR_TREND'
+                    elif _cur_px < _ema20 and _ema20 < _ema50 and _rsi_1h < 52:
+                        _new_regime = 'BEAR_EARLY'
+                    elif _cur_px > _ema20 and _ema20 < _ema50 and _rsi_1h > 45:
+                        _new_regime = 'BEAR_RECOVERY'  # 价格在EMA20上但EMA20<EMA50=熊市反弹
+                    else:
+                        _new_regime = 'CHOP_MID'
+                    # 写入state（同时保留market_phase）
+                    _state_copy['regime'] = _new_regime
+                    _state_copy['_regime_source'] = 'P3-EMA-RSI'
+            except Exception as _regime_sync_e:
+                pass  # 失败不阻断，维持原regime
+
+            # [Fix-RegimeSync-Persist] 同步持久化到regime_state.json
+            if _new_regime is not None:
+                try:
+                    from pathlib import Path as _Path_rs2
+                    import json as _j_rs2, time as _t_rs2
+                    _rs2_path = _Path_rs2('data/regime_state.json')
+                    _rs2 = _j_rs2.loads(_rs2_path.read_text()) if _rs2_path.exists() else {}
+                    _sym_key2 = _sym if _sym.endswith('USDT') else _sym + 'USDT'
+                    if _sym_key2 not in _rs2:
+                        _rs2[_sym_key2] = {}
+                    _rs2[_sym_key2]['confirmed'] = _new_regime
+                    _rs2[_sym_key2]['last_raw'] = _new_regime
+                    _rs2[_sym_key2]['last_update_ts'] = _t_rs2.time()
+                    _rs2[_sym_key2]['_source'] = 'P3-EMA-RSI-sync'
+                    _rs2_path.write_text(_j_rs2.dumps(_rs2, ensure_ascii=False))
+                except Exception:
+                    pass
+
             # ── P3-⑤ OB层（从_ma.json读取，ob_list兜底）──
             try:
                 import json as _j_ob
