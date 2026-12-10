@@ -3393,6 +3393,20 @@ def _inject_realtime_fields_to_state():
             except Exception as _ve:
                 print(f'[rt_inject_v2] {sym_key} v2_err: {_ve}')
 
+            # [顶层全局系统化 2026-12-10 苏摩111] rt_inject_v2完成后同步SSOT
+            # 根因：cron读旧state vs AI分析实时计算→两者输出不一致
+            # 修复：每次state刷新后立即同步到SSOT，cron优先读SSO T
+            try:
+                _ssot_sym = sym_key.replace('USDT','').upper() if 'USDT' in sym_key else sym_key.upper()
+                import sys as _ssot_sys, os as _ssot_os
+                _ssot_scripts = _ssot_os.path.dirname(_ssot_os.path.abspath(__file__))
+                if _ssot_scripts not in _ssot_sys.path: _ssot_sys.path.insert(0, _ssot_scripts)
+                from brahma_vip_ssot import build_ssot_from_state, write_ssot
+                _ssot_data = build_ssot_from_state(_ssot_sym, state)
+                write_ssot(_ssot_sym, _ssot_data, source='state_refresh')
+            except Exception as _ssot_e:
+                pass  # SSOT同步失败不阻断主流程
+
             # [Fix-FieldAlias 2026-12-03 苏摩111] 模版字段别名层——state字段名和模版读取名对齐
             # [Fix-SLTP 2026-12-03 苏摩111] sl/tp1兜底计算—Layer3 EV依赖这两个字段
             # 根因: sl=0导致tp1=0导致ev_pct=0导致Layer3拒绝

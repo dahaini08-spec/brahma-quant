@@ -4,14 +4,34 @@ brahma_renderer.py — 唯一VIP卡片渲染出口
 
 render_vip(d: dict) -> str
 EV守卫在第1行，单一出口，无分支绕过。
+
+[顶层全局系统化 2026-12-10 苏摩111]
+render_vip优先读brahma_vip_ssot.json，保证「分析=推送」永远一致
 """
 
 import sys
 
 
+def _load_ssot(sym: str) -> dict:
+    """读SSO T，超时/不存在返回空字典"""
+    try:
+        import sys as _sys, os as _os
+        _scripts = _os.path.dirname(_os.path.abspath(__file__))
+        _base = _os.path.dirname(_scripts)
+        if _scripts not in _sys.path: _sys.path.insert(0, _scripts)
+        from brahma_vip_ssot import read_ssot
+        return read_ssot(sym)
+    except Exception:
+        return {}
+
+
 def render_vip(d: dict) -> str:
     """
-    唯一VIP卡片渲染出口。EV守卫在第1行，负EV直接返回🟡等待。
+    唯一VIP卡片渲染出口。EV守卫在第1行，负 EV直接返回🟡等待。
+
+    [顶层全局系统化 2026-12-10 苏摩111] SSOT优先机制
+    优先级: brahma_vip_ssot.json > state快照
+    保证「分析=推送」永远一致
 
     Args:
         d: 来自 load_databus() 的38字段标准dict
@@ -20,6 +40,18 @@ def render_vip(d: dict) -> str:
     """
     sym = d['sym']
     p = d['price']
+
+    # [顶层全局系统化] SSOT覆盖层：优先读brahma_vip_ssot.json
+    # 根因：cron读state快照 vs AI分析实时计算 → 两者输出不一致
+    # 修复：render_vip优先读SSO T，SSO T由AI分析后回写，永远是最新结论
+    _ssot = _load_ssot(sym)
+    if _ssot:
+        # SSOT有数据，将关键字段覆盖到d
+        for _k in ('entry_lo','entry_hi','sl','tp1','tp2','tp3','rr','ev_pct','ev_val','signal_dir'):
+            if _ssot.get(_k) is not None:
+                d = {**d, _k: _ssot[_k]}
+        p = float(_ssot.get('price', p) or p)  # SSOT价格参考，但用实时价格渲染
+
     ev = float(d.get('ev_pct', 0) or 0)
     entry_hi = float(d.get('entry_hi', 0) or 0)
     ev_val = float(d.get('ev_val', 0) or 0)
