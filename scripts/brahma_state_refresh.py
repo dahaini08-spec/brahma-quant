@@ -3413,8 +3413,11 @@ def _inject_realtime_fields_to_state():
                     state['sl'] = _sl_iron
             elif 'LONG' in _sig_sl and _elo_sl > 0 and _atr1h_now > 0:
                 _sl_iron_l = round(_elo_sl - max(_atr1h_now * 1.5, _elo_sl * 0.02), 1)
-                if _sl_now > _sl_iron_l and _sl_now < _elo_sl:
-                    print(f'[SLIronLaw] {sym_key} LONG SL从{_sl_now:.0f}降至{_sl_iron_l:.0f}（entry_lo={_elo_sl:.0f}-1.5×ATR1H={_atr1h_now:.0f}={_sl_iron_l:.0f}）')
+                # [Fix-SLIronLaw-LONG 2026-12-10 苏摩111]
+                # 旧bug: `_sl_now < _elo_sl` 条件过严，SL>entry_lo(方向错误)时不触发修复
+                # 正确逻辑: 只要SL不符合铁律(即SL>_sl_iron_l)就强制修正
+                if _sl_now > _sl_iron_l:  # 不再要求_sl_now<_elo_sl，任何不符合铁律的SL都修正
+                    print(f'[SLIronLaw-LONG] {sym_key} LONG SL从{_sl_now:.0f}修正至{_sl_iron_l:.0f}（entry_lo={_elo_sl:.0f}-1.5×ATR1H={_atr1h_now:.0f}={_sl_iron_l:.0f}）')
                     state['sl'] = _sl_iron_l
             if not state.get('tp1') or float(state.get('tp1') or 0) == 0:
                 if 'SHORT' in _sig_sl:
