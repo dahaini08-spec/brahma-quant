@@ -132,13 +132,37 @@ def render_vip(d: dict) -> str:
         if sl_atr_ratio < 1.5:
             atr_note = f'\n⚠️ SL距离 {sl_dist:.1f} < 1.5×ATR({atr_1h:.1f}={atr_1h*1.5:.1f})，注意结构有效性'
 
+    # [欢天300 三段VIP 2026-12-10 苏摩111]
+    # 接入brahma_vip_threeline输出，展示短线/中线/长线三段策略
+    threeline_block = ''
+    try:
+        import sys as _sys, os as _os
+        _scripts = _os.path.dirname(_os.path.abspath(__file__))
+        if _scripts not in _sys.path: _sys.path.insert(0, _scripts)
+        from brahma_vip_ssot import read_ssot
+        _ssot_tl = read_ssot(sym)
+        _tl = _ssot_tl.get('vip_threeline', '')
+        if _tl:
+            threeline_block = f'\n\n{_tl}'
+        else:
+            # 实时计算三段
+            from brahma_vip_threeline import render_threeline
+            from pathlib import Path as _Path
+            import json as _json
+            _sp = _Path(__file__).parent.parent / 'data' / f'brahma_state_{sym.lower()}.json'
+            _st = _json.loads(_sp.read_text()) if _sp.exists() else {}
+            threeline_block = f'\n\n{render_threeline(sym, _st, p)}'
+    except Exception:
+        pass  # 三段卡片失败不阻断主正输出
+
     return (
         f'🌿 姓赵不宣 | {sym} 今日布局\n'
         f'——— {sym} ${p:,.1f} ———\n'
         f'{icon} {dir_cn}｜挂单区 ${e_lo:,.1f}~${e_hi:,.1f}\n'
         f'触发条件: {trigger}\n'
         f'止损 ${sl:,.1f}｜目标 {tp_str}\n'
-        f'⚠️ RR={rr:.1f}｜EV={ev:+.3f}%{atr_note}\n\n'
+        f'⚠️ RR={rr:.1f}｜EV={ev:+.3f}%{atr_note}'
+        f'{threeline_block}\n\n'
         f'🌿 姓赵不宣 | 不是建议'
     )
 
