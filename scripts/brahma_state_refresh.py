@@ -3361,9 +3361,18 @@ def _inject_realtime_fields_to_state():
                                 if not state.get('entry_lo'):
                                     state['entry_lo'] = round(_px_rt * 1.000, 1)
                         elif _sig == 'LONG':
+                            _fvg_mag_rt = float(state.get('fvg_magnet', 0) or 0)
                             if _swing_ok_l:
-                                state['entry_lo'] = round(_swl * 0.995, 1)
-                                state['entry_hi'] = round(_swl * 1.000, 1)
+                                _base_hi = round(_swl * 1.000, 1)
+                                # [Fix-EntrySSO-FVG 2026-12-10 苏摩111] entry_hi=max(swing_low, fvg_magnet)
+                                # 根因：entry_hi只取swing_low，FVG磁铁在entry上方500元→入场区永达不到磁铁
+                                # 修复：entry_hi取max(两者)，让入场区覆盖FVG磁铁
+                                if _fvg_mag_rt > _base_hi and _fvg_mag_rt < _px_rt * 0.998:
+                                    state['entry_lo'] = round(_swl * 0.995, 1)
+                                    state['entry_hi'] = round(_fvg_mag_rt, 1)  # entry_hi对齐FVG磁铁
+                                else:
+                                    state['entry_lo'] = round(_swl * 0.995, 1)
+                                    state['entry_hi'] = _base_hi
                             elif _bull_obs:
                                 _ob = _bull_obs[0]
                                 _olo = float(_ob.get('lo', 0))
