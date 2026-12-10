@@ -140,17 +140,27 @@ def compute_signal(sym: str) -> dict:
         direction = 'LONG' if (gex_zf > 0 and px > gex_zf) else 'SHORT'
 
     # entry / SL / TP
+    # [Fix-EntryPrecision 2026-12-10 苏摩111]
+    # 根因: entry_lo=swing_low取近10根4H低点偏低，RR虹高至5.38（正常应1.5~3.0）
+    # 修复: LONG方向entry锁定FVG磁铁附近，不用swing_low
+    #   entry_hi = fvg_magnet（最强吸引力位）
+    #   entry_lo = fvg_magnet - 1×ATR1H（入场区宽度=1×ATR）
     if direction == 'LONG':
-        raw_e_lo = round(swing_low * 0.995, 1)
-        raw_e_hi = round(swing_low * 1.000, 1)
-        # entry_hi=max(swing_low, fvg_magnet) 铁律
-        if fvg_magnet > raw_e_hi and fvg_magnet < px * 0.998:
+        if fvg_magnet > 0 and fvg_magnet < px * 0.998:
+            # FVG磁铁锤定：entry_hi=磁铁 entry_lo=磁铁-1×ATR1H
             e_hi = round(fvg_magnet, 1)
+            e_lo = round(fvg_magnet - atr1h, 1)
         else:
-            e_hi = raw_e_hi
-        e_lo  = raw_e_lo
+            # FVG不可用，用GEX ZF或swing_low局部化
+            if gex_zf > 0 and px * 0.90 <= gex_zf <= px * 0.98:
+                e_hi = round(gex_zf, 1)
+                e_lo = round(gex_zf - atr1h, 1)
+            else:
+                # 兖底: 当前价-2%~-3%
+                e_hi = round(px * 0.97, 1)
+                e_lo = round(px * 0.96, 1)
         sl    = round(e_lo - max(atr1h * 1.5, e_lo * 0.02), 1)
-        tp_ref = liq_wall if liq_wall > px * 1.03 else round(px + atr4h * 2.5, 1)
+        tp_ref = liq_wall if liq_wall > px * 1.02 else round(px + atr4h * 2.0, 1)
         tp1   = round(tp_ref, 1)
         tp2   = round(tp_ref * 1.015, 1)
         tp3   = round(tp_ref * 1.030, 1)
