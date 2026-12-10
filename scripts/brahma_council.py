@@ -46,11 +46,28 @@ def _rsi(cs, p=14):
 
 # ─── 院1：量化院 ──────────────────────────────
 def house_quant(sym: str, px: float, state: dict) -> dict:
-    """纯数据：EV+WR+ATR铁律"""
-    ev   = float(state.get('ev_pct', 0) or 0)
+    """纯数据：EV+WR+ATR铁律 — 优先读SSO T"""
+    # [Fix-CouncilEV 2026-12-10 苏摩111]
+    # 根因: 读state.ev_pct可能是旧主链缓存，SSO T是最新signal_live计算结果
+    # 修复: 优先读SSO T.ev_pct，回落state.ev_pct
+    try:
+        from brahma_vip_ssot import read_ssot
+        ssot_d = read_ssot(sym)
+        ev = float(ssot_d.get('ev_pct', 0) or 0) if ssot_d else 0.0
+        if ev == 0.0:  # SSOT为0时回落state
+            ev = float(state.get('ev_pct', 0) or 0)
+    except Exception:
+        ev = float(state.get('ev_pct', 0) or 0)
+
     sig  = state.get('signal_dir', 'WAIT')
-    e_lo = float(state.get('entry_lo', 0) or 0)
-    sl   = float(state.get('sl', 0) or 0)
+    # 优先读SSO T的entry/SL
+    try:
+        e_lo = float(ssot_d.get('entry_lo', 0) or state.get('entry_lo', 0) or 0)
+        sl   = float(ssot_d.get('sl', 0) or state.get('sl', 0) or 0)
+        sig  = ssot_d.get('signal_dir', sig) or sig
+    except Exception:
+        e_lo = float(state.get('entry_lo', 0) or 0)
+        sl   = float(state.get('sl', 0) or 0)
     atr  = float(state.get('atr_1h', 0) or 0)
 
     vote   = 'ABSTAIN'

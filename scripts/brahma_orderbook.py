@@ -54,10 +54,12 @@ def analyze_orderbook(sym: str) -> dict:
     for pct in DEPTH_LEVELS:
         bid_lo = px * (1 - pct / 100)
         ask_hi = px * (1 + pct / 100)
-        bid_vol = sum(q for p, q in bids if p >= bid_lo)
-        ask_vol = sum(q for p, q in asks if p <= ask_hi)
-        bid_usd = sum(p * q for p, q in bids if p >= bid_lo)
-        ask_usd = sum(p * q for p, q in asks if p <= ask_hi)
+        # 买单: 价格在[bid_lo, px]之间（当前价以下的支撑挡）
+        # 卖单: 价格在[px, ask_hi]之间（当前价以上的压力簿）
+        bid_vol = sum(q for p, q in bids if bid_lo <= p <= px)
+        ask_vol = sum(q for p, q in asks if px <= p <= ask_hi)
+        bid_usd = sum(p * q for p, q in bids if bid_lo <= p <= px)
+        ask_usd = sum(p * q for p, q in asks if px <= p <= ask_hi)
         ratio   = round(bid_vol / ask_vol, 3) if ask_vol > 0 else 0
         depth[f'{pct}pct'] = {
             'bid_vol': round(bid_vol, 2),
