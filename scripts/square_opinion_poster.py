@@ -234,6 +234,8 @@ def run(dry_run=False):
                 _pj(f'⚠️ [opinion三重防护] {_gr}\n预览: {content[:150]}', priority='P1')
             except Exception: pass
             return
+        # [2026-12-10 苏摩111 P0] 使用CTA补全版本
+        content = _gd.get('patched_content', content)
         _sw = _gd.get('ip', {}).get('warnings', [])
         if _sw: print(f'[opinion] 软警告: {_sw}')
     except ImportError:

@@ -467,6 +467,17 @@ def run(dry_run=False):
         return True
 
     # 发布
+    # [2026-12-10 苏摩111 P0] guard层CTA补全
+    try:
+        import sys as _sv; _sv.path.insert(0, str(Path(__file__).parent / 'square'))
+        from square_post_guard import guard_before_post as _gbp_v
+        _vok, _vr, _vd = _gbp_v(caption, sym='BTC', check_state_freshness=False, post_type='video_post')
+        if not _vok:
+            print(f'[video] guard拦截: {_vr}')
+            return False
+        caption = _vd.get('patched_content', caption)
+    except Exception as _ve:
+        print(f'[video] guard跳过: {_ve}')
     payload = json.dumps({'bodyTextOnly': caption}).encode()
     req = urllib.request.Request(SQUARE_URL, data=payload,
         headers={'X-Square-OpenAPI-Key': SQUARE_KEY,

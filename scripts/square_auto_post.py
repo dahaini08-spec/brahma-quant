@@ -384,6 +384,8 @@ def run(syms: list, dry_run: bool = False) -> None:
                     push_jarvis(f'⚠️ [发帖防护] {_guard_reason}\n内容预览: {content[:200]}', priority='P1')
                 except Exception: pass
                 return
+            # [2026-12-10 苏摩111 P0] 使用guard补全后的content（含CTA）
+            content = _guard_detail.get('patched_content', content)
             # 软警告记录但不阻断
             _soft = _guard_detail.get('ip', {}).get('warnings', [])
             if _soft:

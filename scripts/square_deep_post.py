@@ -595,7 +595,8 @@ def run(dry_run: bool = False, skip_llm: bool = False):
     # 3.5 [P0 2026-11-17 苏摩111] 叙事性价格核验（3%门控，deep_post此前无此校验）
     if validate_price_before_post:
         for _sym in ok_syms:
-            _price_ok, _price_reason = validate_price_before_post(content, _sym, threshold=0.03)
+            # [2026-12-10 苏摩111 P0] 3%→8%：模板兜底用实时价，但市场波动3%正常，严格拦截改用8%
+            _price_ok, _price_reason = validate_price_before_post(content, _sym, threshold=0.08)
             if not _price_ok:
                 print(f'[deep-post] 🚨 价格核验失败: {_price_reason}')
                 try:

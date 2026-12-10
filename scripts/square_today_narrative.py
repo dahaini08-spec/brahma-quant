@@ -175,13 +175,18 @@ def validate_price_before_post(content: str, sym: str = 'BTC', threshold: float 
     except Exception as e:
         return True, f'price_fetch_failed({e}), passthrough'
 
-    prices_in_text = [
+    # [2026-12-10 苏摩111 P0] 加价格范围过滤，避免跨币种误判
+    # 根因: 帖子含ETH价格$1,478，被当作BTC价格检查→偏差97%
+    # 修复: 只检查合理范围内的价格（live±70%），过滤其他币种价格
+    _all_prices = [
         float(p.replace(',', ''))
         for p in re.findall(r'\$([0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?)', content)
         if 100 < float(p.replace(',', '')) < 10_000_000
     ]
+    # 只保留在实时价±70%范围内的价格（其余是其他币种或无关数字）
+    prices_in_text = [p for p in _all_prices if live * 0.30 <= p <= live * 1.70]
     if not prices_in_text:
-        return True, 'no_price_in_content'
+        return True, 'no_relevant_price_in_content'
 
     max_drift = max(abs(p - live) / live for p in prices_in_text)
     if max_drift > threshold:
