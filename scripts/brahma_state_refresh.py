@@ -1562,14 +1562,30 @@ def main():
                 _rsi_4h = float(_state_copy.get('rsi_4h', 50) or 50)
                 _rsi_1d = float(_state_copy.get('rsi_1d', 50) or 50)
 
+                # [Fix-RegimeSync-v2 2026-12-10 苏摩111] 加入4H EMA fallback
+                # 根因：1H EMA8短周期，价格短暂回调即跌破→误判CHOP_MID
+                # 修复：1H判断+4H EMA double-check，4H BULL_TREND可顶升1H结论
+                _ema20_4h = float(_state_copy.get('ema_8_4h', 0) or _state_copy.get('ema_50_4h', 0) or 0)
+                _ema50_4h = float(_state_copy.get('ema_21_4h', 0) or _state_copy.get('ema_200_4h', 0) or 0)
+                # 4H EMA fallback：从实时K线推算（若state没有4H EMA字段）
+                if _ema20_4h == 0 and _ema50_4h == 0:
+                    # 用1H EMA50作为4H EMA21的代理（周期对应）
+                    _ema20_4h = float(_state_copy.get('ema_50_1h', 0) or 0)  # 1H EMA50 ≈ 4H EMA12
+                    _ema50_4h = float(_state_copy.get('ema_200_1h', 0) or 0) # 1H EMA200 ≈ 4H EMA50
+
                 if _ema20 > 0 and _ema50 > 0 and _cur_px > 0:
                     _px_vs_ema20_pct = (_cur_px - _ema20) / _ema20 * 100 if _ema20 > 0 else 0
+                    # 4H多头判断（作为顶升条件）
+                    _4h_bull = (_ema20_4h > 0 and _ema50_4h > 0 and
+                                _cur_px > _ema20_4h and _ema20_4h > _ema50_4h)
                     if _cur_px > _ema20 and _ema20 > _ema50 and _rsi_1h > 55:
                         _new_regime = 'BULL_TREND'
                     elif _cur_px > _ema20 and _ema20 > _ema50 and _rsi_1h > 48:
                         _new_regime = 'BULL_EARLY'  # EMA排列多头但RSI未超买
-                    elif _ema20 > _ema50 and _px_vs_ema20_pct >= -0.3 and _rsi_1h > 50:
-                        _new_regime = 'BULL_EARLY'  # 价格轻微回调至EMA8以下(<0.3%)，EMA多头排列维持
+                    elif _ema20 > _ema50 and _px_vs_ema20_pct >= -0.5 and _rsi_1h > 50:
+                        _new_regime = 'BULL_EARLY'  # 价格轻微回调至EMA8以下(<0.5%)，EMA多头排列维持
+                    elif _4h_bull and _rsi_1h > 50 and _rsi_4h > 50:
+                        _new_regime = 'BULL_EARLY'  # 4H多头排列确认，1H短暂回调不改体制
                     elif _cur_px < _ema50 and _ema20 < _ema50 and _rsi_1h < 45:
                         _new_regime = 'BEAR_TREND'
                     elif _cur_px < _ema20 and _ema20 < _ema50 and _rsi_1h < 52:
