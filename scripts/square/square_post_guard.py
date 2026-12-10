@@ -317,6 +317,8 @@ def guard_before_post(
     check_state_freshness: bool = True,
     post_type: str = '',  # [2026-11-27 苏摩111] data_list类帖型豆免编号规则
 ) -> tuple[bool, str, dict]:
+    # [2026-12-10 苏摩111] 注意：CTA注入写在return True前，通过detail['patched_content']返回
+    # 调用方应读取 detail.get('patched_content', content) 作为实际发布内容
     """
     发帖前三重防护：价格核验 + 梵天审核 + 姓赵不宣口味
     
@@ -361,6 +363,26 @@ def guard_before_post(
     summary = f'通过三重防护 | 价格:{price_reason} | 软警告:{len(soft_warnings)}条'
     if soft_warnings:
         summary += f' ({soft_warnings[0]})'
+
+    # [2026-12-10 苏摩111 P0] CTA自动补全守卫
+    # 根因: 连续2天12条帖子无CTA→评论=0→算法不推流
+    # 修复: 发布前检查，无「评论 A」则自动追加价位型互动
+    import re as _re_cta, time as _t_cta
+    if not _re_cta.search(r'评论.*A[（(]|A[（(].*B[（(]', content):
+        _cta_pool = [
+            'BTC现在这个位置，你怎么看？\n评论 A（继续看空，等反弹）B（要反转了，看多）C（横盘不动）',
+            '你今天有仓位吗？\n评论 A（有多单）B（有空单）C（空仓等信号）',
+            '合约里最难做到的一件事？\n评论 A（止损出场）B（等待信号）C（拿住盈利）D（认识自己）',
+            '今天的盘面你看懂了吗？\n评论 A（看懂了，有操作）B（没看懂，观望）C（有判断，没动）',
+            '你最近这笔单是赢还是亏？\n评论 A（赢了，按计划）B（赢了，靠运气）C（亏了，止损了）D（亏了，还扛着）',
+        ]
+        _cta_idx = int(_t_cta.time() // 7200) % len(_cta_pool)
+        content = content.rstrip() + '\n\n' + _cta_pool[_cta_idx]
+        summary += ' | CTA已补全'
+
+    # 返回（包含可能已补全CTA的content）
+    detail['patched_content'] = content
+
     return True, summary, detail
 
 
