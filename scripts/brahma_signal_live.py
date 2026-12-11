@@ -151,14 +151,21 @@ def compute_signal(sym: str) -> dict:
             e_hi = round(fvg_magnet, 1)
             e_lo = round(fvg_magnet - atr1h, 1)
         else:
-            # FVG不可用，用GEX ZF或swing_low局部化
-            if gex_zf > 0 and px * 0.90 <= gex_zf <= px * 0.98:
-                e_hi = round(gex_zf, 1)
-                e_lo = round(gex_zf - atr1h, 1)
+            # [Fix-LONG-Entry-OB 2026-12-11 苏摩111]
+            # 根因: FVG=0时兆底用px*0.97，比BULL_OB还低$1258点，错误
+            # 修复: 优先用swing_low作为BULL_OB代理位，swing_low是近期最强支撇
+            if gex_zf > 0 and px * 0.985 <= gex_zf <= px * 1.005:
+                # GEX ZF在当前价上下1.5%内=有效支撇
+                e_hi = round(gex_zf + atr1h * 0.3, 1)
+                e_lo = round(gex_zf - atr1h * 0.3, 1)
+            elif swing_low > 0 and swing_low >= px * 0.95:
+                # swing_low在当前价-5%内=有效BULL_OB代理
+                e_hi = round(swing_low + atr1h * 0.5, 1)
+                e_lo = round(swing_low, 1)
             else:
-                # 兖底: 当前价-2%~-3%
-                e_hi = round(px * 0.97, 1)
-                e_lo = round(px * 0.96, 1)
+                # 终极兆底: 当前价附近（不往下踢）
+                e_hi = round(px * 1.005, 1)
+                e_lo = round(px * 0.995, 1)
         sl    = round(e_lo - max(atr1h * 1.5, e_lo * 0.02), 1)
         tp_ref = liq_wall if liq_wall > px * 1.02 else round(px + atr4h * 2.0, 1)
         tp1   = round(tp_ref, 1)
