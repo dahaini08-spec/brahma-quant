@@ -120,9 +120,21 @@ def _build_content(data: dict) -> str:
         signal = f'BTC大{direction}'
     else:
         # 默认：每日价位提示
+        # [2026-12-11 苏摩111 P0] 反直觉开场轮转库，替代固定公式句
+        # 根因: 每天同一句话读者视觉疲劳，KOL反直觉维度0分
+        import time as _mt
+        _morning_openers = [
+            f'BTC ${btc_p:,.0f}，散户{btc_lsr:.0f}%多头——主力最喜欢的猎杀环境正在成型。今天最危险的操作是追多。',
+            f'昨晚到现在BTC ${btc_p:,.0f}。涨了还是跌了不重要，重要的是：持仓的人有没有在对的方向。',
+            f'BTC ${btc_p:,.0f}，今天早盘我只关注一件事：有没有人在上方放止损等着被扫。',
+            f'今天早上我打开盘面，BTC ${btc_p:,.0f}。先说结论：方向没变，但入场时机不是现在。',
+            f'BTC ${btc_p:,.0f}，ETH ${eth_p:,.0f}。两个盘子，散户多头比例都超过60%——这不是看多的信号，这是猎场已经准备好的信号。',
+            f'BTC ${btc_p:,.0f}开盘。我今天只说一句话：在你想追多的时候，先看看止损放在哪里。',
+        ]
+        _opener_idx = int(_mt.time() // 86400) % len(_morning_openers)
         hooks = [
+            _morning_openers[_opener_idx],
             f'今天最值得盯的不是BTC涨跌，而是它停在哪里——${btc_p:,.0f}这个位置上方的止损密度，决定了下一波方向。',
-            f'BTC ${btc_p:,.0f}，ETH ${eth_p:,.0f}。两个数字背后的问题只有一个：现在的价格，是在累积做多仓位，还是在分发？',
             f'今天什么信号都没触发，系统判断等待。这是一条很无聊的帖子——但做合约，「今天不做」才是最难学会的技能。',
         ]
         core = random.choice(hooks)

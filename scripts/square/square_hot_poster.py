@@ -1195,14 +1195,25 @@ def build_market_summary() -> str:
     # [2026-11-12 苏摩111] 修复：「今日收盘」只在19点后出现，其他时段用对应语境
     from datetime import datetime, timezone, timedelta
     _cst_h = datetime.now(timezone(timedelta(hours=8))).hour
-    if _cst_h >= 20:
-        _opener = '今日收盘，说一下我的判断。'
+    # [2026-12-11 苏摩111] 开场升级：反直觉第一句，不再是时间戳开头
+    _btc_p_now = btc.get('price', 0)
+    _btc_chg_abs = abs(btc_chg)
+    if btc_chg < -2:
+        _opener = f'BTC今天跌了{btc_chg:.1f}%，很多人在想抄底。我先说我的判断再看数据。'
+    elif btc_chg > 2:
+        _opener = f'BTC今天涨了{btc_chg:+.1f}%，大多数人在想追多。先把风险说清楚，再看机会。'
+    elif btc_fr < -0.005:
+        _opener = f'今天BTC FR={btc_fr:.4f}%，空头在付保险费。这种时候大多数人忽视的信号，往往才是关键。'
+    elif btc_chg < 0 and eth_chg > 0:
+        _opener = f'BTC跌ETH涨，两个主流币走出不同方向。这不是随机的，背后有资金在做选择。'
+    elif _cst_h >= 20:
+        _opener = f'BTC ${_btc_p_now:,.0f}，今天收盘数据出来了。先说结论：{"方向没变，但我不追。" if btc_chg < 0 else "涨了但我不加仓，理由在下面。"}'
     elif _cst_h >= 15:
-        _opener = '午后盘面，说一下我现在怎么看。'
+        _opener = f'BTC ${_btc_p_now:,.0f}，午后盘面跟昨天的判断对比一下。'
     elif _cst_h >= 8:
-        _opener = '早盘数据出来了，说一下今天的思路。'
+        _opener = f'今天早盘开出来，BTC ${_btc_p_now:,.0f}。我最关注的不是价格本身，是持仓量变化。'
     else:
-        _opener = '夜盘实时，说一下当前盘面判断。'
+        _opener = f'夜盘BTC ${_btc_p_now:,.0f}，说一下现在的真实盘感。'
     lines = [_opener, '']
     lines.append(f'📊 {now_cst()} CST')
     lines.append('')
