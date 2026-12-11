@@ -359,10 +359,10 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         ]
         hook = _rnd_hook.choice(_div_hooks)
         if bias_map.get('BTC') == 'SHORT':
-            hook += f'  今天BTC系统判空，ETH系统偏多。我的选择：只看空BTC。'
+            hook += f'  今天BTC方向偏空，ETH系统偏多。我的选择：只看空BTC。'
             hook += f'  （BTC市值权重更高，分歧时BTC方向为主导参考）'
         else:
-            hook += f'  今天ETH系统判空，BTC系统偏多。我的选择：只看空ETH。'
+            hook += f'  今天ETH方向偏空，BTC系统偏多。我的选择：只看空ETH。'
             hook += f'  （BTC系统为多信号，优先跟随BTC方向为主）'
     elif n_bear == 2:
         # [2026-11-30 苏摩111] 升级hook：价格数字+情绪疑问公式
@@ -370,7 +370,7 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         _p_str = f'BTC在${_btc_p_now:,.0f}' if _btc_p_now > 0 else 'BTC今天'
         _bear_hooks = [
             f'{_p_str}——散户还在等反弹，但数据说的是另一件事。',
-            f'系统今天判空。很多人问我为什么不做多：因为大多数时候，抗拒方向才是亏钱的开始。',
+            f'今天方向偏空。很多人问我为什么不做多：因为大多数时候，抗拒方向才是亏钱的开始。',
             f'{_p_str}——散户{_lsr_max:.0f}%多头，主力最喜欢的猎杀场景。',
             f'两个盘子都判空了。这不是悲观，这是系统在读懂主力正在做什么。',
             f'止损墙就在头上，但还有人在追多——是谁给了他们勇气？',
@@ -380,7 +380,7 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
     elif n_bull == 2:
         _bull_hooks = [
             f'双多信号，但我反而要提醒一件事：散户{_lsr_max:.0f}%多头，方向一致的时候才是最危险的时候。',
-            f'系统今天看多，但我不会追第一波。等过了主力的第一次清洗，才是真正的入场窗口。',
+            f'今天看多，但我不会追第一波。等过了主力的第一次清洗，才是真正的入场窗口。',
             f'两个盘子都给多信号了。但我的操作从来不是「信号出来就冲」——而是等回踩确认。',
             f'多信号出来了。接下来最重要的问题不是「买不买」，是「在哪里买才不会被洗掉」。',
         ]
@@ -393,7 +393,7 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
             f'{_period_str}，系统还没给方向。这不是坏事——没有高确定性机会的时候，空仓就是最好的仓位。',
             f'{_pw_str}——两个盘子都在积累势能，方向出来会很快，但还没出来。',
             f'今天没有入场点，这个判断需要勇气。',
-            f'系统今天的答案是：等。不是等不起，是这种盘面做单的胜率根本不支持进场。',
+            f'今天的答案是：等。不是等不起，是这种盘面做单的胜率根本不支持进场。',
             f'{_pw_str}——区间里做单=在无人区搏方向，今天最贵的操作是手痒。',
             f'两个盘子同时沉默。历史规律：盘整越久，突破越快——但方向还没选好。',
         ]
@@ -438,12 +438,12 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
             if pool_s:
                 parts.append(f'下方支撑池${pool_s}是目标')
             if parts:
-                seg = f'{sym}：系统判空。' + '，'.join(parts) + '。'
+                seg = f'{sym}：今天偏空。' + '，'.join(parts) + '。'
             else:
                 _d = analysis_by_sym.get(sym, {})
                 _w = float(_d.get('liq_short',0) or _d.get('liq_wall',0) or 0)
-                seg = (f'{sym}：系统判空。🚧 等反弹到${_w:,.0f}附近收阴再入场。'
-                       if _w > 0 else f'{sym}：系统判空。等反弹到止损墙收阴确认再入场。')
+                seg = (f'{sym}：今天偏空。🚧 等反弹到${_w:,.0f}附近收阴再入场。'
+                       if _w > 0 else f'{sym}：今天偏空。等反弹到止损墙收阴确认再入场。')
         elif b == 'LONG' and not _force_wait:
             parts = []
             if pool_s:
@@ -550,7 +550,7 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         f'空头进场的节奏你看到了吗？{date_str}',
         f'主力今天走的是这条路，散户猜错了',
         f'两个盘子都在等猎杀点——哪个位置先破？',
-        f'今天系统说：别多，等。我的理由在这里',
+        f'今天数据说：别多，等。我的理由在这里',
         f'空头结构没破，这波反弹只是油箱里最后一升油',
         f'大多数人今天在等反弹做多，但数据说的是另一件事',
         f'BTC开始压缩了——方向选择前散户会被洗一次',
@@ -559,7 +559,7 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         f'清算地图已经画好，主力要去的价位就在下方',
         f'双空信号背后的逻辑——不是看跌，是看清楚',
         f'反弹是给空头更好的入场价，不是多头的救星',
-        f'系统判空，我不抗议——{date_str}执行逻辑',
+        f'方向偏空，我不抗议——{date_str}执行逻辑',
         f'今天BTC最重要的价位，多数人没在盯',
         f'量能萎缩+止损密集，这种结构方向只有一个',
     ]
@@ -605,7 +605,7 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
     _TITLES_WAIT = [
         f'今天两个盘子都没给信号——等的人往往赢最多',
         f'BTC和ETH都在震荡，这是入场前最危险的时候',
-        f'没有信号就是信号：今天为什么我不动',
+        f'没有入场条件就是信号：今天为什么我不动',
         f'横盘的盘面比单边更难做——今天的逻辑在这里',
         f'市场在等，我也在等——{date_str}今日布局',
         f'今天系统沉默，我的操作也沉默',
@@ -894,9 +894,9 @@ def _generate_action(fvg_dir, fvg_magnet, price, liq_wall, liq_pool,
 
     # WAIT状态：跟随交易员大脑方向给监控条件
     if tb_dir == 'SHORT':
-        return f'系统判空。等价格反弹到止损墙${liq_wall:,.0f}+1H收阴=做空确认；跌破支撑池${liq_pool:,.0f}+放量=追空确认。中间不追多。'
+        return f'今天偏空。等价格反弹到止损墙${liq_wall:,.0f}+1H收阴=做空确认；跌破支撑池${liq_pool:,.0f}+放量=追空确认。中间不追多。'
     elif tb_dir == 'LONG':
-        return f'系统判多。等价格回调到支撑池${liq_pool:,.0f}+1H收阳=做多确认；突破止损墙${liq_wall:,.0f}+放量=追多确认。中间不追空。'
+        return f'今天偏多。等价格回调到支撑池${liq_pool:,.0f}+1H收阳=做多确认；突破止损墙${liq_wall:,.0f}+放量=追多确认。中间不追空。'
     else:
         # 交易员大脑=NONE → 双向观察
         return f'等方向选择。破止损墙${liq_wall:,.0f}+放量=追多确认；破支撑池${liq_pool:,.0f}+放量=追空确认。横盘就不动。'
