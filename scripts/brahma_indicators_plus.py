@@ -82,20 +82,63 @@ def get_liq_summary(sym: str) -> dict:
         return {}
 
 
-def run_all(sym: str) -> dict:
-    """返回P1全量扩展指标"""
-    result = {}
+def calc_toxic_score(sym: str) -> dict:
+    """[梵天300-P2 2026-12-11 苏摩111]
+    Toxic Flow近似算法: OI骤降+Taker极值+CVD单向突破
+    对标KingFisher TOXSCORE 0~100
+    >60=清算释放完毕=反弹信号
+    """
+    try:
+        # OI骤降量（近8根15M）
+        oi15 = _fetch(f'https://fapi.binance.com/futures/data/openInterestHist?symbol={sym}USDT&period=15m&limit=8')
+        oi_v = [float(x['sumOpenInterest']) for x in oi15]
+        # 找最大骤降幅度
+        drops = [(oi_v[i]-oi_v[i-1])/oi_v[i-1]*100 for i in range(1, len(oi_v))]
+        worst_drop = min(drops)  # 最大跌幅（负数）
+        oi_score = min(40, max(0, abs(worst_drop) * 40)) if worst_drop < -0.1 else 0
 
-    # StochRSI
+        # Taker极值（10根15M）
+        tk15 = _fetch(f'https://fapi.binance.com/futures/data/takerlongshortRatio?symbol={sym}USDT&period=15m&limit=10')
+        takers = [float(x['buySellRatio']) for x in tk15]
+        max_taker = max(takers); min_taker = min(takers)
+        # Taker单向极端度
+        if max_taker > 1.5:   taker_score = min(30, (max_taker - 1.0) * 30)
+        elif min_taker < 0.6: taker_score = min(30, (1.0 - min_taker) * 30)
+        else:                 taker_score = 0
+
+        # CVD单向突破（从 state）
+        sp = BASE / 'data' / f'brahma_state_{sym.lower()}.json'
+        st = json.loads(sp.read_text()) if sp.exists() else {}
+        cvd1h = abs(float(st.get('cvd_1h', 0) or 0))
+        atr1h = float(st.get('atr_1h', 1) or 1)
+        # CVD超过2個ATR属于单向突破
+        cvd_score = min(30, (cvd1h / (atr1h * 2)) * 30) if cvd1h > 0 else 0
+
+        total = round(oi_score + taker_score + cvd_score, 1)
+        level = '🔴高毒性清算' if total > 60 else ('🟡中等' if total > 30 else '🟢正常')
+
+        return {
+            'toxic_score':  total,
+            'oi_score':     round(oi_score, 1),
+            'taker_score':  round(taker_score, 1),
+            'cvd_score':    round(cvd_score, 1),
+            'worst_drop':   round(worst_drop, 3),
+            'max_taker':    round(max_taker, 3),
+            'level':        level,
+            'signal':       'RELEASE' if total > 60 else ('WARN' if total > 30 else 'NORMAL'),
+        }
+    except Exception as e:
+        return {'toxic_score': 0, 'level': '⚠️计算失败', 'err': str(e)}
+
+
+def run_all(sym: str) -> dict:
+    """返回P1全量扩展指标（含Toxic Flow）"""
+    result = {}
     result['stoch_1h'] = calc_stoch_rsi(sym, '1h')
     result['stoch_4h'] = calc_stoch_rsi(sym, '4h')
-
-    # OI多周期
     result['oi_trend'] = calc_oi_trend(sym)
-
-    # 清算摘要
     result['liq_summary'] = get_liq_summary(sym)
-
+    result['toxic_flow'] = calc_toxic_score(sym)  # [P2新增]
     result['ts'] = time.time()
     return result
 
