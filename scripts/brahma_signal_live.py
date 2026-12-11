@@ -176,13 +176,31 @@ def compute_signal(sym: str) -> dict:
     # 漏斗②: 1W+1D顶部区 → LONG强制改为等回调低位(WAIT_LONG)
     # 漏斗③: 体制决定短线方向
     # 漏斗④: GEX ZF修正CHOP方向
+    # [Fix-MacroGuard-v2 2026-12-11 苏摩111]
+    # 四层漏斗: 大周期 macro_bias 必须在源头约束方向，不能只贴标签
+    # 底部区(1W<25+1D<38): BEAR体制输出短线空单时→强制降级为SHORT等触发
+    #   短线空单 = entry在当前价上方，EV计算不变，但知道这是B/C层挂单而非大趋势空
     if 'BULL' in regime:
         direction = 'LONG'
     elif 'BEAR' in regime:
-        # [Fix-MacroGuard] 底部区BEAR体制 → 只做短线空(C层), 不做中线空
-        direction = 'SHORT'
-    else:
-        direction = 'LONG' if (gex_zf > 0 and px > gex_zf) else 'SHORT'
+        if macro_bias == 'LONG':
+            # 底部区: BEAR体制只按B/C层处理，保持SHORT方向但标注是挂单
+            # SHORT entry位置在当前价上方=正确的B层挂单空单
+            direction = 'SHORT'
+        else:
+            direction = 'SHORT'
+    else:  # CHOP
+        # CHOP: 1H RSI辅助判断 + GEX ZF
+        k1h_tmp = _fetch_klines(sym, '1h', 20)
+        c1h_tmp = [float(k[4]) for k in k1h_tmp]
+        rsi_1h  = _rsi(c1h_tmp)
+        if macro_bias == 'LONG' and rsi_1h < 40:
+            # 底部区+1H超卖 = 短线多弹
+            direction = 'LONG'
+        elif macro_bias == 'SHORT' and rsi_1h > 60:
+            direction = 'SHORT'
+        else:
+            direction = 'LONG' if (gex_zf > 0 and px > gex_zf) else 'SHORT'
 
     # 底部区SHORT: 信号降级为「中线挂单」，标注大周期警告
     is_bottom_zone = (macro_bias == 'LONG')   # 1W<25+1D<38
@@ -295,21 +313,75 @@ def compute_signal(sym: str) -> dict:
 
 
 def run_all() -> dict:
-    """计算BTC+ETH信号并写入SSOT"""
+    """计算BTC+ETH信号并写入SSOT+锁定防漂移"""
     from brahma_vip_ssot import write_ssot
     results = {}
+    # 读已有锁定状态
+    fc_path = BASE / 'data' / 'brahma_forecast_state.json'
+    fc_state = json.loads(fc_path.read_text()) if fc_path.exists() else {}
+    now = time.time()
+
     for sym in ['BTC', 'ETH']:
         try:
             d = compute_signal(sym)
+
+            # [Fix-SignalLock 2026-12-11 苏摩111]
+            # 信号锁定: 防止5min体制切换导致方向漂移
+            # C层锁儲6H / B层锁儲4H
+            # 价格漂移>2%自动解锁
+            fc_sym = fc_state.get(sym.upper(), {})
+            c_lock_until = float(fc_sym.get('C_lock_until', 0) or 0)
+            b_lock_until = float(fc_sym.get('B_lock_until', 0) or 0)
+            c_dir_locked = fc_sym.get('C_dir', '')
+            b_dir_locked = fc_sym.get('B_dir', '')
+            c_px_locked  = float(fc_sym.get('C_px_lock', d['price']) or d['price'])
+            b_px_locked  = float(fc_sym.get('B_px_lock', d['price']) or d['price'])
+
+            px = d['price']
+            dist_pct = abs(d['entry_lo'] - px) / px * 100
+
+            # C层锁定逻辑 (entry在当前价<0.5%=C层)
+            if dist_pct < 0.5:
+                px_drift_c = abs(px - c_px_locked) / c_px_locked * 100 if c_px_locked > 0 else 99
+                if now < c_lock_until and c_dir_locked and px_drift_c < 2.0:
+                    # 锁定有效且价格没有漂移超过2%: 保持锁定方向
+                    d['signal_dir'] = c_dir_locked
+                    d['lock_src'] = f'C层锁定({(c_lock_until-now)/3600:.1f}h剩余)'
+                else:
+                    # 更新C层锁定
+                    fc_sym['C_dir'] = d['signal_dir']
+                    fc_sym['C_lock_until'] = now + 6 * 3600
+                    fc_sym['C_px_lock'] = px
+            # B层锁定逻辑 (entry在当前价0.5~5%=B层)
+            elif dist_pct < 5.0:
+                px_drift_b = abs(px - b_px_locked) / b_px_locked * 100 if b_px_locked > 0 else 99
+                if now < b_lock_until and b_dir_locked and px_drift_b < 2.0:
+                    d['signal_dir'] = b_dir_locked
+                    d['lock_src'] = f'B层锁定({(b_lock_until-now)/3600:.1f}h剩余)'
+                else:
+                    fc_sym['B_dir'] = d['signal_dir']
+                    fc_sym['B_lock_until'] = now + 4 * 3600
+                    fc_sym['B_px_lock'] = px
+
+            fc_state[sym.upper()] = fc_sym
+
             write_ssot(sym, d, source='signal_live')
             results[sym] = d
+            lock_note = d.get('lock_src', '新信号')
             ev_flag = '🟢' if d['ev_pct'] > 0 else '🟡'
             print(f'[signal_live] {sym}: {d["signal_dir"]} EV={d["ev_pct"]:+.3f}% '
-                  f'regime={d["regime"]}({d["regime_src"]}) {ev_flag}')
+                  f'regime={d["regime"]}({d["regime_src"]}) {ev_flag} [{lock_note}]')
             print(f'  entry={d["entry_lo"]:,.0f}~{d["entry_hi"]:,.0f} '
                   f'sl={d["sl"]:,.0f} tp1={d["tp1"]:,.0f} rr={d["rr"]}')
         except Exception as e:
+            import traceback; traceback.print_exc()
             print(f'[signal_live] {sym} err: {e}')
+
+    # 写回锁定状态
+    try:
+        fc_path.write_text(json.dumps(fc_state, indent=2, ensure_ascii=False))
+    except Exception:
+        pass
     return results
 
 
