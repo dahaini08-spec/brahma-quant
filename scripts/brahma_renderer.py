@@ -155,6 +155,64 @@ def render_vip(d: dict) -> str:
     except Exception:
         pass  # 三段卡片失败不阻断主正输出
 
+    # ══ [梵天300-P2融合 2026-12-11 苏摩111] 读SSOT P2维度注入推送 ══
+    p2_block = ''
+    try:
+        from brahma_vip_ssot import read_ssot as _rs
+        _s = _s if (_s := _rs(sym)) else {}
+        # 大周期守卫行
+        rsi_1w   = float(_s.get('rsi_1w', 0) or 0)
+        rsi_1d   = float(_s.get('rsi_1d', 0) or 0)
+        macro    = _s.get('macro_bias', '')
+        is_bot   = _s.get('is_bottom_zone', False)
+        is_top   = _s.get('is_top_zone', False)
+        bot_warn = ' 🔴底部区逆势' if (is_bot and signal_dir == 'SHORT') else ''
+        top_warn = ' 🔴顶部区逆势' if (is_top and signal_dir == 'LONG') else ''
+        macro_line = f'大周期: 1W={rsi_1w:.0f} 1D={rsi_1d:.0f} {macro}{bot_warn}{top_warn}'
+        # StochRSI
+        stoch4h  = float(_s.get('stoch_rsi_4h', 50) or 50)
+        stoch_sg = _s.get('stoch_signal_4h', '')
+        stoch_ic = '🔴' if stoch_sg == 'OVERSOLD' else ('🟢' if stoch_sg == 'OVERBOUGHT' else '⚪')
+        stoch_line = f'Stoch4H={stoch4h:.0f}{stoch_ic} {stoch_sg}'
+        # ToxicFlow
+        toxic    = float(_s.get('toxic_score', 0) or 0)
+        toxic_lv = _s.get('toxic_level', '')
+        toxic_sg = _s.get('toxic_signal', 'NORMAL')
+        toxic_ic = '🔴' if toxic_sg == 'RELEASE' else ('🟡' if toxic_sg == 'WARN' else '🟢')
+        toxic_line = f'ToxicFlow={toxic:.0f}{toxic_ic}({toxic_sg})'
+        # BOS/CHOCH
+        bos4h    = _s.get('smc_bos_4h', 'NONE')
+        choch4h  = _s.get('smc_choch_4h', 'NONE')
+        bias4h   = _s.get('smc_bias_4h', 'NEUTRAL')
+        bias_ic  = '🟢' if bias4h == 'BULL' else ('🔴' if bias4h == 'BEAR' else '⚪')
+        smc_line = f'SMC_4H={bias4h}{bias_ic} BOS={bos4h} CHOCH={choch4h}'
+        # OI共识
+        oi_con   = _s.get('oi_consensus', 'MIXED')
+        oi_4h    = float(_s.get('oi_4h_chg', 0) or 0)
+        oi_ic    = '🟢' if oi_con == 'ADD_LONG' else ('🔴' if oi_con == 'UNWIND' else '⚪')
+        oi_line  = f'OI共识={oi_con}{oi_ic} 4H={oi_4h:+.2f}%'
+        # 最近清算层
+        up_liq   = _s.get('liq_layers_up', [])
+        dn_liq   = _s.get('liq_layers_dn', [])
+        fmt      = 0 if sym == 'BTC' else 2
+        up1      = f'${up_liq[0]["price"]:,.{fmt}f}(+{up_liq[0]["dist_pct"]}%)' if up_liq else 'N/A'
+        dn1      = f'${dn_liq[0]["price"]:,.{fmt}f}(-{dn_liq[0]["dist_pct"]}%)' if dn_liq else 'N/A'
+        liq_line = f'清算↑{up1} ↓{dn1}'
+        # 锁定状态
+        lock_src = _s.get('lock_src', '')
+        lock_line = f'[{lock_src}]' if lock_src and lock_src != '-' else ''
+        p2_block = (
+            f'\n────────────\n'
+            f'{macro_line}\n'
+            f'{stoch_line} | {toxic_line}\n'
+            f'{smc_line}\n'
+            f'{oi_line}\n'
+            f'{liq_line}\n'
+            + (f'{lock_line}\n' if lock_line else '')
+        )
+    except Exception:
+        pass  # P2块失败不阻断主输出
+
     return (
         f'🌿 姓赵不宣 | {sym} 今日布局\n'
         f'——— {sym} ${p:,.1f} ———\n'
@@ -162,6 +220,7 @@ def render_vip(d: dict) -> str:
         f'触发条件: {trigger}\n'
         f'止损 ${sl:,.1f}｜目标 {tp_str}\n'
         f'⚠️ RR={rr:.1f}｜EV={ev:+.3f}%{atr_note}'
+        f'{p2_block}'
         f'{threeline_block}\n\n'
         f'🌿 姓赵不宣 | 不是建议'
     )
