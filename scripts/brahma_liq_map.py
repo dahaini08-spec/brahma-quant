@@ -229,7 +229,7 @@ def run_all() -> dict:
 
     # 写入专属state文件
     out_path = BASE / 'data' / 'brahma_liq_map.json'
-    out_path.write_text(json.dumps(state_out, indent=2, ensure_ascii=False))
+    out_path.write_text(json.dumps({**state_out, 'ts': time.time()}, indent=2, ensure_ascii=False))
 
     # 写入SSOT
     try:
