@@ -88,10 +88,10 @@ def _build_content(data: dict) -> str:
 
     # ── 核心判断句：根据数据选最强信号 ──
     if fr > 0.05:
-        core = f'今天最重要的一个数字：FR {fr:.4f}%。多头在付保险费，追多成本每8小时累积，这种时候开多要算清楚你在赌什么。'
+        core = f'今天FR {fr:.4f}%——多头在付保险费。很多人忽视这个数字，但它才是决定你能不能拿住多单的关键。'
         signal = 'FR偏高'
     elif fr < -0.02:
-        core = f'今天FR {fr:.4f}%，负值。空头在付费维持仓位——轧空逻辑存在，但不是追多的理由，是注意反转的信号。'
+        core = f'今天FR转负了，{fr:.4f}%。空头在付保险费——这种时候大多数人还在等跌，但轧空的引线可能已经点燃了。'
         signal = 'FR负值'
     elif lsr_l > 72:
         # [2026-11-30 苏摩111 P1] 连续相同值差异化叙事
@@ -116,8 +116,27 @@ def _build_content(data: dict) -> str:
         signal = '多空均衡'
     elif abs(btc_c) > 3:
         direction = '涨' if btc_c > 0 else '跌'
-        core = f'BTC今天{direction}了{abs(btc_c):.1f}%，${btc_p:,.0f}。超过3%的单日波动，往往不是终点，是加速的起点。'
         signal = f'BTC大{direction}'
+        # [2026-12-11 苏摩111 P0] 大涨/大跌场景升级：KOL反直觉开场，不是播报员
+        import time as _mt2
+        if btc_c < -3:  # 大跌
+            _big_drop_openers = [
+                f'BTC今天跌了{abs(btc_c):.1f}%，${btc_p:,.0f}。这种时候所有人都在想抄底——但历史规律告诉我，第一根大阴线之后通常还有第二根。',
+                f'BTC ${btc_p:,.0f}，单日-{abs(btc_c):.1f}%。跌了就慌，涨了就追——这是散户亏钱的完整流程。我的操作在下面。',
+                f'BTC跌了{abs(btc_c):.1f}%。很多人现在在问我：该不该抄底。我的答案：先看清楚谁在卖，再决定要不要接。',
+                f'今天BTC大跌{abs(btc_c):.1f}%，${btc_p:,.0f}。我不追空，也不抄底——等市场告诉我谁赢了，我再动。',
+            ]
+            _idx2 = int(_mt2.time() // 86400) % len(_big_drop_openers)
+            core = _big_drop_openers[_idx2]
+        else:  # 大涨
+            _big_pump_openers = [
+                f'BTC今天涨了{btc_c:.1f}%，${btc_p:,.0f}。涨的时候最危险的操作是：看着别人赚钱然后追进去。',
+                f'BTC ${btc_p:,.0f}，单日+{btc_c:.1f}%。散户开始FOMO了——这是我最谨慎的时候，不是最乐观的时候。',
+                f'今天BTC拉了{btc_c:.1f}%。好消息是方向对了。坏消息是：这种速度拉上去的，往往也是最快回来的。',
+                f'BTC涨了{btc_c:.1f}%，很多人在追。我的原则：没有回踩确认的突破，不加仓，只看。',
+            ]
+            _idx2 = int(_mt2.time() // 86400) % len(_big_pump_openers)
+            core = _big_pump_openers[_idx2]
     else:
         # 默认：每日价位提示
         # [2026-12-11 苏摩111 P0] 反直觉开场轮转库，替代固定公式句
