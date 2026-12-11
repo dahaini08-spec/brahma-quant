@@ -195,18 +195,22 @@ def council_vote(sym: str) -> dict:
 
     votes = [h['vote'] for h in [h1, h2, h3]]
     n_approve = votes.count('APPROVE')
-    n_veto    = votes.count('VETO')
+    n_veto    = votes.count('VETO')  # [Fix-NoVeto 2026-12-11 苏摩111] VETO仅作参考不封锁
+    n_warn    = votes.count('WARN')
 
-    # 裁决规则: 1票VETO=否决 / 2/3 APPROVE=通过 / 否则=等待
-    if n_veto >= 1:
-        verdict = 'VETO'
-        verdict_msg = f'⛔ 议会否决（{n_veto}院否决）'
-    elif n_approve >= 2:
+    # [Fix-NoVeto 2026-12-11 苏摩111]
+    # 旧: 1票VETO=全局否决(封锁执行)
+    # 新: 议会只做参考评估，苏摩自主判断执行
+    # APPROVE数量决定置信度等级，不再封单
+    if n_approve >= 2:
         verdict = 'PASS'
         verdict_msg = f'✅ 议会通过（{n_approve}/3赞成）'
-    else:
+    elif n_approve == 1:
         verdict = 'WAIT'
         verdict_msg = f'⏳ 议会等待（仅{n_approve}/3赞成）'
+    else:
+        verdict = 'WAIT'
+        verdict_msg = f'⚠️ 议会警示（0/3赞成，谨慎观察）'
 
     result = {
         'sym':        sym,
