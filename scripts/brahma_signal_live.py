@@ -176,30 +176,43 @@ def compute_signal(sym: str) -> dict:
     # 漏斗②: 1W+1D顶部区 → LONG强制改为等回调低位(WAIT_LONG)
     # 漏斗③: 体制决定短线方向
     # 漏斗④: GEX ZF修正CHOP方向
-    # [Fix-MacroGuard-v2 2026-12-11 苏摩111]
-    # 四层漏斗: 大周期 macro_bias 必须在源头约束方向，不能只贴标签
-    # 底部区(1W<25+1D<38): BEAR体制输出短线空单时→强制降级为SHORT等触发
-    #   短线空单 = entry在当前价上方，EV计算不变，但知道这是B/C层挂单而非大趋势空
-    if 'BULL' in regime:
-        direction = 'LONG'
-    elif 'BEAR' in regime:
-        if macro_bias == 'LONG':
-            # 底部区: BEAR体制只按B/C层处理，保持SHORT方向但标注是挂单
-            # SHORT entry位置在当前价上方=正确的B层挂单空单
-            direction = 'SHORT'
+    # [Fix-NoRegimeGate 2026-12-11 苏摩111]
+    # 清除体制门控: 体制只是信息标签，不再决定方向
+    # 方向决策链路: 大周期 macro_bias → 1H RSI → CVD/Taker → GEX_ZF
+    #
+    # 层次①: 1W+1D大周期裁决
+    if macro_bias == 'LONG':          # 1W<25+1D<38 历史底部区
+        bias_base = 'LONG'
+    elif macro_bias == 'SHORT':       # 1W>75+1D>65 历史顶部区
+        bias_base = 'SHORT'
+    else:
+        bias_base = 'NEUTRAL'
+
+    # 层次②: 1H RSI 修正(短线触发时机)
+    k1h_tmp = _fetch_klines(sym, '1h', 20)
+    c1h_tmp = [float(k[4]) for k in k1h_tmp]
+    rsi_1h  = _rsi(c1h_tmp)
+
+    if bias_base == 'LONG':
+        # 底部区: 1H超卖′30 = C层短线多弹; 1H超买′70 = 等回调
+        direction = 'LONG'  # 底部区以多为主
+    elif bias_base == 'SHORT':
+        direction = 'SHORT' # 顶部区以空为主
+    else:
+        # 层次③: NEUTRAL 大周期 → RSI+CVD共同判断
+        try:
+            st = json.loads((BASE / 'data' / f'brahma_state_{sym.lower()}.json').read_text())
+            cvd = float(st.get('cvd_1h', 0) or 0)
+            tk  = float(st.get('taker_1h', 1) or 1)
+        except Exception:
+            cvd = 0; tk = 1
+
+        if rsi_1h < 35 and cvd > 0:
+            direction = 'LONG'   # 短线超卖+买方CVD
+        elif rsi_1h > 65 and cvd < 0:
+            direction = 'SHORT'  # 短线超买+卖方CVD
         else:
-            direction = 'SHORT'
-    else:  # CHOP
-        # CHOP: 1H RSI辅助判断 + GEX ZF
-        k1h_tmp = _fetch_klines(sym, '1h', 20)
-        c1h_tmp = [float(k[4]) for k in k1h_tmp]
-        rsi_1h  = _rsi(c1h_tmp)
-        if macro_bias == 'LONG' and rsi_1h < 40:
-            # 底部区+1H超卖 = 短线多弹
-            direction = 'LONG'
-        elif macro_bias == 'SHORT' and rsi_1h > 60:
-            direction = 'SHORT'
-        else:
+            # 层次④: GEX_ZF最终判断
             direction = 'LONG' if (gex_zf > 0 and px > gex_zf) else 'SHORT'
 
     # 底部区SHORT: 信号降级为「中线挂单」，标注大周期警告

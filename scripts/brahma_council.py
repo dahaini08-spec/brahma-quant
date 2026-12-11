@@ -73,18 +73,17 @@ def house_quant(sym: str, px: float, state: dict) -> dict:
     vote   = 'ABSTAIN'
     reason = []
 
-    if ev <= 0:
-        vote = 'VETO'
-        reason.append(f'EV={ev:+.3f}%≤0 拒绝')
-    elif sig == 'LONG' and sl >= e_lo:
-        vote = 'VETO'
-        reason.append(f'SL={sl:,.0f}≥entry_lo={e_lo:,.0f} 方向错误')
+    # [Fix-CutEV 2026-12-11 苏摩111] EV仅作参考，不封锁不拒绝
+    # 梵天只负责分析策略输出，苏摩自主判断仓位/杠杆/执行
+    if sig == 'LONG' and sl >= e_lo:
+        vote = 'WARN'
+        reason.append(f'SL={sl:,.0f}≥entry_lo={e_lo:,.0f} 方向请核查')
     elif atr > 0 and abs(e_lo - sl) < atr * 1.5:
         vote = 'WARN'
-        reason.append(f'SL距离{abs(e_lo-sl):.0f}<1.5×ATR={atr*1.5:.0f}')
+        reason.append(f'SL距离{abs(e_lo-sl):.0f}<1.5×ATR={atr*1.5:.0f} 建议扩大SL')
     else:
         vote = 'APPROVE'
-        reason.append(f'EV={ev:+.3f}% SL铁律✅')
+        reason.append(f'EV={ev:+.3f}%(参考) SL铁律✅')
 
     return {'house': '量化院', 'vote': vote, 'reason': '｜'.join(reason)}
 
