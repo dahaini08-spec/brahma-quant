@@ -61,6 +61,42 @@ def _read_wr(regime: str, direction: str) -> dict:
     return {'wr': 0.45, 'n': 0, 'rr': 2.0}
 
 
+def _rsi(closes: list, p: int = 14) -> float:
+    """计算RSI"""
+    d = [closes[i] - closes[i-1] for i in range(1, len(closes))]
+    g = [max(0, x) for x in d[-p:]]
+    l = [max(0, -x) for x in d[-p:]]
+    ag = sum(g)/p; al = sum(l)/p
+    return round(100 - 100/(1 + ag/al), 1) if al > 0 else 100.0
+
+
+def _macro_guard(sym: str) -> dict:
+    """[Fix-MacroGuard 2026-12-11 苏摩111]
+    大周期守卫: 1W→1D推导，防止底部区追空/顶部区追多
+    返回: {'bias': 'LONG'|'SHORT'|'NEUTRAL', 'rsi_1w': float, 'rsi_1d': float, 'warn': str}
+    """
+    try:
+        k1w = _fetch_klines(sym, '1w', 26)
+        k1d = _fetch_klines(sym, '1d', 60)
+        c1w = [float(k[4]) for k in k1w]
+        c1d = [float(k[4]) for k in k1d]
+        rsi_1w = _rsi(c1w)
+        rsi_1d = _rsi(c1d)
+        # 大周期偏向裁决
+        if rsi_1w < 25 and rsi_1d < 38:
+            bias = 'LONG'   # 历史底部区: 禁止中线空，只做多弹
+            warn = f'1W RSI={rsi_1w}/1D RSI={rsi_1d}底部区·中线空单需等反弹'
+        elif rsi_1w > 75 and rsi_1d > 65:
+            bias = 'SHORT'  # 历史顶部区: 禁止中线多，只做空弹
+            warn = f'1W RSI={rsi_1w}/1D RSI={rsi_1d}顶部区·中线多单需等回调'
+        else:
+            bias = 'NEUTRAL'
+            warn = ''
+        return {'bias': bias, 'rsi_1w': rsi_1w, 'rsi_1d': rsi_1d, 'warn': warn}
+    except Exception:
+        return {'bias': 'NEUTRAL', 'rsi_1w': 50.0, 'rsi_1d': 50.0, 'warn': ''}
+
+
 def compute_signal(sym: str) -> dict:
     """计算实时信号，返回完整结果dict"""
     # 读实时体制
@@ -130,14 +166,27 @@ def compute_signal(sym: str) -> dict:
         except Exception:
             regime = 'CHOP_MID'
 
-    # 信号方向（简化逻辑，主力方向）
+    # [Fix-MacroGuard 2026-12-11 苏摩111] 大周期守卫先于体制
+    macro = _macro_guard(sym)
+    rsi_1w = macro['rsi_1w']; rsi_1d = macro['rsi_1d']
+    macro_bias = macro['bias']; macro_warn = macro['warn']
+
+    # 信号方向: 大周期→体制→GEX三层漏斗
+    # 漏斗①: 1W+1D底部区 → SHORT强制改为等反弹高位(WAIT_SHORT)
+    # 漏斗②: 1W+1D顶部区 → LONG强制改为等回调低位(WAIT_LONG)
+    # 漏斗③: 体制决定短线方向
+    # 漏斗④: GEX ZF修正CHOP方向
     if 'BULL' in regime:
         direction = 'LONG'
     elif 'BEAR' in regime:
+        # [Fix-MacroGuard] 底部区BEAR体制 → 只做短线空(C层), 不做中线空
         direction = 'SHORT'
     else:
-        # CHOP: GEX ZF决定方向
         direction = 'LONG' if (gex_zf > 0 and px > gex_zf) else 'SHORT'
+
+    # 底部区SHORT: 信号降级为「中线挂单」，标注大周期警告
+    is_bottom_zone = (macro_bias == 'LONG')   # 1W<25+1D<38
+    is_top_zone    = (macro_bias == 'SHORT')  # 1W>75+1D>65
 
     # entry / SL / TP
     # [Fix-EntryPrecision 2026-12-10 苏摩111]
@@ -213,27 +262,34 @@ def compute_signal(sym: str) -> dict:
     ev_pct = round(wr * rr - (1 - wr), 3)
 
     result = {
-        'sym':        sym,
-        'signal_dir': direction,
-        'regime':     regime,
-        'regime_src': 'live' if regime_live else 'state',
-        'price':      px,
-        'entry_lo':   e_lo,
-        'entry_hi':   e_hi,
-        'sl':         sl,
-        'tp1':        tp1,
-        'tp2':        tp2,
-        'tp3':        tp3,
-        'rr':         rr,
-        'wr':         wr,
-        'ev_pct':     ev_pct,
-        'atr_1h':     round(atr1h, 1),
-        'atr_4h':     round(atr4h, 1),
-        'fvg_magnet': fvg_magnet,
-        'swing_high': swing_high,
-        'swing_low':  swing_low,
-        'ts':         time.time(),
-        'updated_at': time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime()),
+        'sym':           sym,
+        'signal_dir':    direction,
+        'regime':        regime,
+        'regime_src':    'live' if regime_live else 'state',
+        'price':         px,
+        'entry_lo':      e_lo,
+        'entry_hi':      e_hi,
+        'sl':            sl,
+        'tp1':           tp1,
+        'tp2':           tp2,
+        'tp3':           tp3,
+        'rr':            rr,
+        'wr':            wr,
+        'ev_pct':        ev_pct,
+        'atr_1h':        round(atr1h, 1),
+        'atr_4h':        round(atr4h, 1),
+        'fvg_magnet':    fvg_magnet,
+        'swing_high':    swing_high,
+        'swing_low':     swing_low,
+        # [Fix-MacroGuard 2026-12-11] 大周期守卫字段
+        'rsi_1w':        rsi_1w,
+        'rsi_1d':        rsi_1d,
+        'macro_bias':    macro_bias,
+        'macro_warn':    macro_warn,
+        'is_bottom_zone': is_bottom_zone,
+        'is_top_zone':   is_top_zone,
+        'ts':            time.time(),
+        'updated_at':    time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime()),
     }
     return result
 

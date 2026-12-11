@@ -71,45 +71,48 @@ def _update_dedup(sym: str, ssot: dict):
 
 
 def _build_period_header(sym: str, ssot: dict, px: float) -> str:
-    """[Fix-PeriodLabel 2026-12-11 苏摩111]
-    根据entry距当前价距离判断周期属性，明确标注挂单等触发
-    根治周期混淆：苏摩看到SHORT误以为现在追空
+    """[Fix-PeriodLabel+MacroGuard 2026-12-11 苏摩111]
+    三段独立 ABC层输出标签，防止周期混淆
+    A层[长线] B层[中线挂单] C层[短线当前]
     """
     fmt = 0 if sym == 'BTC' else 2
-    sig       = ssot.get('signal_dir', '?')
-    e_lo      = float(ssot.get('entry_lo', px) or px)
-    e_hi      = float(ssot.get('entry_hi', px) or px)
-    ev        = float(ssot.get('ev_pct', 0) or 0)
-    regime    = ssot.get('regime', 'CHOP_MID')
+    sig          = ssot.get('signal_dir', '?')
+    e_lo         = float(ssot.get('entry_lo', px) or px)
+    e_hi         = float(ssot.get('entry_hi', px) or px)
+    rsi_1w       = float(ssot.get('rsi_1w', 50) or 50)
+    rsi_1d       = float(ssot.get('rsi_1d', 50) or 50)
+    macro_warn   = ssot.get('macro_warn', '')
+    is_bottom    = ssot.get('is_bottom_zone', False)
+    is_top       = ssot.get('is_top_zone', False)
 
-    if sig == 'SHORT':
-        dist_pct = (e_lo - px) / px * 100
-    else:
-        dist_pct = (px - e_lo) / px * 100
+    dist_pct = ((e_lo - px) / px * 100) if sig == 'SHORT' else ((px - e_lo) / px * 100)
 
-    # 周期判断
+    # C层[短线 ≤±0.5%]
     if abs(dist_pct) < 0.5:
-        period_tag = '[⚡当前区间]'
-        action_tag = '立即可入场'
-    elif abs(dist_pct) < 3.0:
-        period_tag = '[📅中线挂单]'
-        bounce_word = '反弹' if sig == 'SHORT' else '回调'
-        action_tag = f'等{bounce_word}{dist_pct:+.1f}%触发 · 不追当前价'
+        layer = 'C'
+        tag   = '⚡当前区间'
+        note  = '立即可入场 · 耐心等触发'
+    # B层[中线 0.5~5%]
+    elif abs(dist_pct) < 5.0:
+        layer = 'B'
+        tag   = '中线挂单'
+        word  = '反弹' if sig == 'SHORT' else '回调'
+        note  = f'等{word}{dist_pct:+.1f}%触发 · 不追当前价'
+    # A层[长线 >5%]
     else:
-        period_tag = '[📆中长线挂单]'
-        bounce_word2 = '反弹' if sig == 'SHORT' else '回调'
-        action_tag = f'距当前{dist_pct:+.1f}% · 挂单等待 · 耐心持有'
+        layer = 'A'
+        tag   = '长线区间'
+        note  = f'距当前{dist_pct:+.1f}% · 按计划分批建仓'
 
-    # 大周期裁决提示（1W/1D超卖时追空=危险）
-    rsi1w = float(ssot.get('rsi_1w', 50) or 50)
-    rsi1d = float(ssot.get('rsi_1d', 50) or 50)
-    macro_warn = ''
-    if sig == 'SHORT' and rsi1w < 25 and rsi1d < 35:
-        macro_warn = f'\n⚠️ 大周期: 1W RSI={rsi1w}/1D RSI={rsi1d} 底部区 · 中线空单需等反弹'
-    elif sig == 'LONG' and rsi1w > 75:
-        macro_warn = f'\n⚠️ 大周期: 1W RSI={rsi1w} 顶部区 · 中线多单注意风险'
+    header = f'[{layer}层-{tag}] {note}'
 
-    return f'{period_tag} {action_tag}{macro_warn}'
+    # 底部区做空警告
+    if sig == 'SHORT' and is_bottom:
+        header += f'\n⚠️ 大周期底部区: 1W RSI={rsi_1w}/1D RSI={rsi_1d} · {macro_warn}'
+    elif sig == 'LONG' and is_top:
+        header += f'\n⚠️ 大周期顶部区: 1W RSI={rsi_1w}/1D RSI={rsi_1d} · {macro_warn}'
+
+    return header
 
 
 def push_vip(sym: str) -> bool:
