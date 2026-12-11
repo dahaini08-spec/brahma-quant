@@ -357,11 +357,21 @@ def run_all() -> dict:
             if dist_pct < 0.5:
                 px_drift_c = abs(px - c_px_locked) / c_px_locked * 100 if c_px_locked > 0 else 99
                 if now < c_lock_until and c_dir_locked and px_drift_c < 2.0:
-                    # 锁定有效且价格没有漂移超过2%: 保持锁定方向
-                    d['signal_dir'] = c_dir_locked
-                    d['lock_src'] = f'C层锁定({(c_lock_until-now)/3600:.1f}h剩余)'
+                    # [Fix-LockValidity 2026-12-11 苏摩111] entry有效性检查
+                    # SHORT entry必须在当前价上方，LONG entry必须在当前价下方
+                    entry_valid = (
+                        (c_dir_locked == 'SHORT' and d['entry_lo'] > px * 1.001) or
+                        (c_dir_locked == 'LONG'  and d['entry_hi'] < px * 0.999) or
+                        abs(d['entry_lo'] - px) / px < 0.005  # 当前区间内许容
+                    )
+                    if entry_valid:
+                        d['signal_dir'] = c_dir_locked
+                        d['lock_src'] = f'C层锁定({(c_lock_until-now)/3600:.1f}h剩余)'
+                    else:
+                        # entry已无效，自动解锁重算
+                        fc_sym['C_lock_until'] = 0; fc_sym['C_dir'] = ''
+                        d['lock_src'] = '新信号(锁定失效-entry无效)'
                 else:
-                    # 更新C层锁定
                     fc_sym['C_dir'] = d['signal_dir']
                     fc_sym['C_lock_until'] = now + 6 * 3600
                     fc_sym['C_px_lock'] = px
@@ -369,8 +379,17 @@ def run_all() -> dict:
             elif dist_pct < 5.0:
                 px_drift_b = abs(px - b_px_locked) / b_px_locked * 100 if b_px_locked > 0 else 99
                 if now < b_lock_until and b_dir_locked and px_drift_b < 2.0:
-                    d['signal_dir'] = b_dir_locked
-                    d['lock_src'] = f'B层锁定({(b_lock_until-now)/3600:.1f}h剩余)'
+                    # [Fix-LockValidity] B层entry有效性检查
+                    entry_valid_b = (
+                        (b_dir_locked == 'SHORT' and d['entry_lo'] > px * 1.001) or
+                        (b_dir_locked == 'LONG'  and d['entry_hi'] < px * 0.999)
+                    )
+                    if entry_valid_b:
+                        d['signal_dir'] = b_dir_locked
+                        d['lock_src'] = f'B层锁定({(b_lock_until-now)/3600:.1f}h剩余)'
+                    else:
+                        fc_sym['B_lock_until'] = 0; fc_sym['B_dir'] = ''
+                        d['lock_src'] = '新信号(锁定失效-entry无效)'
                 else:
                     fc_sym['B_dir'] = d['signal_dir']
                     fc_sym['B_lock_until'] = now + 4 * 3600
