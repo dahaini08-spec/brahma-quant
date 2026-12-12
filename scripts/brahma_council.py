@@ -175,23 +175,31 @@ def house_structure(sym: str, px: float, state: dict) -> dict:
 
 # ─── 议会裁决 ─────────────────────────────────
 def council_vote(sym: str) -> dict:
-    """三院投票→裁决"""
+    """[Fix-Council-Parallel 2026-12-12 苏摩111]
+    三院并行执行（学习Polymarket TradingAgents多智能体并行架构）
+    旧: h1→h2→h3串行，总耗时3s+
+    新: 三院同时独立计算，总耗时=最慢单院
+    """
+    import concurrent.futures
     px = 0.0
     try:
         px = float(_fetch(f'{FAPI}/fapi/v1/ticker/price?symbol={sym.upper()}USDT', {}).get('price', 0))
     except: pass
 
-    # 读state
     state = {}
     try:
         sp = BASE / 'data' / f'brahma_state_{sym.lower()}.json'
         if sp.exists(): state = json.loads(sp.read_text())
     except: pass
 
-    # 三院独立评估（互不知道对方结论）
-    h1 = house_quant(sym, px, state)
-    h2 = house_macro(sym, px)
-    h3 = house_structure(sym, px, state)
+    # 三院并行独立评估（互不知道对方结论）
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
+        f1 = ex.submit(house_quant,     sym, px, state)
+        f2 = ex.submit(house_macro,     sym, px)
+        f3 = ex.submit(house_structure, sym, px, state)
+        h1 = f1.result(timeout=8)
+        h2 = f2.result(timeout=8)
+        h3 = f3.result(timeout=8)
 
     votes = [h['vote'] for h in [h1, h2, h3]]
     n_approve = votes.count('APPROVE')
