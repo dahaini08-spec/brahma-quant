@@ -78,6 +78,29 @@ def inject_all(sym: str) -> dict:
     except Exception as e:
         print(f'[p2_injector] {sym} BOS/CHOCH err: {e}')
 
+    # ── SMT背离(只在BTC计算一次，共用) ────────────────
+    if sym == 'BTC':
+        try:
+            smt_4h = smc.calc_smt_divergence('4h', 20)
+            smt_1d = smc.calc_smt_divergence('1d', 10)
+            updates['smt_4h']          = smt_4h.get('smt', 'NONE')
+            updates['smt_4h_strength'] = smt_4h.get('strength', 0)
+            updates['smt_4h_desc']     = smt_4h.get('desc', '')
+            updates['smt_1d']          = smt_1d.get('smt', 'NONE')
+        except Exception as e:
+            print(f'[p2_injector] SMT err: {e}')
+
+    # ── 成交量OB强度 ────────────────────────────
+    try:
+        ob_vol = smc.analyze_ob_volume(sym, '4h', 60)
+        strong = [o for o in ob_vol if o['quality'] == 'STRONG']
+        weak   = [o for o in ob_vol if o['quality'] == 'WEAK']
+        updates['ob_vol_strong'] = strong[:2]  # 最多2个STRONG OB
+        updates['ob_vol_weak']   = weak[:2]
+        updates['ob_vol_count']  = len(ob_vol)
+    except Exception as e:
+        print(f'[p2_injector] {sym} OB_VOL err: {e}')
+
     # ── P2: ToxicFlow近似 ───────────────────────
     try:
         toxic = ip.calc_toxic_score(sym)

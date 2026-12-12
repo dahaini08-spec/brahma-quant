@@ -198,5 +198,144 @@ def run_all() -> dict:
     return results
 
 
+def calc_smt_divergence(interval: str = '4h', lookback: int = 20) -> dict:
+    """[Forever Model工程化 2026-12-12 苏摩111]
+    SMT跨市场背离检测 (Smart Money Technique Divergence)
+    BTC/ETH高低点背离 = 主力语言分歧
+
+    BULL_SMT: BTC创新低 但 ETH未创新低 -> 底部反转信号强
+    BEAR_SMT: BTC创新高 但 ETH未创新高 -> 顶部反转信号强
+    """
+    try:
+        btc_k = _fetch(f'{FAPI}/fapi/v1/klines?symbol=BTCUSDT&interval={interval}&limit={lookback+5}')
+        eth_k = _fetch(f'{FAPI}/fapi/v1/klines?symbol=ETHUSDT&interval={interval}&limit={lookback+5}')
+
+        btc_hi = [float(x[2]) for x in btc_k]
+        btc_lo = [float(x[3]) for x in btc_k]
+        eth_hi = [float(x[2]) for x in eth_k]
+        eth_lo = [float(x[3]) for x in eth_k]
+
+        btc_px = float(btc_k[-1][4])
+        eth_px = float(eth_k[-1][4])
+
+        # 最近20根的极値
+        lb = lookback
+        btc_prev_lo = min(btc_lo[-lb:-1])
+        btc_prev_hi = max(btc_hi[-lb:-1])
+        eth_prev_lo = min(eth_lo[-lb:-1])
+        eth_prev_hi = max(eth_hi[-lb:-1])
+
+        cur_btc_lo = btc_lo[-1]
+        cur_btc_hi = btc_hi[-1]
+        cur_eth_lo = eth_lo[-1]
+        cur_eth_hi = eth_hi[-1]
+
+        smt = 'NONE'
+        desc = ''
+
+        # BULL SMT: BTC创新低 + ETH拒绝创新低
+        if cur_btc_lo < btc_prev_lo and cur_eth_lo > eth_prev_lo:
+            smt = 'BULL_SMT'
+            desc = (f'BTC新低${round(cur_btc_lo,0):,.0f}<前低${round(btc_prev_lo,0):,.0f} '
+                    f'但ETH拒绝跟跌(${round(cur_eth_lo,2):,.2f}>${round(eth_prev_lo,2):,.2f}) '
+                    f'-> 底部背离反转信号')
+        # BEAR SMT: BTC创新高 + ETH拒绝创新高
+        elif cur_btc_hi > btc_prev_hi and cur_eth_hi < eth_prev_hi:
+            smt = 'BEAR_SMT'
+            desc = (f'BTC新高${round(cur_btc_hi,0):,.0f}>前高${round(btc_prev_hi,0):,.0f} '
+                    f'但ETH拒绝跟涨(${round(cur_eth_hi,2):,.2f}<${round(eth_prev_hi,2):,.2f}) '
+                    f'-> 顶部背离警告')
+
+        strength = 0
+        if smt == 'BULL_SMT':
+            # 距离差异度=背离强度
+            strength = round(abs(cur_btc_lo - btc_prev_lo) / btc_prev_lo * 100, 2)
+        elif smt == 'BEAR_SMT':
+            strength = round(abs(cur_btc_hi - btc_prev_hi) / btc_prev_hi * 100, 2)
+
+        icon = '🟢' if smt == 'BULL_SMT' else ('🔴' if smt == 'BEAR_SMT' else '⚪')
+        print(f'[smt] {interval} {smt}{icon} strength={strength}% | {desc}')
+
+        return {
+            'smt': smt, 'interval': interval,
+            'strength': strength, 'desc': desc,
+            'btc_px': btc_px, 'eth_px': eth_px,
+            'ts': time.time(),
+        }
+    except Exception as e:
+        return {'smt': 'NONE', 'err': str(e)}
+
+
+def analyze_ob_volume(sym: str, interval: str = '4h', limit: int = 60) -> list:
+    """[AlphaCore工程化 2026-12-12 苏摩111]
+    成交量OB强度检测
+    OB区间内统计买卖方向分布，判断“真支撇”还是“假支撇”
+
+    strength > 0.6 = STRONG OB (主力护盘/压盘)
+    strength < 0.4 = WEAK OB  (假支撇/假压力)
+    0.4~0.6       = NEUTRAL OB
+    """
+    try:
+        raw = _fetch(f'{FAPI}/fapi/v1/klines?symbol={sym}USDT&interval={interval}&limit={limit}')
+        opens  = [float(x[1]) for x in raw]
+        highs  = [float(x[2]) for x in raw]
+        lows   = [float(x[3]) for x in raw]
+        closes = [float(x[4]) for x in raw]
+        vols   = [float(x[5]) for x in raw]
+        fmt    = 0 if sym == 'BTC' else 2
+        obs    = []
+
+        for i in range(2, len(raw) - 1):
+            # 向上结构突破: 下一根收阳超过前一根收阳高
+            if closes[i+1] > highs[i-1] and closes[i+1] > opens[i+1]:
+                # 找突破前最近一根阴线 = BULL OB
+                for j in range(i, max(i-5, 0), -1):
+                    if closes[j] < opens[j]:  # 阴线
+                        # 计算OB区间内所有K线的成交量方向
+                        vol_bull = sum(vols[k] for k in range(j, i+1) if closes[k] > opens[k])
+                        vol_bear = sum(vols[k] for k in range(j, i+1) if closes[k] < opens[k])
+                        total = vol_bull + vol_bear
+                        strength = vol_bull / total if total > 0 else 0.5
+                        quality  = 'STRONG' if strength > 0.6 else ('WEAK' if strength < 0.4 else 'NEUTRAL')
+                        obs.append({
+                            'type': 'BULL_OB', 'sym': sym, 'interval': interval,
+                            'lo': round(lows[j], fmt), 'hi': round(highs[j], fmt),
+                            'mid': round((lows[j]+highs[j])/2, fmt),
+                            'vol_bull': round(vol_bull, 2), 'vol_bear': round(vol_bear, 2),
+                            'strength': round(strength, 3), 'quality': quality,
+                        })
+                        break
+
+            # 向下结构突破: 下一根收阴跌破前一根阴线低
+            if closes[i+1] < lows[i-1] and closes[i+1] < opens[i+1]:
+                # 找突破前最近一根阳线 = BEAR OB
+                for j in range(i, max(i-5, 0), -1):
+                    if closes[j] > opens[j]:  # 阳线
+                        vol_bull = sum(vols[k] for k in range(j, i+1) if closes[k] > opens[k])
+                        vol_bear = sum(vols[k] for k in range(j, i+1) if closes[k] < opens[k])
+                        total = vol_bull + vol_bear
+                        strength = vol_bear / total if total > 0 else 0.5  # BEAR OB看卖方强度
+                        quality  = 'STRONG' if strength > 0.6 else ('WEAK' if strength < 0.4 else 'NEUTRAL')
+                        obs.append({
+                            'type': 'BEAR_OB', 'sym': sym, 'interval': interval,
+                            'lo': round(lows[j], fmt), 'hi': round(highs[j], fmt),
+                            'mid': round((lows[j]+highs[j])/2, fmt),
+                            'vol_bull': round(vol_bull, 2), 'vol_bear': round(vol_bear, 2),
+                            'strength': round(strength, 3), 'quality': quality,
+                        })
+                        break
+
+        # 只返回最近3个有效OB
+        result = sorted(obs, key=lambda x: x['lo'], reverse=True)[:6]
+        for ob in result[:3]:
+            ic = '🟢STRONG' if ob['quality']=='STRONG' else ('🔴WEAK' if ob['quality']=='WEAK' else '⚪NEUTRAL')
+            print(f'[ob_vol] {sym} {ob["type"]} ${ob["lo"]}~${ob["hi"]} '
+                  f'strength={ob["strength"]:.2f} {ic}')
+        return result
+    except Exception as e:
+        print(f'[ob_vol] {sym} err: {e}')
+        return []
+
+
 if __name__ == '__main__':
     run_all()
