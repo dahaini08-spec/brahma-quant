@@ -215,6 +215,26 @@ def render_vip(d: dict) -> str:
         # 锁定状态
         lock_src = _s.get('lock_src', '')
         lock_line = f'[{lock_src}]' if lock_src and lock_src != '-' else ''
+        # D6 LSR分歧 [Fix-RendererFullAsset 2026-12-12 苏摩111]
+        lsr_top = float(_s.get('lsr_top_account', 0) or 0)
+        lsr_ret = float(_s.get('lsr_retail', 0) or 0)
+        lsr_div = float(_s.get('lsr_divergence', 0) or 0)
+        lsr_ic  = '🟢' if lsr_div > 5 else ('🔴' if lsr_div < -5 else '⚪')
+        lsr_line = f'大户={lsr_top:.0f}% 散户={lsr_ret:.0f}% 分歧{lsr_div:+.1f}pt{lsr_ic}' if lsr_top > 0 else ''
+        # D2 成交量OB强度
+        ob_strong = _s.get('ob_vol_strong', [])
+        ob_line = ''
+        if ob_strong:
+            ob = ob_strong[0]
+            ob_ic = '🟢' if ob.get('type','')=='BULL_OB' else '🔴'
+            ob_line = f'成交量OB{ob_ic}{ob.get("type","")}@${ob["lo"]:,}~${ob["hi"]:,} str={ob.get("strength",0):.2f}'
+        # D4 SMT背离
+        smt4h    = _s.get('smt_4h', 'NONE')
+        smt_desc = _s.get('smt_4h_desc', '')
+        smt_line = ''
+        if smt4h and smt4h != 'NONE':
+            smt_ic = '🟢' if smt4h == 'BULL_SMT' else '🔴'
+            smt_line = f'SMT {smt4h}{smt_ic} {smt_desc[:35]}'
         p2_block = (
             f'\n────────────\n'
             f'{macro_line}\n'
@@ -222,6 +242,9 @@ def render_vip(d: dict) -> str:
             f'{smc_line}\n'
             f'{oi_line}\n'
             f'{liq_line}\n'
+            + (f'{lsr_line}\n' if lsr_line else '')
+            + (f'{ob_line}\n' if ob_line else '')
+            + (f'{smt_line}\n' if smt_line else '')
             + (f'{lock_line}\n' if lock_line else '')
         )
     except Exception:
