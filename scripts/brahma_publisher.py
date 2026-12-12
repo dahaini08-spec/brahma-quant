@@ -39,7 +39,13 @@ def _sig_hash(ssot: dict) -> str:
 
 
 def _should_push(sym: str, ssot: dict) -> tuple:
-    """返回 (bool, reason)"""
+    """[Fix-ExplicitGuard 2026-12-12 苏摩111] 关键字段显式校验在第一行"""
+    # 根因: EV守卫前未校验必要字段 → entry/sl为0时会生成错误推送
+    _REQUIRED = ('entry_lo', 'entry_hi', 'sl', 'rr', 'signal_dir')
+    _missing = [k for k in _REQUIRED if not ssot.get(k)]
+    if _missing:
+        return False, f'关键字段缺失:{_missing} 跳过'
+
     ev = float(ssot.get('ev_pct', 0) or 0)
     if ev <= 0:
         return False, f'EV={ev:+.3f}%≤0 跳过'

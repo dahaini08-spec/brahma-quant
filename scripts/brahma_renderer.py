@@ -52,6 +52,20 @@ def render_vip(d: dict) -> str:
                 d = {**d, _k: _ssot[_k]}
         p = float(_ssot.get('price', p) or p)  # SSOT价格参考，但用实时价格渲染
 
+    # [Fix-ExplicitGuard 2026-12-12 苏摩111]
+    # 根因: 25处.get(key,0)静默补0 → SSOT写入失败时推送$0策略
+    # 修复: 关键字段显式校验，任一缺失=返回等待，不静默输出错误数据
+    _REQUIRED = ('entry_lo', 'entry_hi', 'sl', 'tp1', 'rr', 'ev_pct', 'signal_dir')
+    _missing = [k for k in _REQUIRED if d.get(k) is None or d.get(k) == '']
+    if _missing:
+        print(f'[renderer] ⚠️ {sym} 关键字段缺失: {_missing} → 返回等待')
+        return (
+            f'🌿 姓赵不宣 | {sym} 今日布局\n'
+            f'——— {sym} ${p:,.1f} ———\n'
+            f'🟡 暂无布局｜数据不完整({_missing[0]}等缺失)\n\n'
+            f'🌿 姓赵不宣 | 不是建议'
+        )
+
     ev = float(d.get('ev_pct', 0) or 0)
     entry_hi = float(d.get('entry_hi', 0) or 0)
     ev_val = float(d.get('ev_val', 0) or 0)
