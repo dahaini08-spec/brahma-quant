@@ -135,7 +135,12 @@ def _build_liq_layers(sym: str, px: float) -> dict:
         merged = [layers_sorted[0]]
         for cur in layers_sorted[1:]:
             prev = merged[-1]
-            gap = abs(cur['price'] - prev['price']) / prev['price'] * 100
+            prev_price = float(prev.get('price', 0) or 0)
+            # [Fix-LiqMapDiv0 2026-12-12 苏摩111] 防止prev_price=0时除以0
+            if prev_price <= 0:
+                merged.append(cur)
+                continue
+            gap = abs(cur['price'] - prev_price) / prev_price * 100
             if gap < 0.5:
                 # 合并：取强度更高的
                 if cur.get('strength', 0) > prev.get('strength', 0):
