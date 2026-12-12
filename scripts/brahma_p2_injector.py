@@ -119,6 +119,26 @@ def inject_all(sym: str) -> dict:
                 updates['smt_1d']          = smt1.get('smt','NONE')
             except Exception as e: print(f'[p2_injector] SMT err: {e}')
 
+    # ── D6 LSR三层 + D10 lock_src ─────────────────
+    # [Fix-SSOT-D6D10 2026-12-12 苏摩111]
+    # D6 LSR三层未写SSOT / D10 lock_src每次覆盖
+    try:
+        import urllib.request as _ur
+        def _f(u): return json.loads(_ur.urlopen(u,timeout=5).read())
+        top = _f(f'https://fapi.binance.com/futures/data/topLongShortAccountRatio?symbol={sym}USDT&period=1h&limit=1')
+        pos = _f(f'https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol={sym}USDT&period=1h&limit=1')
+        ret = _f(f'https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol={sym}USDT&period=1h&limit=1')
+        updates['lsr_top_account'] = round(float(top[0]['longAccount'])*100, 1)
+        updates['lsr_top_position']= round(float(pos[0]['longAccount'])*100, 1)
+        updates['lsr_retail']      = round(float(ret[0]['longAccount'])*100, 1)
+        updates['lsr_divergence']  = round(updates['lsr_top_account']-updates['lsr_retail'], 1)
+    except Exception as e:
+        print(f'[p2_injector] {sym} LSR err: {e}')
+
+    # D10 lock_src 从当前SSOT继承（signal_live已写，p2不覆盖）
+    if ssot.get('lock_src') and 'lock_src' not in updates:
+        updates['lock_src'] = ssot['lock_src']
+
     # ── 写入SSOT ───────────────────────────────
     ssot.update(updates)
     write_ssot(sym, ssot, source='p2_injector')
