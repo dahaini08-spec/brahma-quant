@@ -107,6 +107,19 @@ def build_ssot_from_state(sym: str, state: dict, vip_card: str = '') -> dict:
         'price':      float(state.get('price', 0) or 0),
         'atr_1h':     float(state.get('atr_1h', 0) or 0),
         'vip_card':   vip_card,
+        # [Fix-SSOTCoreData 2026-12-13 苏摩111] core_data实时字段注入SSOT
+        'fr_now':       float(state.get('fr_now', 0) or 0),
+        'lsr_retail':   float(state.get('lsr_retail', 0) or 0),
+        'lsr_top_acct': float(state.get('lsr_top_acct', 0) or 0),
+        'lsr_top_pos':  float(state.get('lsr_top_pos', 0) or 0),
+        'cvd_1h':       float(state.get('cvd_1h', 0) or 0),
+        'cvd_4h':       float(state.get('cvd_4h', 0) or 0),
+        'oi_chg_1h':    float(state.get('oi_chg_1h', 0) or 0),
+        'taker_now':    float(state.get('taker_now', 0) or 0),
+        'rsi_1h':       float(state.get('rsi_1h', 0) or 0),
+        'rsi_4h':       float(state.get('rsi_4h', 0) or 0),
+        'rsi_1d':       float(state.get('rsi_1d', 0) or 0),
+        'rsi_1w':       float(state.get('rsi_1w', 0) or 0),
     }
 
 

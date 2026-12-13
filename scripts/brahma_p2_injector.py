@@ -139,6 +139,30 @@ def inject_all(sym: str) -> dict:
     if ssot.get('lock_src') and 'lock_src' not in updates:
         updates['lock_src'] = ssot['lock_src']
 
+    # [Fix-SSOTCoreData 2026-12-13 苏摩111] core_data字段补入SSOT
+    try:
+        from brahma_core_data import read_core
+        cd = read_core(sym)
+        if cd:
+            for field in ['fr_now','lsr_top_acct','oi_chg_1h','taker_now',
+                          'cvd_1h','cvd_4h','lsr_retail','rsi_1w']:
+                if field not in updates and cd.get(field) not in [None,'']:
+                    updates[field] = cd[field]
+    except Exception as e:
+        print(f'[p2_injector] {sym} core_data合并失败: {e}')
+
+    # [Fix-SSOTRsi1h 2026-12-13 苏摩111] rsi_1h从实时state读取写入SSOT
+    try:
+        sym_low = sym.lower()
+        state_file = BASE / 'data' / f'brahma_state_{sym_low}.json'
+        if state_file.exists():
+            st = json.loads(state_file.read_text())
+            for rf in ['rsi_1h','rsi_4h','rsi_1d','rsi_15m']:
+                if rf not in updates and st.get(rf) not in [None,'',0]:
+                    updates[rf] = round(float(st[rf]), 1)
+    except Exception as e:
+        print(f'[p2_injector] {sym} rsi合并失败: {e}')
+
     # ── 写入SSOT ───────────────────────────────
     ssot.update(updates)
     write_ssot(sym, ssot, source='p2_injector')
