@@ -416,7 +416,23 @@ def run_all() -> dict:
             fc_state[sym.upper()] = fc_sym
 
             write_ssot(sym, d, source='signal_live')
-            results[sym] = d
+            # [Fix-StateSync 2026-12-13 苏摩111]
+            # signal_live只写SSOT，state文件永远批旧数据导致brahma_read_analysis读到过期内容
+            # 修复: 将关键字段回写至state文件
+            try:
+                sp_write = BASE / 'data' / f'brahma_state_{sym.lower()}.json'
+                existing_state = json.loads(sp_write.read_text()) if sp_write.exists() else {}
+                sync_keys = ['signal_dir','entry_lo','entry_hi','sl','tp1','tp2','tp3',
+                             'rr','ev_pct','ev_val','lock_src','regime','price',
+                             'atr_1h','fvg_magnet','macro_bias','rsi_1w','rsi_1d']
+                for k in sync_keys:
+                    if k in d: existing_state[k] = d[k]
+                existing_state['ts'] = time.time()
+                tmp_sp = sp_write.with_suffix('.tmp')
+                tmp_sp.write_text(json.dumps(existing_state, ensure_ascii=False, indent=2))
+                tmp_sp.replace(sp_write)
+            except Exception as _se:
+                print(f'[signal_live] {sym} state回写失败: {_se}')
             lock_note = d.get('lock_src', '新信号')
             ev_flag = '🟢' if d['ev_pct'] > 0 else '🟡'
             print(f'[signal_live] {sym}: {d["signal_dir"]} EV={d["ev_pct"]:+.3f}% '
