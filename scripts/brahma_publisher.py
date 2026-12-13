@@ -30,11 +30,16 @@ PUSH_CMD_BASE = [
 
 # 去重：同信号+entry_lo变化<0.5% 跳过
 DEDUP_THRESHOLD_PCT = 0.5
-DEDUP_MIN_INTERVAL  = 300   # 5min内不重复推送
+DEDUP_MIN_INTERVAL  = 1800  # [Fix-DedupHash 2026-12-13] 30min内同信号不重复推送(旧5min)
 
 
 def _sig_hash(ssot: dict) -> str:
-    key = f'{ssot.get("signal_dir")}_{ssot.get("entry_lo",0):.0f}_{ssot.get("ev_pct",0):.3f}'
+    # [Fix-DedupHash 2026-12-13 苏摩111]
+    # 旧: 包含ev_pct精度到3位小数 → EV微变导致hash常变→去重失效
+    # 新: 只用方向+entry区间(四舍五入到50的整数)→稳定hash
+    e_lo = round(float(ssot.get('entry_lo', 0) or 0) / 50) * 50
+    e_hi = round(float(ssot.get('entry_hi', 0) or 0) / 50) * 50
+    key  = f'{ssot.get("signal_dir")}_{e_lo}_{e_hi}'
     return hashlib.md5(key.encode()).hexdigest()[:8]
 
 
