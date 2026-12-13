@@ -226,6 +226,16 @@ def run_all() -> dict:
                 px = float(json.loads(urllib.request.urlopen(
                     f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={sym}USDT',
                     timeout=5).read())['price'])
+            # [Fix-ThreelineSSAOT 2026-12-13 苏摩111]
+            # state.ev_pct = A层宽区间EV 可能为负
+            # SSOT.ev_pct  = B层锁定精确入场区间EV = 正确值
+            # 优先用SSOT的B层锁定值覆盖state
+            ssot = read_ssot(sym)
+            if ssot and ssot.get('lock_src'):  # B层锁定激活时
+                for override_key in ['ev_pct','ev_val','entry_lo','entry_hi',
+                                     'sl','tp1','tp2','tp3','rr','signal_dir']:
+                    if ssot.get(override_key) not in [None,'',0]:
+                        st[override_key] = ssot[override_key]
             card = render_threeline(sym, st, px)
             # 写回SSOT的vip_threeline字段
             ssot = read_ssot(sym)
