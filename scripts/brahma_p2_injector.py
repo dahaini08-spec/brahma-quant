@@ -143,6 +143,18 @@ def inject_all(sym: str) -> dict:
     ssot.update(updates)
     write_ssot(sym, ssot, source='p2_injector')
 
+    # ── 多所至算增强层 [Fix-MultiEx 2026-12-13 苏摩111] ──
+    try:
+        from brahma_multiex_liq import aggregate_oi
+        mx = aggregate_oi(sym)
+        ssot['multiex_bybit_oi']  = mx.get('bybit_oi_usd', 0)
+        ssot['multiex_bybit_chg'] = mx.get('bybit_oi_1h_chg', 0)
+        ssot['multiex_consensus'] = mx.get('multiex_consensus', 'MIXED')
+        ssot['multiex_coverage']  = mx.get('coverage', 1)
+        write_ssot(sym, ssot, source='p2_multiex')
+    except Exception as _mex:
+        pass  # 多所失败不阻断主链
+
     fmt = 0 if sym == 'BTC' else 2
     px  = float(ssot.get('price', 0) or 0)
     print(f'[p2_injector] {sym} ✅ 注入完成')

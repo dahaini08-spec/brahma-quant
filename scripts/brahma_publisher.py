@@ -171,6 +171,19 @@ def push_vip(sym: str) -> bool:
         if r.returncode == 0:
             _update_dedup(sym, ssot)
             print(f'[publisher] {sym}: ✅推送成功 EV={ssot.get("ev_pct",0):+.3f}% {period_header[:30]}')
+            # [Fix-SignalTracker 2026-12-13 苏摩111] 推送成功后记录信号供正答率跟踪
+            try:
+                from brahma_signal_tracker import record_signal
+                record_signal(
+                    sym, ssot.get('signal_dir',''),
+                    float(ssot.get('entry_hi',0) or 0),
+                    float(ssot.get('entry_lo',0) or 0),
+                    float(ssot.get('sl',0) or 0),
+                    float(ssot.get('tp1',0) or 0),
+                    float(ssot.get('ev_pct',0) or 0)
+                )
+            except Exception as _te:
+                pass  # 记录失败不阻断推送
             return True
         else:
             print(f'[publisher] {sym}: ❌推送失败 {r.stderr[:100]}')
