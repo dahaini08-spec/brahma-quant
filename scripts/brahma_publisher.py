@@ -50,6 +50,21 @@ def _should_push(sym: str, ssot: dict) -> tuple:
     if ev <= 0:
         return False, f'EV={ev:+.3f}%≤0 跳过'
 
+    # [Fix-WRFeedback 2026-12-13 苏摩111] Balyasny模式: 正答率反馈调参
+    try:
+        from brahma_signal_tracker import get_summary
+        wr_data = get_summary().get(sym.upper(), {})
+        total = wr_data.get('total', 0)
+        wr    = wr_data.get('wr', 100)
+        if total >= 10:
+            if wr < 40:   min_ev = 0.5
+            elif wr < 50: min_ev = 0.3
+            else:         min_ev = 0.0
+            if ev < min_ev:
+                return False, f'WR反馈: WR={wr:.0f}%(n={total}) EV={ev:.3f}%<门控{min_ev:.1f}%'
+    except Exception:
+        pass
+
     # 去重检查
     try:
         dedup = json.loads(DEDUP_PATH.read_text()) if DEDUP_PATH.exists() else {}

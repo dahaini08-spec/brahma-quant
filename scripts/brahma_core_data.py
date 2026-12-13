@@ -116,11 +116,14 @@ def run_all() -> dict:
             tmp.replace(out_path)
             results[sym] = d
             taker_flag = '买方' if d['taker_now'] > 1 else '卖方'
+            # [Fix-OIAnomaly 2026-12-13 苏摩111] Citadel模式: OI突变检测
+            oi_spike = abs(d['oi_chg_1h']) > 3.0
+            oi_flag = '🚨OI突变!' if oi_spike else ''
             print(f'[core_data] {sym}: px={d["price"]:,.0f} '
                   f'OI={d["oi"]:,.0f}({d["oi_chg_1h"]:+.2f}%) '
                   f'taker={d["taker_now"]:.3f}({taker_flag}) '
                   f'fr={d["fr_now"]:+.4f}% '
-                  f'cvd1h={d["cvd_1h"]:+.0f}')
+                  f'cvd1h={d["cvd_1h"]:+.0f} {oi_flag}')
         except Exception as e:
             print(f'[core_data] {sym} err: {e}')
     return results
