@@ -378,7 +378,12 @@ def run_all() -> dict:
             # B层锁定逻辑 (entry在当前价0.5~5%=B层)
             elif dist_pct < 5.0:
                 px_drift_b = abs(px - b_px_locked) / b_px_locked * 100 if b_px_locked > 0 else 99
-                if now < b_lock_until and b_dir_locked and px_drift_b < 2.0:
+                # [Fix-NeuralDrift 2026-12-13 苏摩111]
+                # 价格漂移>2% OR entry区间完全偏离当前价(偏差>3%) → 强制解锁重算
+                entry_hi = float(d.get('entry_hi', 0) or 0)
+                entry_drift = abs(px - entry_hi) / px * 100 if entry_hi > 0 else 99
+                force_unlock = px_drift_b >= 2.0 or entry_drift > 2.5
+                if now < b_lock_until and b_dir_locked and not force_unlock:
                     # [Fix-LockValidity] B层entry有效性检查
                     entry_valid_b = (
                         (b_dir_locked == 'SHORT' and d['entry_lo'] > px * 1.001) or
@@ -391,6 +396,19 @@ def run_all() -> dict:
                         fc_sym['B_lock_until'] = 0; fc_sym['B_dir'] = ''
                         d['lock_src'] = '新信号(锁定失效-entry无效)'
                 else:
+                    # 解锁原因标注
+                    if force_unlock and now < b_lock_until:
+                        reason = f'价格漂移{px_drift_b:.1f}%>2%' if px_drift_b >= 2.0 else f'entry偏离{entry_drift:.1f}%>2.5%'
+                        print(f'[signal_live] {sym} B层强制解锁: {reason} → 重算entry')
+                        fc_sym['B_lock_until'] = 0; fc_sym['B_dir'] = ''
+                        # [Fix-NeuralDrift] 重算entry：当前价附近重新定位
+                        # fvg_magnet已过期，用当前价重新计算entry带
+                        _atr1h_now = float(d.get('atr1h', atr1h if 'atr1h' in dir() else px*0.008) or px*0.008)
+                        new_e_hi = round(px * 0.9985, 1)  # 当前价稍下方
+                        new_e_lo = round(px * 0.9985 - _atr1h_now, 1)  # 宽度=1×ATR1H
+                        d['entry_hi'] = new_e_hi
+                        d['entry_lo'] = new_e_lo
+                        d['lock_src'] = f'自动更新entry({reason})'
                     fc_sym['B_dir'] = d['signal_dir']
                     fc_sym['B_lock_until'] = now + 4 * 3600
                     fc_sym['B_px_lock'] = px
