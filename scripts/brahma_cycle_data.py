@@ -230,6 +230,15 @@ def analyze_sym(sym: str) -> dict:
     # 写入SSOT
     ssot['cycle_data']    = cycle
     ssot['cycle_data_ts'] = time.time()
+    # [Fix-80D 2026-12-14 苏摩111] 补全其余缺失字段
+    try:
+        oi_data = _fetch(f'{FAPI}/fapi/v1/openInterest?symbol={sym.upper()}USDT')
+        ssot['oi'] = float(oi_data.get('openInterest', 0))
+    except Exception: pass
+    try:
+        fr_data = _fetch(f'{FAPI}/fapi/v1/fundingRate?symbol={sym.upper()}USDT&limit=1')
+        if fr_data: ssot['fr_now'] = round(float(fr_data[0]['fundingRate']) * 100, 6)
+    except Exception: pass
     write_ssot(sym, ssot, source='cycle_data')
 
     px = float(ssot.get('price', 0) or 0)

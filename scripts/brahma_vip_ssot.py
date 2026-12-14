@@ -67,7 +67,13 @@ def write_ssot(sym: str, data: dict, source: str = 'analysis') -> bool:
         now = time.time()
         existing['ts'] = now
         existing['timestamp'] = time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime(now))
-        existing[sym.upper()] = {**data, 'source': source, 'written_at': now}
+        # [Fix-80D 2026-12-14 苏摩111] 深度合并：保留现有字段，新字段覆盖
+        # 防止signal_live/p2_injector写入时清除cycle_data等大字段
+        prev = existing.get(sym.upper(), {})
+        merged = {**prev, **data}
+        merged['source'] = source
+        merged['written_at'] = now
+        existing[sym.upper()] = merged
 
         # 原子写
         tmp = SSOT_PATH.with_suffix('.tmp')
