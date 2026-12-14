@@ -64,6 +64,24 @@ def _should_push(sym: str, ssot: dict) -> tuple:
         if gap_pct > 2.0:
             return False, f'gap门控: gap={gap_pct:.1f}%>2.0% 静默不推(只更新SSOT)'
 
+    # [梅天400-P0 Critic Agent 2026-12-14 苏摩111]
+    # 灵感: AlphaLab Phase2对抗式评估
+    # 触发条件: gap已通过(进入区间)或gap小于2%
+    try:
+        from brahma_critic_agent import run_critic
+        ev_now = float(ssot.get('ev_pct', 0) or 0)
+        critic_ok, critic_score, critic_msg = run_critic(sym, ssot)
+        if not critic_ok:
+            # score>6 且 EV<1.0% → 拦截推送
+            lines = [l.strip() for l in critic_msg.split('\n') if l.strip().startswith('理由')]
+            short = ' | '.join(lines[:2]) if lines else critic_msg[:80]
+            return False, f'Critic拦截(score={critic_score}/10 EV={ev_now:.3f}%): {short}'
+        # score记录到SSOT（不阻断推送）
+        ssot['critic_score']   = critic_score
+        ssot['critic_proceed'] = True
+    except Exception as _ce:
+        pass  # Critic失败不阻断主流程
+
     # [Fix-WRFeedback 2026-12-13 苏摩111] Balyasny模式: 正答率反馈调参
     try:
         from brahma_signal_tracker import get_summary
