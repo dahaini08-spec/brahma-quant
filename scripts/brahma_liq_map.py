@@ -245,6 +245,17 @@ def run_all() -> dict:
                 ssot['liq_layers_up'] = results[sym]['up'][:5]
                 ssot['liq_layers_dn'] = results[sym]['dn'][:5]
                 ssot['liq_map_card']  = results[sym]['card']
+                # [Fix-SSOTFullDim 2026-12-14 苏摩111] nearest清算层同步SSOT
+                near_u = results[sym].get('nearest_up', {})
+                near_d = results[sym].get('nearest_dn', {})
+                if near_u:
+                    px = float(ssot.get('price', 0) or 0)
+                    up_px = float(near_u.get('price', 0))
+                    dn_px = float(near_d.get('price', 0)) if near_d else 0
+                    ssot['liq_nearest_up'] = up_px
+                    ssot['liq_nearest_dn'] = dn_px
+                    ssot['liq_nearest_up_pct'] = round((up_px - px) / px * 100, 2) if px > 0 and up_px > 0 else 0
+                    ssot['liq_nearest_dn_pct'] = round((dn_px - px) / px * 100, 2) if px > 0 and dn_px > 0 else 0
                 write_ssot(sym, ssot, source='liq_map')
     except Exception as e:
         print(f'[liq_map] SSOT写入失败: {e}')

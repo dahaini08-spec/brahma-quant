@@ -87,45 +87,129 @@ def write_ssot(sym: str, data: dict, source: str = 'analysis') -> bool:
 
 
 def build_ssot_from_state(sym: str, state: dict, vip_card: str = '') -> dict:
-    """从state dict构建SSOT记录"""
-    fvg = float(state.get('fvg_magnet', 0) or 0)
-    e_lo = float(state.get('entry_lo', 0) or 0)
-    e_hi = float(state.get('entry_hi', 0) or 0)
-    sig = state.get('signal_dir', 'LONG')
+    """从state dict构建SSOT记录 — 全量字段版
+    [Fix-SSOTFullDim 2026-12-14 苏摩111]
+    根因: 旧版只映射~25字段，CVD/GEX/FVG/OB/清算/Taker全部缺失
+    修复: 显式映射state所有关键维度 → SSOT全量
+    """
+    def _f(key, default=0.0):
+        v = state.get(key)
+        if v is None or v == '' or v == 'None': return default
+        try: return float(v)
+        except: return v if default == '' else default
+
+    def _s(key, default=''):
+        v = state.get(key)
+        return str(v) if v is not None and v != '' and v != 'None' else default
+
+    fvg = _f('fvg_magnet')
+    e_lo = _f('entry_lo')
+    e_hi = _f('entry_hi')
+    sig = _s('signal_dir', 'LONG')
+    px  = _f('price')
 
     # entry_hi SSOT铁律: LONG方向entry_hi=max(entry_hi, fvg_magnet)
-    if sig == 'LONG' and fvg > e_hi and fvg < float(state.get('price', 0) or 1) * 0.998:
+    if sig == 'LONG' and fvg > e_hi and fvg < px * 0.998:
         e_hi = fvg
 
     return {
-        'signal_dir': sig,
-        'ev_pct':     float(state.get('ev_pct', 0) or 0),
-        'ev_val':     float(state.get('ev_val', 0) or 0),
-        'entry_lo':   e_lo,
-        'entry_hi':   e_hi,
-        'sl':         float(state.get('sl', 0) or 0),
-        'tp1':        float(state.get('tp1', 0) or 0),
-        'tp2':        float(state.get('tp2', 0) or 0),
-        'tp3':        float(state.get('tp3', 0) or 0),
-        'rr':         float(state.get('rr', 0) or 0),
-        'fvg_magnet': fvg,
-        'regime':     state.get('regime', 'CHOP_MID'),
-        'price':      float(state.get('price', 0) or 0),
-        'atr_1h':     float(state.get('atr_1h', 0) or 0),
-        'vip_card':   vip_card,
-        # [Fix-SSOTCoreData 2026-12-13 苏摩111] core_data实时字段注入SSOT
-        'fr_now':       float(state.get('fr_now', 0) or 0),
-        'lsr_retail':   float(state.get('lsr_retail', 0) or 0),
-        'lsr_top_acct': float(state.get('lsr_top_acct', 0) or 0),
-        'lsr_top_pos':  float(state.get('lsr_top_pos', 0) or 0),
-        'cvd_1h':       float(state.get('cvd_1h', 0) or 0),
-        'cvd_4h':       float(state.get('cvd_4h', 0) or 0),
-        'oi_chg_1h':    float(state.get('oi_chg_1h', 0) or 0),
-        'taker_now':    float(state.get('taker_now', 0) or 0),
-        'rsi_1h':       float(state.get('rsi_1h', 0) or 0),
-        'rsi_4h':       float(state.get('rsi_4h', 0) or 0),
-        'rsi_1d':       float(state.get('rsi_1d', 0) or 0),
-        'rsi_1w':       float(state.get('rsi_1w', 0) or 0),
+        # ── Layer1 价格基础 ──────────────────────────
+        'signal_dir':   sig,
+        'ev_pct':       _f('ev_pct'),
+        'ev_val':       _f('ev_val'),
+        'entry_lo':     e_lo,
+        'entry_hi':     e_hi,
+        'sl':           _f('sl'),
+        'tp1':          _f('tp1'),
+        'tp2':          _f('tp2'),
+        'tp3':          _f('tp3'),
+        'rr':           _f('rr'),
+        'price':        px,
+        'atr_1h':       _f('atr_1h'),
+        'vip_card':     vip_card,
+
+        # ── Layer2 体制/锁定 ─────────────────────────
+        'regime':       _s('regime', 'CHOP_MID'),
+        'regime_src':   _s('regime_src'),
+        'signal_locked':state.get('signal_locked', False),
+        'lock_src':     _s('lock_src'),
+        'entry_src':    _s('entry_src'),
+
+        # ── Layer3 OI/资金流 ─────────────────────────
+        'oi_consensus': _s('oi_consensus'),
+        'oi_15m_chg':   _f('oi_15m_chg'),
+        'oi_1h_chg':    _f('oi_chg_1h', _f('oi_1h_chg')),
+        'oi_4h_chg':    _f('oi_4h_chg'),
+        'fr_now':       _f('fr_now'),
+        'taker_15m':    _f('taker_15m', _f('taker_now')),
+        'taker_1h':     _f('taker_1h'),
+        'taker_4h':     _f('taker_4h'),
+
+        # ── Layer4 CVD ───────────────────────────────
+        'cvd_signal':   _s('cvd_signal'),
+        'cvd_1h':       _f('cvd_1h'),
+        'cvd_4h':       _f('cvd_4h'),
+
+        # ── Layer5 LSR/鲸鱼/L2 ──────────────────────
+        'lsr_top_account': _f('lsr_top_account', _f('lsr_top_acct')),
+        'lsr_top_position':_f('lsr_top_position', _f('lsr_top_pos')),
+        'lsr_retail':   _f('lsr_retail'),
+        'lsr_divergence':_f('lsr_divergence'),
+        'whale_signal': _s('whale_signal'),
+        'whale_score':  _f('whale_score'),
+        'l2_obi':       _f('l2_obi'),
+        'l2_bid_wall':  _f('l2_bid_wall'),
+        'l2_ask_wall':  _f('l2_ask_wall'),
+
+        # ── Layer6 SMC结构 ───────────────────────────
+        'smc_bos_4h':   _s('smc_bos_4h'),
+        'smc_choch_4h': _s('smc_choch_4h'),
+        'smc_bias_4h':  _s('smc_bias_4h'),
+        'fvg_magnet':   fvg,
+        'fvg_consensus':_s('fvg_consensus'),
+        'fvg_1h':       _s('fvg_1h'),
+        'fvg_4h':       _s('fvg_4h'),
+        'fvg_1h_lo':    _f('fvg_1h_lo'),
+        'fvg_1h_hi':    _f('fvg_1h_hi'),
+        'fvg_4h_lo':    _f('fvg_4h_lo'),
+        'fvg_4h_hi':    _f('fvg_4h_hi'),
+        'ob_vol_bull':  _f('ob_vol_bull'),
+        'ob_vol_bear':  _f('ob_vol_bear'),
+
+        # ── Layer7 清算密集带 ────────────────────────
+        'liq_layers_up': state.get('liq_layers_up', []),
+        'liq_layers_dn': state.get('liq_layers_dn', []),
+        # nearest由liq_map计算后写入
+        'liq_nearest_up':     _f('liq_nearest_up'),
+        'liq_nearest_dn':     _f('liq_nearest_dn'),
+        'liq_nearest_up_pct': _f('liq_nearest_up_pct'),
+        'liq_nearest_dn_pct': _f('liq_nearest_dn_pct'),
+        'liq_map_card':       _s('liq_map_card'),
+
+        # ── Layer8 GEX ───────────────────────────────
+        'gex_magnet_dist_pct': _f('gex_magnet_dist_pct'),
+        'zero_flip':           _f('zero_flip', _f('gex_zero_flip')),
+        'gex_top_strikes':     state.get('gex_top_strikes', []),
+
+        # ── Layer9 多交所 ────────────────────────────
+        'multiex_bybit_oi':  _f('multiex_bybit_oi'),
+        'multiex_bybit_chg': _f('multiex_bybit_chg'),
+        'multiex_consensus': _s('multiex_consensus'),
+
+        # ── Layer10 P2融合 ───────────────────────────
+        'toxic_score':   _f('toxic_score'),
+        'stoch_rsi_1h':  _f('stochrsi_k_1h', _f('stoch_rsi_1h')),
+        'macro_bias':    _s('macro_bias'),
+        'macro_warn':    _s('macro_warn'),
+        'is_bottom_zone':state.get('is_bottom_zone', False),
+        'hurst':         _f('hurst'),
+        'score_final':   _f('score_final', _f('score')),
+
+        # ── 旧字段兼容 ────────────────────────────────
+        'rsi_1h': _f('rsi_1h'),
+        'rsi_4h': _f('rsi_4h'),
+        'rsi_1d': _f('rsi_1d'),
+        'rsi_1w': _f('rsi_1w'),
     }
 
 
