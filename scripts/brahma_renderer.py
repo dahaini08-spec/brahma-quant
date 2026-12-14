@@ -247,6 +247,58 @@ def render_vip(d: dict) -> str:
             + (f'{smt_line}\n' if smt_line else '')
             + (f'{lock_line}\n' if lock_line else '')
         )
+        # [Fix-FullCycleRenderer 2026-12-14 苏摩111] 全周期80维度嵌入输出
+        try:
+            cd = _s.get('cycle_data', {})
+            drv = cd.get('deriv', {})
+            if cd and any(cd.get(tf) for tf in ['15M','1H','4H','1D','1W']):
+                fmt = 0 if sym == 'BTC' else 2
+                rows = []
+                for tf in ['15M','1H','4H','1D','1W']:
+                    d2 = cd.get(tf, {})
+                    if not d2:
+                        rows.append(f'  {tf}: N/A')
+                        continue
+                    rsi2 = d2.get('rsi', 0)
+                    stoch2 = d2.get('stoch', 0)
+                    macd2 = d2.get('macd_hist', 0)
+                    atr2 = d2.get('atr', 0)
+                    trend2 = d2.get('ema_trend', '?')
+                    cn_lst = d2.get('candles', [])
+                    cstr = ''.join(['🟢' if c == 'bull' else '🔴' for c in cn_lst])
+                    bb_lo2 = d2.get('bb_lo', 0)
+                    bb_hi2 = d2.get('bb_hi', 0)
+                    rows.append(f'  {tf}: RSI={rsi2} Stoch={stoch2} MACD={macd2:+.1f} ATR={atr2:.1f} {trend2} {cstr}')
+                cycle_block = '\n'.join(rows)
+                t15s = drv.get('taker_15m_seq', [])[:4]
+                t1hs = drv.get('taker_1h_seq', [])[:3]
+                t4hs = drv.get('taker_4h_seq', [])[:3]
+                oi15c = drv.get('oi_15m_chg', 0)
+                oi1hc = drv.get('oi_1h_chg', 0)
+                oi4hc = drv.get('oi_4h_chg', 0)
+                lsr15s = drv.get('lsr_retail_15m_seq', [])[:4]
+                fr_hs = drv.get('fr_hist', [])[:4]
+                l2_obi2 = float(_s.get('l2_obi', 0) or 0)
+                l2_sig2 = _s.get('l2_ob_signal', '')
+                whale_sig2 = _s.get('whale_signal', '')
+                whale_sc2 = _s.get('whale_score', 0)
+                sw_lines = ''
+                for tf2 in ['1H', '4H']:
+                    d3 = cd.get(tf2, {})
+                    if d3.get('swing_hi'):
+                        sw_lines += f'  Swing_{tf2}: H=${d3["swing_hi"]:,.{fmt}f} L=${d3["swing_lo"]:,.{fmt}f}\n'
+                p2_block += (
+                    f'────【全周期80维度】────\n'
+                    f'{cycle_block}\n'
+                    f'  Taker 15M={t15s} 1H={t1hs} 4H={t4hs}\n'
+                    f'  OI: 15M={oi15c:+.3f}% 1H={oi1hc:+.3f}% 4H={oi4hc:+.3f}%\n'
+                    + (f'  LSR散户15M: {lsr15s}\n' if lsr15s else '')
+                    + (f'  FR历史: {fr_hs}\n' if fr_hs else '')
+                    + sw_lines
+                    + f'  L2 OBI={l2_obi2:+.1f}% {l2_sig2} | 鲸鱼={whale_sig2} score={whale_sc2}\n'
+                )
+        except Exception:
+            pass  # 全周期块失败不阻断主输出
     except Exception:
         pass  # P2块失败不阻断主输出
 
