@@ -16,5 +16,8 @@ PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 # watchdog_guardian守护: 每5分钟检查所有进程
 */5 * * * * root /bin/bash /root/.openclaw/workspace/trading-system/scripts/watchdog_guardian.sh >> /dev/null 2>&1
 
+# [梵天400-P2 2026-12-14 苏摩111] API守护: 每5分钟在本地检查Flask+ngrok并自动复活
+*/5 * * * * root /bin/bash /root/.openclaw/workspace/trading-system/scripts/brahma_api_guard.sh >> /dev/null 2>&1
+
 # 信号队列清理: 每日01:30 UTC
 30 1 * * * root cd /root/.openclaw/workspace/trading-system && /usr/bin/env python3 scripts/signal_queue_manager.py >> logs/system_cron.log 2>&1
