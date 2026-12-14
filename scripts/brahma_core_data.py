@@ -94,6 +94,13 @@ def fetch_core(sym: str) -> dict:
         'lsr_top_pos':  round(lsr_top_pos, 4),
         'taker_now':    round(taker_now, 4),
         'taker_1h_avg': round(taker_1h_avg, 4),
+        # [Fix-TakerFullDim 2026-12-14 苏摩111]
+        # 根因: taker_15m原始列表采集了但只写taker_now进入state
+        # 修复: 补写taker_ratio_15m/1h/4h，供下SSO T映射
+        'taker_ratio_15m': round(float(taker_15m[-1]['buySellRatio']), 4) if taker_15m else None,
+        'taker_ratio_1h':  round(taker_1h_avg, 4),
+        'taker_ratio_4h':  round(sum(float(t['buySellRatio']) for t in taker_4h_full) / len(taker_4h_full), 4) if taker_4h_full else None,
+        'taker_seq_15m':   [round(float(t['buySellRatio']),3) for t in taker_15m[-4:]] if taker_15m else [],
         'fr_now':       round(fr_now, 6),
         'cvd_1h':       round(cvd_1h, 1),
         'cvd_4h':       round(cvd_4h, 1),

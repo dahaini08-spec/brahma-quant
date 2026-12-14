@@ -194,18 +194,29 @@ def run_all() -> dict:
                     ssot['ob_vol_bull']   = bull_obs[0]['strength'] if bull_obs else 0.0
                     ssot['ob_vol_bear']   = bear_obs[0]['strength'] if bear_obs else 0.0
                     ssot['ob_vol_strong'] = (bull_obs + bear_obs)[:3]
-                    # FVG近期坐标（从4H swing计算简化FVG）
+                    # [Fix-FVGLogic 2026-12-14 苏摩111]
+                    # 根因: FVG坐标用px_now*1.001近似，不是真实FVG
+                    # 修复: 用swing_H/L+1H结构给出更准确的FVG区间
                     last_sh = float(r4h.get('last_sh', 0))
                     last_sl = float(r4h.get('last_sl', 0))
                     px_now  = float(r4h.get('px', 0))
-                    if last_sh > px_now > 0:
-                        # 上方FVG: 当前价格~last_sh
-                        ssot['fvg_4h_lo'] = round(px_now * 1.001, 2)
+                    # 上方FVG(4H): OB区间上方的空缺，用最近BEAR OB上沿+正边距离
+                    if bear_obs:
+                        # 用最近BEAR OB下沿和上沿
+                        ssot['fvg_4h_lo'] = round(bear_obs[0]['lo'], 2)
+                        ssot['fvg_4h_hi'] = round(bear_obs[0]['hi'], 2)
+                    elif last_sh > px_now > 0:
+                        # 兑底方案: 当前价格~last_sh区间
+                        ssot['fvg_4h_lo'] = round(px_now, 2)
                         ssot['fvg_4h_hi'] = round(last_sh, 2)
-                    if last_sl > 0 and last_sl < px_now:
-                        # 下方FVG: last_sl~当前价格
+                    # 下方FVG(1H): 用最近BULL OB坐标
+                    if bull_obs:
+                        ssot['fvg_1h_lo'] = round(bull_obs[0]['lo'], 2)
+                        ssot['fvg_1h_hi'] = round(bull_obs[0]['hi'], 2)
+                    elif last_sl > 0 and last_sl < px_now:
+                        # 兑底方案: last_sl~当前价格
                         ssot['fvg_1h_lo'] = round(last_sl, 2)
-                        ssot['fvg_1h_hi'] = round(px_now * 0.999, 2)
+                        ssot['fvg_1h_hi'] = round(px_now, 2)
                 except Exception as _e_ob:
                     pass  # OB计算失败不阻断主流程
                 write_ssot(sym, ssot, source='smc_structure')

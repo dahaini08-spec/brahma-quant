@@ -98,6 +98,19 @@ def write_ssot(sym: str, data: dict, source: str = 'analysis') -> bool:
         return False
 
 
+def _core_f(sym: str, field: str):
+    """从brahma_core_{sym}.json读取字段（state_refresh不合并core字段时兜底）"""
+    try:
+        import json as _j
+        p = BASE / 'data' / f'brahma_core_{sym.lower()}.json'
+        if not p.exists(): return None
+        d = _j.loads(p.read_text())
+        v = d.get(field)
+        return v if v not in (None, 0, 0.0) else None
+    except Exception:
+        return None
+
+
 def _load_council_verdict(sym: str) -> str:
     """[Fix-SSOTMissing 2026-12-14 苏摩111]
     从council_verdict.json兼容读取，供 build_ssot_from_state 调用
@@ -239,11 +252,12 @@ def build_ssot_from_state(sym: str, state: dict, vip_card: str = '') -> dict:
         'har_rv':            _f('har_rv'),
         'volatility_regime': _s('volatility_regime'),
 
-        # ── Layer12 Taker三周期 [Fix-SSOTMissing 2026-12-14 苏摩111] ──
-        # 根因: taker_15m/4h从未写入state也未在SSOT映射
-        # taker来自cycle_data衍生层，这里从cycle_data读取
-        'taker_15m': _f('taker_15m', (state.get('cycle_data') or {}).get('deriv', {}).get('taker_15m_seq', [None])[0] or 0),
-        'taker_4h':  _f('taker_4h',  (state.get('cycle_data') or {}).get('deriv', {}).get('taker_4h_seq',  [None])[0] or 0),
+        # ── Layer12 Taker三周期 [Fix-TakerFullDim 2026-12-14 苏摩111] ──
+        # 根因根治: brahma_core_data.py已补写taker_ratio_15m/1h/4h进入state
+        # taker优先从brahma_core_{sym}.json读(state_refresh不直接合并core字段)
+        'taker_15m': (_core_f(sym,'taker_ratio_15m') or _f('taker_ratio_15m', _f('taker_now'))),
+        'taker_1h':  (_core_f(sym,'taker_ratio_1h')  or _f('taker_ratio_1h', _f('taker_1h', _f('taker_1h_avg')))),
+        'taker_4h':  (_core_f(sym,'taker_ratio_4h')  or _f('taker_ratio_4h', _f('taker_4h'))),
 
         # ── Layer13 议会裁决SSOT [Fix-SSOTMissing 2026-12-14 苏摩111] ──
         # council_verdict由brahma_council.py写入，此处从council_verdict.json兜底读取
