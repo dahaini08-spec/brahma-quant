@@ -71,15 +71,18 @@ def fetch_core(sym: str) -> dict:
     taker_4h_full = _fetch(f'{FAPI}/futures/data/takerlongshortRatio?symbol={fsym}&period=15m&limit=16', [])
     cvd_4h = sum((float(t['buySellRatio']) - 1) * 100 for t in taker_4h_full) if taker_4h_full else 0.0
 
-    # 7. ATR(1H)
+    # 7. ATR(1H) + VWAP(1H 20根) [Fix-VWAP 2026-12-14 苏摩111]
     k1h = _fetch(f'{FAPI}/fapi/v1/klines?symbol={fsym}&interval=1h&limit=20', [])
-    atr1h = 0.0
+    atr1h = 0.0; vwap_1h = 0.0
     if len(k1h) >= 15:
-        trs = []
+        trs = []; tp_vol = 0.0; vol_sum = 0.0
         for i in range(1, len(k1h)):
-            h, l, pc = float(k1h[i][2]), float(k1h[i][3]), float(k1h[i-1][4])
+            h, l, c, pc = float(k1h[i][2]), float(k1h[i][3]), float(k1h[i][4]), float(k1h[i-1][4])
+            v = float(k1h[i][5])
             trs.append(max(h-l, abs(h-pc), abs(l-pc)))
+            tp_vol += (h+l+c)/3 * v; vol_sum += v
         atr1h = round(sum(trs[-14:]) / 14, 1)
+        vwap_1h = round(tp_vol / vol_sum, 2) if vol_sum > 0 else 0.0
 
     result = {
         'sym':          sym,
@@ -105,6 +108,7 @@ def fetch_core(sym: str) -> dict:
         'cvd_1h':       round(cvd_1h, 1),
         'cvd_4h':       round(cvd_4h, 1),
         'atr_1h':       atr1h,
+        'vwap_1h':      vwap_1h,  # [Fix-VWAP 2026-12-14 苏摩111]
         'ts':           time.time(),
         'updated_at':   time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime()),
     }

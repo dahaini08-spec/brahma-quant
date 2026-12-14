@@ -167,6 +167,7 @@ def build_ssot_from_state(sym: str, state: dict, vip_card: str = '') -> dict:
         'tp3':          _f('tp3'),
         'rr':           _f('rr'),
         'price':        px,
+        'vwap_1h':      _f('vwap_1h') or _core_f(sym, 'vwap_1h'),  # [Fix-VWAP 2026-12-14]
         'atr_1h':       _f('atr_1h'),
         'vip_card':     vip_card,
 
