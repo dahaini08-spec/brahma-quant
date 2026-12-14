@@ -70,7 +70,19 @@ def write_ssot(sym: str, data: dict, source: str = 'analysis') -> bool:
         # [Fix-80D 2026-12-14 苏摩111] 深度合并：保留现有字段，新字段覆盖
         # 防止signal_live/p2_injector写入时清除cycle_data等大字段
         prev = existing.get(sym.upper(), {})
-        merged = {**prev, **data}
+        # [Fix-SSOTPreserveNonEmpty 2026-12-14 苏摩111]
+        # 根因: build_ssot_from_state读取state里没有的字段时返回空字符串/0.0
+        #   然后{**prev,**data}把之前 smc_structure/liq_map写入的有效字步覆盖成空
+        # 修复: 新data中空字符串/0.0的字段，保留prev的有效字
+        EMPTY_VALS = ('', 'None', None, 0, 0.0, [], {})
+        smart_merge = {**prev}
+        for k, v in data.items():
+            if v not in EMPTY_VALS:
+                smart_merge[k] = v  # 新有效字，覆盖
+            elif k not in prev or prev[k] in EMPTY_VALS:
+                smart_merge[k] = v  # prev也没有，配置新值
+            # 否则: 新字段是空并且prev有有效字 → 保留prev
+        merged = smart_merge
         merged['source'] = source
         merged['written_at'] = now
         existing[sym.upper()] = merged
@@ -84,6 +96,23 @@ def write_ssot(sym: str, data: dict, source: str = 'analysis') -> bool:
         import sys
         print(f'[SSOT] write_err: {e}', file=sys.stderr)
         return False
+
+
+def _load_council_verdict(sym: str) -> str:
+    """[Fix-SSOTMissing 2026-12-14 苏摩111]
+    从council_verdict.json兼容读取，供 build_ssot_from_state 调用
+    """
+    try:
+        p = BASE / 'data' / 'council_verdict.json'
+        if not p.exists():
+            return ''
+        d = json.loads(p.read_text())
+        age = time.time() - float(d.get('ts', 0))
+        if age > 7200:  # 2h过期不信
+            return ''
+        return d.get(sym.upper(), {}).get('verdict', '')
+    except Exception:
+        return ''
 
 
 def build_ssot_from_state(sym: str, state: dict, vip_card: str = '') -> dict:
@@ -204,6 +233,21 @@ def build_ssot_from_state(sym: str, state: dict, vip_card: str = '') -> dict:
         'is_bottom_zone':state.get('is_bottom_zone', False),
         'hurst':         _f('hurst'),
         'score_final':   _f('score_final', _f('score')),
+
+        # ── Layer11 Hurst/HAR-RV [Fix-SSOTMissing 2026-12-14 苏摩111] ──
+        # 根因: har_rv在state中有值但build_ssot_from_state未映射
+        'har_rv':            _f('har_rv'),
+        'volatility_regime': _s('volatility_regime'),
+
+        # ── Layer12 Taker三周期 [Fix-SSOTMissing 2026-12-14 苏摩111] ──
+        # 根因: taker_15m/4h从未写入state也未在SSOT映射
+        # taker来自cycle_data衍生层，这里从cycle_data读取
+        'taker_15m': _f('taker_15m', (state.get('cycle_data') or {}).get('deriv', {}).get('taker_15m_seq', [None])[0] or 0),
+        'taker_4h':  _f('taker_4h',  (state.get('cycle_data') or {}).get('deriv', {}).get('taker_4h_seq',  [None])[0] or 0),
+
+        # ── Layer13 议会裁决SSOT [Fix-SSOTMissing 2026-12-14 苏摩111] ──
+        # council_verdict由brahma_council.py写入，此处从council_verdict.json兜底读取
+        'council_verdict': _s('council_verdict') or _load_council_verdict(sym),
 
         # ── 旧字段兼容 ────────────────────────────────
         'rsi_1h': _f('rsi_1h'),
