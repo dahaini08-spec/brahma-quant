@@ -1,8 +1,8 @@
 #!/bin/bash
-# brahma_event_runner.sh — 主链5分钟轮询直执行
-# [Fix-ZeroToken 2026-12-12 苏摩111]
+# brahma_event_runner.sh — 梵天主链5步骤黄金流程
+# [Fix-MainChain5Step 2026-12-14 苏摩111]
+# 5步骤标准化: 数据层→校验→信号→L2+鲸鱼融合→发布
 # 完全绕过AI路由，零token消耗，直接运行Python脚本
-# 有推送结果才announce，无信号静默
 
 set -e
 LOG=/tmp/brahma_runner.log
@@ -13,14 +13,32 @@ echo "[event_runner] $(date -u '+%H:%M:%S') start" >> $LOG
 
 cd $BASE
 
-# 步骤1-5: 主链直执行
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# STEP 1 · 数据层（体制+实时数据拉取全周期）
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 python3 scripts/brahma_regime_live.py >> $LOG 2>&1
 python3 scripts/brahma_core_data.py >> $LOG 2>&1
-python3 scripts/brahma_signal_live.py >> $LOG 2>&1
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# STEP 2 · 数据权威性补全（清算地图+订单簿+鲸鱼）
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 python3 scripts/brahma_liq_map.py >> $LOG 2>&1
+python3 scripts/brahma_orderbook.py >> $LOG 2>&1
+python3 scripts/brahma_whale_tracker.py >> $LOG 2>&1
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# STEP 3 · 信号生成（signal_live → SSOT写入）
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+python3 scripts/brahma_signal_live.py >> $LOG 2>&1
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# STEP 4 · 多维融合（P2注入: SMT+BOS+OI多所+L2深度）
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 python3 scripts/brahma_p2_injector.py >> $LOG 2>&1
 
-# 步骤6: publisher判断是否推送
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# STEP 5 · 发布决策（五问汇总→VIP策略→推送）
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 PUSH_OUTPUT=$(python3 scripts/brahma_publisher.py 2>&1)
 echo "$PUSH_OUTPUT" >> $LOG
 

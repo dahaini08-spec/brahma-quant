@@ -179,6 +179,49 @@ def inject_all(sym: str) -> dict:
     except Exception as _mex:
         pass  # 多所失败不阻断主链
 
+    # ── L2订单簿+鲸鱼融合层 [Fix-MainChain5Step 2026-12-14 苏摩111] ──
+    # 授权分析层读取实时L2深度+鲸鱼指标，写入SSOT
+    try:
+        from brahma_orderbook import read_orderbook
+        ob_data = read_orderbook(sym)
+        if ob_data:
+            d1 = ob_data.get('depth', {}).get('1.0pct', {})
+            d05 = ob_data.get('depth', {}).get('0.5pct', {})
+            bid_wall = ob_data.get('top_buy_wall', {})
+            ask_wall = ob_data.get('top_sell_wall', {})
+            ssot['l2_obi']           = round((d05.get('ratio',1)-1)/(d05.get('ratio',1)+1)*100, 1) if d05.get('ratio') else 0
+            ssot['l2_bid_wall']      = bid_wall.get('price', 0)
+            ssot['l2_ask_wall']      = ask_wall.get('price', 0)
+            ssot['l2_bid_wall_qty']  = bid_wall.get('qty', 0)
+            ssot['l2_ask_wall_qty']  = ask_wall.get('qty', 0)
+            ssot['l2_depth_ratio_1'] = d1.get('ratio', 1.0)  # 1%内买卖比
+            ssot['l2_ob_signal']     = ob_data.get('ob_signal', 'BALANCED')
+            ssot['l2_n_buy_walls']   = ob_data.get('n_buy_walls', 0)
+            ssot['l2_n_sell_walls']  = ob_data.get('n_sell_walls', 0)
+            ssot['l2_age_min']       = round((time.time() - float(ob_data.get('ts', time.time())))/60, 1)
+            write_ssot(sym, ssot, source='p2_l2')
+            print(f'[p2_injector] {sym} L2注入: OBI={ssot["l2_obi"]:+.1f}% '
+                  f'ob={ssot["l2_ob_signal"]} '
+                  f'买墙={bid_wall.get("qty",0):.0f} 卖墙={ask_wall.get("qty",0):.0f}')
+        else:
+            print(f'[p2_injector] {sym} L2订单簿过期（>10min），跳过')
+    except Exception as _l2:
+        print(f'[p2_injector] {sym} L2融合失败: {_l2}')
+
+    try:
+        from brahma_whale_tracker import read_whale
+        wh_data = read_whale(sym)
+        if wh_data:
+            ssot['whale_signal']     = wh_data.get('whale_signal', 'NEUTRAL')
+            ssot['whale_score']      = wh_data.get('score', 0)
+            ssot['whale_oi_chg']     = wh_data.get('oi_chg_1h', 0)
+            ssot['whale_fr_now']     = wh_data.get('fr_now', 0)
+            write_ssot(sym, ssot, source='p2_whale')
+            print(f'[p2_injector] {sym} 鲸鱼注入: signal={ssot["whale_signal"]} '
+                  f'score={ssot["whale_score"]} oi_chg={ssot["whale_oi_chg"]:+.3f}%')
+    except Exception as _wh:
+        print(f'[p2_injector] {sym} 鲸鱼融合失败: {_wh}')
+
     fmt = 0 if sym == 'BTC' else 2
     px  = float(ssot.get('price', 0) or 0)
     print(f'[p2_injector] {sym} ✅ 注入完成')
