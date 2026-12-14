@@ -1,51 +1,89 @@
 #!/bin/bash
-# brahma_event_runner.sh — 梵天主链5步骤黄金流程
-# [Fix-MainChain5Step 2026-12-14 苏摩111]
-# 5步骤标准化: 数据层→校验→信号→L2+鲸鱼融合→发布
-# 完全绕过AI路由，零token消耗，直接运行Python脚本
+# brahma_event_runner.sh — 梵天主链7步骤黄金流程（强化版）
+# [Fix-MainChain7Step 2026-12-14 苏摩111]
+# 退化根因修复:
+#   ① council议会三院：缺失→补入Step3
+#   ② brahma_smc_structure.py：缺失→补入Step2
+#   ③ brahma_critic_agent.py：缺失→补入Step5
+#   ④ signal_tracker初始化：缺失→启动时检查
+# 完整7步骤:
+#   Step1 数据层（体制+实时+五周期）
+#   Step2 结构分析（清算+L2+鲸鱼+SMC结构）
+#   Step3 AI议会三院（异构三院投票）
+#   Step4 信号生成（signal_live→SSOT）
+#   Step5 多维融合+Critic审查（P2+独立空头攻防）
+#   Step6 发布决策（publisher→VIP卡片→推送）
+#   Step7 收尾（signal_tracker更新）
 
 set -e
 LOG=/tmp/brahma_runner.log
 BASE=/root/.openclaw/workspace/trading-system
 JARVIS_TO="73295708:thread:01a1ed80-5524-7065-b797-de90aba136ab"
 
-echo "[event_runner] $(date -u '+%H:%M:%S') start" >> $LOG
+echo "[event_runner] $(date -u '+%H:%M:%S') start 7-step" >> $LOG
 
 cd $BASE
+
+# ── 前置: signal_tracker初始化 ──────────────────────────────────────
+if [ ! -f "data/signal_tracker.json" ]; then
+    echo "[event_runner] signal_tracker缺失，初始化..." >> $LOG
+    python3 -c "
+import json; from pathlib import Path
+Path('data/signal_tracker.json').write_text(json.dumps(
+    {'BTC':{'total':0,'win':0,'wr':0.56,'signals':[]},'ETH':{'total':0,'win':0,'wr':0.56,'signals':[]}},
+    indent=2
+))
+print('[signal_tracker] 初始化完成')
+" >> $LOG 2>&1
+fi
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # STEP 1 · 数据层（体制+实时数据拉取全周期）
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+echo "[event_runner] Step1 数据层..." >> $LOG
 python3 scripts/brahma_regime_live.py >> $LOG 2>&1
 python3 scripts/brahma_core_data.py >> $LOG 2>&1
 python3 scripts/brahma_cycle_data.py >> $LOG 2>&1
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# STEP 2 · 数据权威性补全（清算地图+订单簿+鲸鱼）
+# STEP 2 · 结构分析（清算+L2+鲸鱼+SMC结构）
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+echo "[event_runner] Step2 结构分析..." >> $LOG
 python3 scripts/brahma_liq_map.py >> $LOG 2>&1
 python3 scripts/brahma_orderbook.py >> $LOG 2>&1
 python3 scripts/brahma_whale_tracker.py >> $LOG 2>&1
+# [Fix-MainChain7Step] SMC结构补入主链
+python3 scripts/brahma_smc_structure.py >> $LOG 2>&1 || echo "[event_runner] smc_structure跳过(非致命)" >> $LOG
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# STEP 3 · 信号生成（signal_live → SSOT写入）
+# STEP 3 · AI议会三院（异构三院投票）
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+echo "[event_runner] Step3 AI议会..." >> $LOG
+# [Fix-MainChain7Step] council议会补入主链（每次运行刷新，不用60H前缓存）
+python3 scripts/brahma_council.py >> $LOG 2>&1 || echo "[event_runner] council跳过(非致命)" >> $LOG
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# STEP 4 · 信号生成（signal_live → SSOT写入）
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+echo "[event_runner] Step4 信号生成..." >> $LOG
 python3 scripts/brahma_signal_live.py >> $LOG 2>&1
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# STEP 4 · 多维融合（P2注入: SMT+BOS+OI多所+L2深度）
+# STEP 5 · 多维融合 + Critic独立审查
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+echo "[event_runner] Step5 P2融合+Critic..." >> $LOG
 python3 scripts/brahma_p2_injector.py >> $LOG 2>&1
+# [Fix-MainChain7Step] Critic审查补入主链（AlphaLab Phase2移植）
+python3 scripts/brahma_critic_agent.py BTC ETH >> $LOG 2>&1 || echo "[event_runner] critic跳过(非致命)" >> $LOG
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# STEP 5 · 发布决策（五问汇总→VIP策略→推送）
+# STEP 6 · 发布决策（VIP卡片→推送）
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+echo "[event_runner] Step6 发布..." >> $LOG
 PUSH_OUTPUT=$(python3 scripts/brahma_publisher.py 2>&1)
 echo "$PUSH_OUTPUT" >> $LOG
 
-# 有推送才通知
 if echo "$PUSH_OUTPUT" | grep -q "✅推送成功"; then
-    # 渲染完整VIP卡片
     RENDER=$(python3 -c "
 import sys; sys.path.insert(0,'scripts')
 from brahma_renderer import render_vip
@@ -57,7 +95,7 @@ for sym in ['BTC','ETH']:
     out.append(render_vip(d))
 print('\n'.join(out))
 " 2>/dev/null)
-    
+
     if [ -n "$RENDER" ]; then
         openclaw message send \
             -t "$JARVIS_TO" \
@@ -67,4 +105,19 @@ print('\n'.join(out))
     fi
 fi
 
-echo "[event_runner] $(date -u '+%H:%M:%S') done" >> $LOG
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# STEP 7 · 收尾（signal_tracker状态记录）
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+echo "[event_runner] Step7 收尾..." >> $LOG
+python3 -c "
+import json,time; from pathlib import Path
+# 记录本次运行时间戳到signal_tracker
+p=Path('data/signal_tracker.json')
+if p.exists():
+    d=json.loads(p.read_text())
+    d['last_run']=time.time()
+    d['last_run_ts']=time.strftime('%Y-%m-%d %H:%M UTC',time.gmtime())
+    p.write_text(json.dumps(d,indent=2))
+" >> $LOG 2>&1
+
+echo "[event_runner] $(date -u '+%H:%M:%S') done 7-step" >> $LOG
