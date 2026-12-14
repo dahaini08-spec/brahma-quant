@@ -297,6 +297,48 @@ def render_vip(d: dict) -> str:
                     + sw_lines
                     + f'  L2 OBI={l2_obi2:+.1f}% {l2_sig2} | 鲸鱼={whale_sig2} score={whale_sc2}\n'
                 )
+                # [Fix-FullDimRenderer 2026-12-14 苏摩111]
+                # 追加缺失的关键维度: CVD/GEX/Hurst/MACD/BB/Critic/议会
+                try:
+                    cvd_sig  = _s.get('cvd_signal', '')
+                    cvd_1h   = float(_s.get('cvd_1h', 0) or 0)
+                    gex_dist = float(_s.get('gex_magnet_dist_pct', 0) or 0)
+                    zf_px    = float(_s.get('zero_flip', 0) or 0)
+                    hurst_v  = float(_s.get('hurst', 0) or 0)
+                    fmt_px   = 0 if sym == 'BTC' else 2
+                    cd1h     = cd.get('1H', {})
+                    bb_lo1h  = cd1h.get('bb_lo', 0)
+                    bb_hi1h  = cd1h.get('bb_hi', 0)
+                    vwap1h   = cd1h.get('vwap', 0)
+                    macd_1h  = cd1h.get('macd_hist', 0)
+                    macd_4h  = cd.get('4H', {}).get('macd_hist', 0)
+                    macd_1d  = cd.get('1D', {}).get('macd_hist', 0)
+                    critic_sc = _s.get('critic_score', 'N/A')
+                    cv_v      = _s.get('council_verdict', '')
+                    extra_dims = ''
+                    if cvd_sig:
+                        cvd_ic = '↑' if 'BUY' in str(cvd_sig) else '↓'
+                        extra_dims += f'  CVD={cvd_sig}{cvd_ic} 1H={cvd_1h:+.0f}\n'
+                    if gex_dist:
+                        extra_dims += f'  GEX距缺口={gex_dist:.2f}% ZeroFlip=${zf_px:,.{fmt_px}f}\n'
+                    if hurst_v:
+                        extra_dims += f'  Hurst={hurst_v:.3f}\n'
+                    if macd_1h or macd_4h or macd_1d:
+                        extra_dims += f'  MACD: 1H={macd_1h:+.1f} 4H={macd_4h:+.1f} 1D={macd_1d:+.1f}\n'
+                    if bb_lo1h and bb_hi1h:
+                        extra_dims += f'  BB1H: 下={bb_lo1h:,.{fmt_px}f} 上={bb_hi1h:,.{fmt_px}f}'
+                        if vwap1h:
+                            extra_dims += f' VWAP={vwap1h:,.{fmt_px}f}'
+                        extra_dims += '\n'
+                    if str(critic_sc) != 'N/A':
+                        critic_ok = '✅' if int(critic_sc or 10) <= 6 else '⚠️'
+                        extra_dims += f'  Critic={critic_sc}/10 {critic_ok}\n'
+                    if cv_v:
+                        extra_dims += f'  议会={cv_v}\n'
+                    if extra_dims:
+                        p2_block += extra_dims
+                except Exception:
+                    pass  # 扩展维度失败不阻断输出
         except Exception:
             pass  # 全周期块失败不阻断主输出
     except Exception:
