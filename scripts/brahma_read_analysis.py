@@ -907,10 +907,32 @@ def main():
         except Exception as _e_ma:
             print(f"⚠️ 主链触发失败: {_e_ma}，使用缓存数据")
 
+    # [Fix-AIFakePrice-Root 2026-12-14 苏摩111]
+    # 根因: aa_age>2h时steps来自旧LLM文本→价格/方向AI乱造
+    # 修复: aa过期时steps强制置空，所有字段只从 state+fapi 读取
+    AA_STALE_H = 2.0  # 超过2小时的steps一律不信任
+    if aa_age > AA_STALE_H:
+        print(f'\u26a0️ [AIFakePrice防护] aa_age={aa_age:.1f}h>{AA_STALE_H}h → steps强制置空，严禁LLM旧数据渗透')
+        _empty_steps: dict = {}
+    else:
+        _empty_steps = None  # 正常模式，允许steps
+
     results = []
     for sym in [s.upper() for s in args.sym]:
         st    = load_state(sym)
-        steps = aa.get('cycles',{}).get(sym,{}).get('steps',{})
+        # 强制校验：state价格必须来自fapi，超自10分钟则实时重取
+        _st_age = time.time() - float(st.get('ts', 0))
+        if _st_age > 600:
+            try:
+                import urllib.request as _ura_fx, json as _jfx
+                _fx_px = float(_jfx.loads(_ura_fx.urlopen(
+                    f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={sym}USDT',
+                    timeout=4).read())['price'])
+                st['price'] = _fx_px
+                print(f'[Fix-LivePx] {sym} state过期({_st_age/60:.0f}min)，fapi实时覆盖: ${_fx_px:,.2f}')
+            except Exception:
+                pass
+        steps = _empty_steps if _empty_steps is not None else aa.get('cycles',{}).get(sym,{}).get('steps',{})
         r     = extract(sym, st, steps, aa_age)
         results.append(r)
 
