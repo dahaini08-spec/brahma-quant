@@ -55,6 +55,15 @@ def _should_push(sym: str, ssot: dict) -> tuple:
     if ev <= 0:
         return False, f'EV={ev:+.3f}%≤0 跳过'
 
+    # [Fix-GapGate 2026-12-14 苏摩111] gap门控: 距入场区>2%=静默不推
+    px_now = float(ssot.get('price', 0) or 0)
+    e_hi   = float(ssot.get('entry_hi', 0) or 0)
+    sig    = ssot.get('signal_dir', 'LONG')
+    if px_now > 0 and e_hi > 0:
+        gap_pct = abs(px_now - e_hi) / px_now * 100
+        if gap_pct > 2.0:
+            return False, f'gap门控: gap={gap_pct:.1f}%>2.0% 静默不推(只更新SSOT)'
+
     # [Fix-WRFeedback 2026-12-13 苏摩111] Balyasny模式: 正答率反馈调参
     try:
         from brahma_signal_tracker import get_summary

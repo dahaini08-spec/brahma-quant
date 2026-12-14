@@ -77,6 +77,17 @@ def inject_all(sym: str) -> dict:
             updates['oi_15m_chg']   = oi.get('15m',{}).get('chg',0)
             updates['oi_1h_chg']    = oi.get('1h',{}).get('chg',0)
             updates['oi_4h_chg']    = oi.get('4h',{}).get('chg',0)
+            # [Fix-OIConsensusRealtime 2026-12-14 苏摩111]
+            # 根因: oi.consensus可能缓存旧数据 导致ADD_LONG vs 实时全负矛盾
+            # 修复: 用实时chg值重新计算共识
+            _c15 = updates['oi_15m_chg']
+            _c1h = updates['oi_1h_chg']
+            _c4h = updates['oi_4h_chg']
+            _pos = sum(1 for v in [_c15,_c1h,_c4h] if v > 0.1)
+            _neg = sum(1 for v in [_c15,_c1h,_c4h] if v < -0.1)
+            if _pos >= 2:   updates['oi_consensus'] = 'ADD_LONG'
+            elif _neg >= 2: updates['oi_consensus'] = 'UNWIND'
+            else:           updates['oi_consensus'] = 'MIXED'
         except Exception as e: print(f'[p2_injector] {sym} oi err: {e}')
 
         try:
