@@ -18,6 +18,7 @@ FAPI   = 'https://fapi.binance.com'
 SYMBOLS = ['BTC', 'ETH']
 
 TIMEFRAMES = [
+    ('5m',  '5M',  100),  # [Fix-5M 2026-12-14 苏摩111]
     ('15m', '15M', 100),
     ('1h',  '1H',  100),
     ('4h',  '4H',  100),
@@ -143,6 +144,11 @@ def _fetch_tf(sym: str, tf: str, limit: int) -> dict:
     vol_avg   = sum(volumes[-6:-1]) / 5 if len(volumes) >= 6 else volumes[-1]
     vol_ratio = round(volumes[-1] / vol_avg, 2) if vol_avg > 0 else 1.0
 
+    # VWAP (全周期通用) [Fix-VWAPMultiTF 2026-12-14 苏摩111]
+    tp_vol_sum = sum((float(k[2])+float(k[3])+float(k[4]))/3 * float(k[5]) for k in klines)
+    vol_sum    = sum(float(k[5]) for k in klines)
+    vwap       = round(tp_vol_sum / vol_sum, 4) if vol_sum > 0 else closes[-1]
+
     # 最近3根蜡烛方向
     candles = []
     for k in klines[-3:]:
@@ -165,6 +171,7 @@ def _fetch_tf(sym: str, tf: str, limit: int) -> dict:
         'swing_hi':  swing_hi,
         'swing_lo':  swing_lo,
         'vol_ratio': vol_ratio,
+        'vwap':      vwap,       # [Fix-VWAPMultiTF 2026-12-14]
         'candles':   candles,
     }
 

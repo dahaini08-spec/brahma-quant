@@ -209,14 +209,28 @@ def run_all() -> dict:
                         # 兑底方案: 当前价格~last_sh区间
                         ssot['fvg_4h_lo'] = round(px_now, 2)
                         ssot['fvg_4h_hi'] = round(last_sh, 2)
-                    # 下方FVG(1H): 用最近BULL OB坐标
-                    if bull_obs:
-                        ssot['fvg_1h_lo'] = round(bull_obs[0]['lo'], 2)
-                        ssot['fvg_1h_hi'] = round(bull_obs[0]['hi'], 2)
-                    elif last_sl > 0 and last_sl < px_now:
-                        # 兑底方案: last_sl~当前价格
-                        ssot['fvg_1h_lo'] = round(last_sl, 2)
-                        ssot['fvg_1h_hi'] = round(px_now, 2)
+                    # [Fix-FVG1H 2026-12-14 苏摩111]
+                    # 根因: 1H无BULL_OB时fvg_1h=0.0
+                    # 修复: 多级fallback:
+                    #   ① BULL_OB精确坐标
+                    #   ② 1H BEAR_OB上方区间(阻力位)
+                    #   ③ 1H last_sl~last_sh结构区间
+                    ob_list_1h = analyze_ob_volume(sym, '1h', 40)
+                    bull_obs_1h = [o for o in ob_list_1h if o['type']=='BULL_OB' and o['strength']>0.3]
+                    bear_obs_1h = [o for o in ob_list_1h if o['type']=='BEAR_OB' and o['strength']>0.3]
+                    r1h_local = analyze_structure(sym, '1h', 60)
+                    last_sh_1h = float(r1h_local.get('last_sh', 0))
+                    last_sl_1h = float(r1h_local.get('last_sl', 0))
+                    if bull_obs_1h:
+                        ssot['fvg_1h_lo'] = round(bull_obs_1h[0]['lo'], 2)
+                        ssot['fvg_1h_hi'] = round(bull_obs_1h[0]['hi'], 2)
+                    elif bear_obs_1h:
+                        # 1H BEAR_OB区间=上方阻力FVG
+                        ssot['fvg_1h_lo'] = round(bear_obs_1h[0]['lo'], 2)
+                        ssot['fvg_1h_hi'] = round(bear_obs_1h[0]['hi'], 2)
+                    elif last_sh_1h > 0 and last_sl_1h > 0:
+                        ssot['fvg_1h_lo'] = round(last_sl_1h, 2)
+                        ssot['fvg_1h_hi'] = round(last_sh_1h, 2)
                 except Exception as _e_ob:
                     pass  # OB计算失败不阻断主流程
                 write_ssot(sym, ssot, source='smc_structure')
