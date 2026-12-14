@@ -18,6 +18,7 @@ cd $BASE
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 python3 scripts/brahma_regime_live.py >> $LOG 2>&1
 python3 scripts/brahma_core_data.py >> $LOG 2>&1
+python3 scripts/brahma_cycle_data.py >> $LOG 2>&1
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # STEP 2 · 数据权威性补全（清算地图+订单簿+鲸鱼）
