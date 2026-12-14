@@ -18,6 +18,9 @@
 set -e
 LOG=/tmp/brahma_runner.log
 BASE=/root/.openclaw/workspace/trading-system
+
+# [Fix-CriticEnv 2026-12-14 苏摩111] 加载.env，Critic/LLM需要OR key
+[ -f "$BASE/.env" ] && set -a && source "$BASE/.env" && set +a || true
 JARVIS_TO="73295708:thread:01a1ed80-5524-7065-b797-de90aba136ab"
 
 echo "[event_runner] $(date -u '+%H:%M:%S') start 7-step" >> $LOG
