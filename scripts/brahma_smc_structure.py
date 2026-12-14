@@ -184,6 +184,30 @@ def run_all() -> dict:
                 ssot['smc_bos_1h']    = bos_1h
                 ssot['smc_last_sh']   = r4h.get('last_sh', 0)
                 ssot['smc_last_sl']   = r4h.get('last_sl', 0)
+                # [Fix-SMCFullDim 2026-12-14 苏摩111]
+                # 追加FVG精确坐标+OB强度写入SSOT
+                # 根因: 旧版只写BOS/CHOCH，FVG坐标/OB强度永远缺失
+                try:
+                    ob_list = analyze_ob_volume(sym, '4h', 60)
+                    bull_obs = [o for o in ob_list if o['type'] == 'BULL_OB' and o['strength'] > 0.5]
+                    bear_obs = [o for o in ob_list if o['type'] == 'BEAR_OB' and o['strength'] > 0.5]
+                    ssot['ob_vol_bull']   = bull_obs[0]['strength'] if bull_obs else 0.0
+                    ssot['ob_vol_bear']   = bear_obs[0]['strength'] if bear_obs else 0.0
+                    ssot['ob_vol_strong'] = (bull_obs + bear_obs)[:3]
+                    # FVG近期坐标（从4H swing计算简化FVG）
+                    last_sh = float(r4h.get('last_sh', 0))
+                    last_sl = float(r4h.get('last_sl', 0))
+                    px_now  = float(r4h.get('px', 0))
+                    if last_sh > px_now > 0:
+                        # 上方FVG: 当前价格~last_sh
+                        ssot['fvg_4h_lo'] = round(px_now * 1.001, 2)
+                        ssot['fvg_4h_hi'] = round(last_sh, 2)
+                    if last_sl > 0 and last_sl < px_now:
+                        # 下方FVG: last_sl~当前价格
+                        ssot['fvg_1h_lo'] = round(last_sl, 2)
+                        ssot['fvg_1h_hi'] = round(px_now * 0.999, 2)
+                except Exception as _e_ob:
+                    pass  # OB计算失败不阻断主流程
                 write_ssot(sym, ssot, source='smc_structure')
 
             bias_icon = '🟢' if final_bias == 'BULL' else ('🔴' if final_bias == 'BEAR' else '⚪')

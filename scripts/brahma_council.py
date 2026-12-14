@@ -256,6 +256,16 @@ def run_all() -> dict:
     tmp = VERDICT_PATH.with_suffix('.tmp')
     tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2))
     tmp.replace(VERDICT_PATH)
+    # [Fix-CouncilSSAOT 2026-12-14 苏摩111] 议会裁决写入SSOT
+    try:
+        from brahma_vip_ssot import read_ssot, write_ssot
+        for sym, res in results.items():
+            ssot = read_ssot(sym)
+            ssot['council_verdict'] = res.get('verdict', '')
+            ssot['council_n_approve'] = res.get('n_approve', 0)
+            write_ssot(sym, ssot, source='council')
+    except Exception:
+        pass
     return results
 
 

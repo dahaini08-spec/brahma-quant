@@ -330,6 +330,25 @@ def render_vip(d: dict) -> str:
                         if vwap1h:
                             extra_dims += f' VWAP={vwap1h:,.{fmt_px}f}'
                         extra_dims += '\n'
+                    # [Fix-FullDimRenderer2 2026-12-14 苏摩111] liq_nearest/FVG/HAR
+                    liq_up_px = float(_s.get('liq_nearest_up', 0) or 0)
+                    liq_dn_px = float(_s.get('liq_nearest_dn', 0) or 0)
+                    px_ref    = float(_s.get('price', 1) or 1)
+                    if liq_up_px and liq_dn_px and px_ref > 0:
+                        up_pct = (liq_up_px - px_ref) / px_ref * 100
+                        dn_pct = (liq_dn_px - px_ref) / px_ref * 100
+                        extra_dims += f'  最近清算: ↑${liq_up_px:,.{fmt_px}f}({up_pct:+.1f}%) ↓${liq_dn_px:,.{fmt_px}f}({dn_pct:+.1f}%)\n'
+                    fvg_1h_lo_v = float(_s.get('fvg_1h_lo', 0) or 0)
+                    fvg_4h_lo_v = float(_s.get('fvg_4h_lo', 0) or 0)
+                    fvg_1h_hi_v = float(_s.get('fvg_1h_hi', 0) or 0)
+                    fvg_4h_hi_v = float(_s.get('fvg_4h_hi', 0) or 0)
+                    if fvg_1h_lo_v and fvg_1h_hi_v:
+                        extra_dims += f'  FVG 1H: ${fvg_1h_lo_v:,.{fmt_px}f}~${fvg_1h_hi_v:,.{fmt_px}f}\n'
+                    if fvg_4h_lo_v and fvg_4h_hi_v:
+                        extra_dims += f'  FVG 4H: ${fvg_4h_lo_v:,.{fmt_px}f}~${fvg_4h_hi_v:,.{fmt_px}f}\n'
+                    har_rv_v = float(_s.get('har_rv', 0) or 0)
+                    if har_rv_v and hurst_v:
+                        extra_dims = extra_dims.replace(f'  Hurst={hurst_v:.3f}\n', f'  Hurst={hurst_v:.3f} HAR-RV={har_rv_v:.4f}\n')
                     if str(critic_sc) != 'N/A':
                         critic_ok = '✅' if int(critic_sc or 10) <= 6 else '⚠️'
                         extra_dims += f'  Critic={critic_sc}/10 {critic_ok}\n'
