@@ -132,3 +132,82 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def run_viral_check():
+    """
+    P2 爆款触发器：检查白名单涨跌 > ±3% 的标的，自动生成爆款钩子帖
+    建议cron: 每2小时检查一次（美股交易时段内）
+    [梵天400全局保障 2026-12-14 苏摩111]
+    """
+    from stock_post_generator import gen_viral_hook
+    from stock_publisher import publish_post, get_today_summary
+    from stock_data_fetcher import get_all_whitelist
+    import time
+
+    stocks = get_all_whitelist()
+    hot    = [s for s in stocks if abs(s["chg_pct"]) >= 3.0]
+
+    if not hot:
+        print(f"[viral_check] 无异动标的（阈值±3%），跳过")
+        return
+
+    # 取涨跌幅最大的一只
+    hot.sort(key=lambda x: abs(x["chg_pct"]), reverse=True)
+    target = hot[0]
+    slot_key = f"viral_{target['symbol']}_{int(time.time())}"
+
+    print(f"[viral_check] 发现异动: {target['symbol']} {target['chg_pct']:+.2f}%，生成爆款帖...")
+    result = gen_viral_hook(target["symbol"])
+    icon   = "✅" if result["passed"] else f"❌ {result['reason']}"
+    print(f"  五道闸: {icon}")
+
+    if result["passed"]:
+        pub = publish_post(
+            content=result["content"],
+            slot_key=slot_key,
+            post_type="viral",
+            gate_passed=True,
+            gate_reason="",
+        )
+        print(f"  发布: {'✅' if pub['success'] else '⚠️'} {pub['status']} id={pub.get('post_id','-')}")
+    print(f"  {get_today_summary()}")
+
+
+def run_weekly_recap():
+    """
+    周复盘帖（周五收盘后触发）
+    [梵天400全局保障 2026-12-14 苏摩111]
+    """
+    from stock_post_generator import gen_weekly_recap
+    from stock_publisher import publish_post
+    from datetime import datetime, timezone
+
+    now = datetime.now(timezone.utc)
+    if now.weekday() != 4:  # 非周五
+        print("[weekly_recap] 非周五，跳过")
+        return
+
+    result = gen_weekly_recap()
+    slot_key = f"weekly_recap_{now.strftime('%Y%m%d')}"
+    print(f"[weekly_recap] 生成... 五道闸: {'✅' if result['passed'] else '❌'}")
+
+    if result["passed"]:
+        pub = publish_post(
+            content=result["content"],
+            slot_key=slot_key,
+            post_type="weekly_recap",
+            gate_passed=True,
+            gate_reason="",
+        )
+        print(f"  发布: {'✅' if pub['success'] else '⚠️'} {pub.get('status')} id={pub.get('post_id','-')}")
+
+
+# ── 命令行扩展 ──
+if __name__ == "__main__":
+    import sys as _sys
+    _args = _sys.argv[1:]
+    if "--viral-check" in _args:
+        run_viral_check()
+    elif "--weekly-recap" in _args:
+        run_weekly_recap()

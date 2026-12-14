@@ -604,3 +604,151 @@ if __name__ == "__main__":
     print(f"\n[合规拦截测试] {'✅ 正确拦截' if not passed else '❌ 未拦截'}: {reason}")
 
     print(f"\n常青帖总数: {len(EVERGREEN_POOL)} 条 ({'✅ ≥24' if len(EVERGREEN_POOL) >= 24 else '❌ 不足24'})")
+
+
+# ═══════════════════════════════════════════════
+# P2 KOL质量升级 — 热点追踪帖 + 爆款结构
+# [梵天400全局保障 2026-12-14 苏摩111]
+# ═══════════════════════════════════════════════
+
+def gen_viral_hook(ticker: str) -> dict:
+    """
+    爆款钩子帖：热度最高标的 × 强观点 × 互动CTA
+    触发条件：当日涨跌幅 > ±3%，自动升级为爆款模板
+    """
+    t = get_ticker(ticker)
+    fetched_at = t["fetched_at"]
+    price  = t["price"]
+    chg    = t["chg_pct"]
+    vol    = t["vol_usd"]
+
+    direction   = "暴涨" if chg > 3 else ("暴跌" if chg < -3 else "异动")
+    emoji_dir   = "🚀" if chg > 0 else "🔻"
+    action_word = "做多还是做空" if abs(chg) < 5 else ("追多还是等回调" if chg > 0 else "抄底还是继续空")
+
+    # 爆款结构：冲击力开场 → 核心逻辑 → 价位判断 → 二选一互动
+    VIRAL_TEMPLATES = {
+        "NVDA": f"""{emoji_dir} NVDA今天{direction}了{abs(chg):.1f}%，很多人慌了。
+
+我不慌，因为我知道它在哪里会停下来。
+
+━━━ AI芯片逻辑没变 ━━━
+数据中心扩张 → GPU需求 → NVDA订单
+这个链条一天没断，逻辑就一天成立。
+
+今天{direction}的真正原因：
+{'获利了结，不是趋势逆转。大资金在减仓，不是出逃。' if chg > 0 else '短线情绪砸盘，不是基本面恶化。真正的空头不会在这里建仓。'}
+
+━━━ 我的价位判断 ━━━
+现价约${price:,.0f}
+{'上方阻力：' + f'${price*1.03:.0f}~${price*1.05:.0f}' if chg < 0 else '支撑：' + f'${price*0.95:.0f}~${price*0.97:.0f}，破则减仓'}
+
+你现在怎么看NVDA？{action_word}？
+评论区告诉我。
+
+{ACCOUNT_SUFFIX}
+#NVDA #AI芯片""",
+
+        "TSLA": f"""{emoji_dir} TSLA{direction}{abs(chg):.1f}%，合约市场已经先走一步了。
+
+这就是做合约的优势——比持有股票早反应。
+
+━━━ 特斯拉现在在哪 ━━━
+合约现价：约${price:,.0f}
+今日振幅：{chg:+.1f}%
+成交额：${vol/1e6:.0f}M（{'活跃' if vol > 30e6 else '一般'}）
+
+━━━ 核心判断 ━━━
+{'TSLA强势背后是马斯克叙事 + FSD进展。这种上涨有情绪溢价，不能全信。' if chg > 0 else 'TSLA每次这样跌，往往是大资金洗盘。有基本面支撑的标的，跌是机会。'}
+
+你在TSLA上有仓位吗？{action_word}？
+
+{ACCOUNT_SUFFIX}
+#TSLA #合约交易""",
+
+        "MSTR": f"""{emoji_dir} MSTR{direction}{abs(chg):.1f}%。
+
+它跌，BTC一定也在跌。
+但它跌的幅度，永远比BTC更凶。
+
+━━━ MSTR = 杠杆BTC 铁律 ━━━
+持仓40万+枚BTC，股价 = BTC价格 × 情绪杠杆
+BTC跌10%，MSTR通常跌15%~25%
+BTC涨10%，MSTR通常涨20%~35%
+
+现价约${price:,.2f}
+{'这个位置，做多MSTR = 押注BTC反弹 × 杠杆放大。胜率取决于你对BTC的判断。' if chg < 0 else '这种上涨，要判断BTC是否还有空间。MSTR不会独立于BTC单独走强。'}
+
+{ACCOUNT_SUFFIX}
+#MSTR #BTC""",
+
+        "COIN": f"""{emoji_dir} COIN今天{direction}{abs(chg):.1f}%。
+
+加密市场的温度计发话了。
+
+━━━ COIN是什么信号 ━━━
+COIN涨 = 加密交易量上涨 = 市场活跃
+COIN跌 = 交易量萎缩 = 市场冷清
+
+今天{direction}，说明：
+{'加密市场情绪在回暖，散户开始活跃。这种信号通常领先BTC大涨1~3天。' if chg > 0 else '成交量在萎缩，市场进入观望。横盘比暴跌更难熬，坚持持仓的人会等到下一波。'}
+
+现价约${price:,.2f}
+
+{ACCOUNT_SUFFIX}
+#COIN #加密市场""",
+    }
+
+    template = VIRAL_TEMPLATES.get(ticker, f"""{emoji_dir} {ticker}{direction}{abs(chg):.1f}%
+
+现价约${price:,.2f} | 成交额${vol/1e6:.0f}M
+
+这种行情，你{action_word}？
+
+{ACCOUNT_SUFFIX}
+#{ticker}""")
+
+    passed, reason = gate_check(template, fetched_at, "data")
+    return {"content": template, "type": "viral", "passed": passed, "reason": reason, "fetched_at": fetched_at}
+
+
+def gen_weekly_recap() -> dict:
+    """
+    周复盘帖（周五触发）— KOL最有影响力的帖型
+    """
+    stocks = get_all_whitelist()
+    fetched_at = int(time.time())
+
+    gainers = sorted([s for s in stocks if s["chg_pct"] > 0], key=lambda x: -x["chg_pct"])
+    losers  = sorted([s for s in stocks if s["chg_pct"] < 0], key=lambda x: x["chg_pct"])
+    top     = gainers[0] if gainers else stocks[0]
+    worst   = losers[0]  if losers  else stocks[-1]
+
+    content = f"""本周美股合约复盘 | {datetime.now(timezone.utc).strftime('%m/%d')}
+
+我说对了几个，错了几个，错在哪——这才是有价值的内容。
+
+━━━ 本周白名单表现 ━━━
+涨幅王：{top['symbol']} {top['chg_pct']:+.1f}%
+跌幅王：{worst['symbol']} {worst['chg_pct']:+.1f}%
+整体：涨{len(gainers)}跌{len(losers)}，{'多头占优' if len(gainers) >= len(losers) else '空头占优'}
+
+━━━ 本周我的判断 ━━━
+✅ 判断正确：{top['symbol']} 维持看多逻辑，趋势延续
+⚠️ 需要复盘：{worst['symbol']} 下跌超出预期，需重新评估支撑位
+
+━━━ 下周关注点 ━━━
+① NVDA：AI叙事是否维持，OI变化方向
+② TSLA：马斯克消息面 + FSD进展
+③ MSTR：BTC方向决定一切
+
+做对了要知道为什么对，做错了更要知道为什么错。
+这就是交易和赌博的区别。
+
+关注我，每周五复盘，实盘实说。
+
+{ACCOUNT_SUFFIX}
+#周复盘 #美股合约"""
+
+    passed, reason = gate_check(content, fetched_at, "evergreen")
+    return {"content": content, "type": "weekly_recap", "passed": passed, "reason": reason, "fetched_at": fetched_at}

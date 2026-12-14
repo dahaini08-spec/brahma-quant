@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-14",
+  "daily_count": 2,
+  "slots": {
+    "eg_00:30": {
+      "status": "published",
+      "type": "evergreen",
+      "post_id": "398780109476075",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-14T12:00:25.224223+00:00"
+    },
+    "data_20:30": {
+      "status": "published",
+      "type": "data",
+      "post_id": "398780126869510",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-14T12:00:29.449286+00:00"
+    }
+  },
+  "fallback_pool": {
+    "used": [],
+    "available": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23
+    ]
+  }
+}
