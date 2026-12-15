@@ -353,6 +353,27 @@ def run_all() -> dict:
             px = d['price']
             dist_pct = abs(d['entry_lo'] - px) / px * 100
 
+            # [Fix-GapReset 2026-12-15 苏摩111]
+            # 根因: dist_pct>=5.0时跳过B/C层锁定，但state旧entry被smart_merge保留
+            #       导致入场区永远是4H前旧值 → gap门控永远触发(今日24次拦截根因)
+            # 修复: gap>5%时强制重算entry紧贴当前价，方向不变
+            if dist_pct >= 5.0:
+                _atr_reset = float(d.get('atr_1h', px * 0.008) or px * 0.008)
+                sig_reset = d.get('signal_dir', direction)
+                if sig_reset == 'SHORT':
+                    # SHORT: 入场区挂在当前价上方1~3%（贴近，等短反弹入场）
+                    d['entry_lo'] = round(px * 1.010, 1)
+                    d['entry_hi'] = round(px * 1.015, 1)
+                else:  # LONG
+                    # LONG: 入场区挂在当前价下方0~2%
+                    d['entry_hi'] = round(px * 0.998, 1)
+                    d['entry_lo'] = round(px * 0.998 - _atr_reset * 0.5, 1)
+                d['lock_src'] = f'GapReset(gap={dist_pct:.1f}%>5%)'
+                print(f'[signal_live] {sym} GapReset: gap={dist_pct:.1f}% entry重算 '
+                      f'${d["entry_lo"]:,.1f}~${d["entry_hi"]:,.1f}')
+                # 重置B层锁定
+                fc_sym['B_lock_until'] = 0; fc_sym['B_dir'] = ''
+
             # C层锁定逻辑 (entry在当前价<0.5%=C层)
             if dist_pct < 0.5:
                 px_drift_c = abs(px - c_px_locked) / c_px_locked * 100 if c_px_locked > 0 else 99
