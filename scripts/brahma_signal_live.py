@@ -268,14 +268,39 @@ def compute_signal(sym: str) -> dict:
             e_hi  = round(px * 1.025, 1)
             e_lo  = round(px * 1.020, 1)
         sl    = round(e_hi + max(atr1h * 1.5, e_hi * 0.02), 1)
-        # TP = 当前价 - 2×ATR4H（控制RR在合理范围）
-        tp_ref_s = liq_pool if (liq_pool > 0 and liq_pool < px * 0.97) else round(px - atr4h * 2.0, 1)
+        # [Fix-TPDirection 2026-12-15 苏摩111]
+        # TP必须在现价下方：优先liq_dn，其次px-1.5×ATR4H(控制RR在合理范围)
+        # 根因: liq_pool条件 liq_pool<px*0.97 当liq_pool接近现价时落到fallback
+        #        fallback用px-2×ATR4H可RR过高(>4)，改为1.5×ATR4H控制RR=1.5~2.5
+        _liq_dn_s = float(liq_pool) if (liq_pool and liq_pool > 0 and liq_pool < px * 0.97) else 0
+        if _liq_dn_s > 0:
+            tp_ref_s = _liq_dn_s
+        elif atr4h > 0:
+            # 用1.5×ATR4H控制TP，让RR落在1.5~2.5合理区间
+            _rr_target = 2.0
+            _risk = abs(sl - e_hi)
+            tp_ref_s = round(e_hi - _risk * _rr_target, 1)  # SHORT: TP=entry_hi-RR×risk
+            # 安全检查: TP必须在现价下方
+            if tp_ref_s >= px:
+                tp_ref_s = round(px - atr4h * 1.5, 1)
+        else:
+            tp_ref_s = round(px * 0.95, 1)
+        # 最终安全阶: TP必须在现价下方
+        if tp_ref_s >= px:
+            tp_ref_s = round(px * 0.95, 1)
         tp1   = round(tp_ref_s, 1)
         tp2   = round(tp_ref_s * 0.985, 1)
         tp3   = round(tp_ref_s * 0.970, 1)
 
     # RR + EV
-    rr = round(abs(tp1 - e_lo) / abs(e_lo - sl), 2) if abs(e_lo - sl) > 0 else 0
+    # [Fix-RRFormula 2026-12-15 苏摩111]
+    # 根因: SHORT/LONG用同一公式 abs(tp1-e_lo)/abs(e_lo-sl) → SHORT应用e_hi
+    if direction == 'SHORT':
+        _profit_s = abs(e_hi - tp1)  # 空: 从入场区上沿到TP
+        _risk_s   = abs(sl - e_hi)   # 空: 从入场区上沿到SL
+        rr = round(_profit_s / _risk_s, 2) if _risk_s > 0 else 0
+    else:
+        rr = round(abs(tp1 - e_lo) / abs(e_lo - sl), 2) if abs(e_lo - sl) > 0 else 0
     # [Fix-RR-Cap 2026-12-10 苏摩111] RR上限保护，超过3.0说明入场区或TP设置有问题
     if rr > 3.5:
         # 强制按RR=2.5反算TP
