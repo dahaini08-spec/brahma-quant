@@ -416,6 +416,27 @@ def run_all() -> dict:
             fc_state[sym.upper()] = fc_sym
 
             write_ssot(sym, d, source='signal_live')
+            # [Fix-QualityGate 2026-12-15 苏摩111]
+            # 加入入场前置质量门控标记：Hurst/EMA共振/Taker
+            # 不阻断主链，只标记quality_gate供 publisher参考
+            try:
+                from brahma_vip_ssot import read_ssot
+                s_full = read_ssot(sym)
+                hurst_val = float(s_full.get('hurst',0) or 0)
+                cd_full = s_full.get('cycle_data',{}) or {}
+                bull_ema = sum(1 for tf_name in ['1H','4H','1D','1W']
+                               if cd_full.get(tf_name,{}).get('ema_trend')=='bull')
+                t15=float(s_full.get('taker_15m',0) or 0)
+                t1h=float(s_full.get('taker_1h',0) or 0)
+                t4h=float(s_full.get('taker_4h',0) or 0)
+                taker_bull=sum(1 for t in [t15,t1h,t4h] if t>1.0)
+                gate_ok = hurst_val>0.6 and bull_ema>=2 and taker_bull>=1
+                gate_note = f'Hurst={hurst_val:.2f}({"ok" if hurst_val>0.6 else "随机游走"}),EMA={bull_ema}/4,Taker={taker_bull}/3'
+                from brahma_vip_ssot import write_ssot as _ws
+                _ws(sym, {'quality_gate': gate_ok, 'quality_note': gate_note}, source='signal_live')
+                print(f'[signal_live] {sym} quality_gate={"✅" if gate_ok else "⚠️"} {gate_note}')
+            except Exception as _qe:
+                pass  # quality_gate失败不阻断
             # [Fix-StateSync 2026-12-13 苏摩111]
             # signal_live只写SSOT，state文件永远批旧数据导致brahma_read_analysis读到过期内容
             # 修复: 将关键字段回写至state文件

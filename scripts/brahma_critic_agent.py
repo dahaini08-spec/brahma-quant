@@ -19,8 +19,10 @@ from pathlib import Path
 BASE = Path(__file__).parent.parent
 SSOT_PATH = BASE / 'data' / 'brahma_vip_ssot.json'
 
-# Critic阈值
-CRITIC_BLOCK_SCORE   = 6    # >6分=建议拦截
+# Critic阈值 [Fix-CriticBias 2026-12-15 苏摩111]
+# 根因: 旧阈值>6 + BEAR体制进snapshot → LLM系统性给8-9分 → 92%拦截
+# 修复: 阈值提升到>8 + snapshot去除体制标签
+CRITIC_BLOCK_SCORE   = 8    # >8分才拦截(原6→8，避免过度保守)
 CRITIC_EV_THRESHOLD  = 1.0  # EV<1.0%时Critic有否决权
 CRITIC_TIMEOUT_S     = 15   # LLM超时秒数
 CRITIC_MAX_TOKENS    = 300  # 输出最大token
@@ -33,13 +35,24 @@ def _build_snapshot(sym: str, ssot: dict) -> str:
         d = cd.get(label, {})
         return f"RSI={d.get('rsi','?')} Stoch={d.get('stoch','?')} MACD={d.get('macd_hist','?')} EMA={d.get('ema_trend','?')}"
 
+    # [Fix-CriticBias 2026-12-15 苏摩111]
+    # 根因: 体制标签(BEAR_EARLY)进snapshot → LLM偏空 → 92%拦截
+    # 修复: 去除体制标签 + 加入Hurst/Taker/EMA共振客观数据
+    hurst = float(ssot.get('hurst',0) or 0)
+    t15 = float(ssot.get('taker_15m',0) or 0)
+    t1h = float(ssot.get('taker_1h',0) or 0)
+    t4h = float(ssot.get('taker_4h',0) or 0)
+    bull_ema = sum(1 for tf_name in ['1H','4H','1D','1W']
+                   if (cd.get(tf_name,{}) or {}).get('ema_trend')=='bull')
     return f"""梵天{sym}策略快照:
 价格:   ${float(ssot.get('price',0)):,.2f}
 方向:   {ssot.get('signal_dir','?')}
 入场:   ${float(ssot.get('entry_lo',0)):,.2f}~${float(ssot.get('entry_hi',0)):,.2f}
 SL:     ${float(ssot.get('sl',0)):,.2f}
 EV:     {float(ssot.get('ev_pct',0)):+.3f}%  RR={float(ssot.get('rr',0)):.1f}
-体制:   {ssot.get('regime','')}
+Hurst:  {hurst:.3f}({'趋势有效' if hurst>0.6 else '随机游走警告'})
+EMA多头排列: {bull_ema}/4周期
+Taker: 15M={t15:.3f} 1H={t1h:.3f} 4H={t4h:.3f}
 SMC4H:  {ssot.get('smc_bias_4h','')} BOS={ssot.get('smc_bos_4h','')} CHOCH={ssot.get('smc_choch_4h','')}
 Toxic:  {float(ssot.get('toxic_score',0) or 0):.0f}
 鲸鱼:   {ssot.get('whale_signal','')} score={ssot.get('whale_score',0)}
@@ -59,12 +72,17 @@ def _build_critic_prompt(sym: str, snapshot: str) -> str:
 
 {snapshot}
 
-规则：
-1. 完全独立判断，不受任何乐观偏见影响
-2. 专注找空头/反向证据
-3. 若信号一致向好，给低分（1-3）
-4. 若存在矛盾信号，给中分（4-6）
-5. 若有明显空头主导，给高分（7-10）
+规则（严格执行）：
+1. 完全独立客观判断，不得受市场体制影响
+2. 展示是输入标签，不是拦截理由，不要因为BEAR体制就给高分
+3. 评分标准基于具体数据：
+   - RSI/Stoch/MACD技术面矛盾：给高分
+   - Hurst<0.6随机游走：给高分
+   - Taker三周期均<1.0：给高分
+   - EMA多头排列不足：给中高分
+   - 以上均原则向好：给低分(1-4)
+4. 特别警告：Hurst=0.5随机游走=最高风险 必须给高分
+5. SL已达1.5xATR且RR足够则不要仅以SL/RR为关心
 
 输出格式（严格遵守）：
 CRITIC_SCORE: X/10

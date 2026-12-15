@@ -83,7 +83,7 @@ python3 scripts/brahma_critic_agent.py BTC ETH >> $LOG 2>&1 || echo "[event_runn
 #   该文件只由brahma_manual_analysis.py写入
 #   event_runner未调用它 → 分析缓存永远是旧的
 # 修复: Step5中加入manual_analysis刷新(fast模式)
-python3 scripts/brahma_manual_analysis.py --fast BTC ETH >> $LOG 2>&1 || echo "[event_runner] manual_analysis跳过(非致命)" >> $LOG
+python3 scripts/brahma_manual_analysis.py --symbols BTC ETH >> $LOG 2>&1 || echo "[event_runner] manual_analysis跳过(非致命)" >> $LOG
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # STEP 6 · 发布决策（VIP卡片→推送）
