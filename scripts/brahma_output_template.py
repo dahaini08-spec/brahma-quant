@@ -208,6 +208,22 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
     d = 分析结果字典，包含所有维度数据
     输出顺序: 主力预判(第一) → D1~D10 → Step11 → VIP
     """
+    # [Fix-SSOTOverride 2026-12-15 苏摩111] SSOT强制覆盖sl/entry字段
+    # 根因: d从state文件构建，sl/entry可能是旧值或已被覆盖为错误值
+    # 修复: format_full_report入口从SSOT读取sl/entry/tp覆盖d，确保SL铁律
+    try:
+        import json as _jsot; from pathlib import Path as _Psot
+        _ssot_path = _Psot(__file__).parent.parent / 'data' / 'brahma_vip_ssot.json'
+        if _ssot_path.exists():
+            _ssot_all = _jsot.loads(_ssot_path.read_text())
+            _ssot_s = _ssot_all.get(sym.upper(), {})
+            for _k in ['sl','entry_lo','entry_hi','tp1','rr','ev_pct','signal_dir','quality_gate','quality_note']:
+                _v = _ssot_s.get(_k)
+                if _v not in (None, '', 0, 0.0):
+                    d[_k] = _v
+            # 额外: 用tp1覆盖tp(两个字段并存)
+            if _ssot_s.get('tp1'): d['tp'] = _ssot_s['tp1']
+    except Exception: pass
     ts  = datetime.now(timezone.utc).strftime('%m/%d %H:%M UTC')
     # [2026-11-17 苏摩111] P0-B: 分析陈旧度（用d中的ts字段，非当前时间）
     import time as _t_age
