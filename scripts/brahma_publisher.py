@@ -64,6 +64,14 @@ def _should_push(sym: str, ssot: dict) -> tuple:
         if gap_pct > 2.0:
             return False, f'gap门控: gap={gap_pct:.1f}%>2.0% 静默不推(只更新SSOT)'
 
+    # [Fix-QualityGate 2026-12-15 苏摩111]
+    # 根因: quality_gate只写SSOT未在publisher读取 → 随机游走仍可推送
+    # 修复: quality_gate=False时拦截推送，显示具体缺失原因
+    q_gate = ssot.get('quality_gate', True)  # 默认True兼容旧数据
+    if q_gate is False:  # 明确是False才拦截（None/缺失=放行）
+        q_note = ssot.get('quality_note', 'quality_gate=False')
+        return False, f'quality_gate拦截: {q_note}'
+
     # [梅天400-P0 Critic Agent 2026-12-14 苏摩111]
     # 灵感: AlphaLab Phase2对抗式评估
     # 触发条件: gap已通过(进入区间)或gap小于2%
