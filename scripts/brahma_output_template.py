@@ -498,6 +498,9 @@ def format_full_report(sym: str, d: dict, live_px: float = 0.0) -> str:
             _tp_short = _liq_long_raw if (_liq_long_raw and _liq_long_raw < _p_now - _atr1h * 2) else round(_p_now * 0.95, 1)
             _tp_val = _tp_short
         else:  # LONG
+            # [Fix-SLDirection 2026-12-15 苏摩111]
+            # 根因: 旧代码无论方向都用 _p_now - ATR 计算SL
+            # 修复: 只在LONG分支的tp为空时才重算SL，且只用于LONG
             d['sl'] = round(_p_now - _atr1h * 1.5, 1)   # 多单SL在下方
             # LONG TP: 优先用liq_short，要求TP在入场价上方2×ATR，否则用5%目标
             _tp_long = _liq_short_raw if (_liq_short_raw and _liq_short_raw > _p_now + _atr1h * 2) else round(_p_now * 1.05, 1)
