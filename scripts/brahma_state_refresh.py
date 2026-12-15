@@ -1041,6 +1041,11 @@ def main():
                         _state_copy['entry_hi'] = round(_elo7 * 1.005, 4)
                     elif 'LONG' in _sig7:
                         _state_copy['entry_hi'] = round(_elo7 * 0.995, 4)
+                # [Fix-TPIronLaw-StateRefresh 2026-12-15 苏摩111]
+                # 根因: tp1兜底 entry_lo-risk×1.5 当SHORT入场区在现价上方时
+                #        tp1计算结果在现价上方 = TP方向错误 → 每次刷新重置错误TP
+                # 修复: 生成tp1后强制方向验证守卫
+                #        SHORT: tp1必须<现价; LONG: tp1必须>现价
                 if not _state_copy.get('tp1') and _state_copy.get('sl') and _state_copy.get('entry_lo') and _px7:
                     _elo7 = float(_state_copy.get('entry_lo') or _px7)
                     _sl7  = float(_state_copy.get('sl') or _px7)
@@ -1048,9 +1053,17 @@ def main():
                     _sig7  = str(_state_copy.get('signal_dir',''))
                     if _risk7 > 0:
                         if 'SHORT' in _sig7:
-                            _state_copy['tp1'] = round(_elo7 - _risk7 * 1.5, 4)
+                            _tp1_calc = round(_elo7 - _risk7 * 1.5, 4)
+                            # 方向铁律: SHORT tp1必须<现价
+                            if _tp1_calc >= _px7:
+                                _tp1_calc = round(_px7 * 0.95, 4)
+                            _state_copy['tp1'] = _tp1_calc
                         elif 'LONG' in _sig7:
-                            _state_copy['tp1'] = round(_elo7 + _risk7 * 1.5, 4)
+                            _tp1_calc = round(_elo7 + _risk7 * 1.5, 4)
+                            # 方向铁律: LONG tp1必须>现价
+                            if _tp1_calc <= _px7:
+                                _tp1_calc = round(_px7 * 1.05, 4)
+                            _state_copy['tp1'] = _tp1_calc
                 # ev_pct 兜底计算（最终守卫）
                 if not _state_copy.get('ev_pct') and _state_copy.get('tp1') and _state_copy.get('sl') and _state_copy.get('entry_hi'):
                     _ehi7 = float(_state_copy.get('entry_hi') or _px7)
