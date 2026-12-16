@@ -21,3 +21,6 @@ PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 
 # 信号队列清理: 每日01:30 UTC
 30 1 * * * root cd /root/.openclaw/workspace/trading-system && /usr/bin/env python3 scripts/signal_queue_manager.py >> logs/system_cron.log 2>&1
+
+# [P1-Watchdog 2026-12-16 苏摩111] supercronic双叉守护 每2分钟检测并自动拉起
+*/2 * * * * cd /root/.openclaw/workspace/trading-system && python3 scripts/brahma_watchdog_daemon.py >> logs/brahma_watchdog_daemon.log 2>&1
