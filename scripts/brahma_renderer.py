@@ -445,21 +445,27 @@ def render_vip(d: dict) -> str:
         _eql_hi_d  = float(_sv.get('eql_hi_dist', 0) or 0)
         if _eql_lo > 0 or _eql_hi > 0:
             _eql_parts = []
+            _px_eql = float(_sv.get('price', _px_v) or _px_v)
             if _eql_hi > 0:
+                _pos_hi = '上方' if _eql_hi > _px_eql else '下方'
                 sw_ic = '✅已猎杀' if _eql_hi_sw else '⬜未猎杀'
-                _eql_parts.append(f'EQH=${_eql_hi:,.{_fmt_v}f}({_eql_hi_d:+.1f}%){sw_ic}')
+                _eql_parts.append(f'EQH={_pos_hi}${_eql_hi:,.{_fmt_v}f}({_eql_hi_d:+.1f}%){sw_ic}')
             if _eql_lo > 0:
+                _pos_lo = '上方' if _eql_lo > _px_eql else '下方'
                 sw_ic = '✅已猎杀' if _eql_lo_sw else '⬜未猎杀'
-                _eql_parts.append(f'EQL=${_eql_lo:,.{_fmt_v}f}({_eql_lo_d:+.1f}%){sw_ic}')
-            # 信号权重调整逻辑
-            if _sig_v == 'SHORT' and _eql_lo > 0 and not _eql_lo_sw:
-                eql_verdict_lines = '\n📌 EQL: ' + ' | '.join(_eql_parts) + ' → EQL未扫 SHORT信号有效'
-            elif _sig_v == 'SHORT' and _eql_lo_sw:
-                eql_verdict_lines = '\n⚠️ EQL: ' + ' | '.join(_eql_parts) + ' → 下方EQL已扫 SHORT信号降权'
+                _eql_parts.append(f'EQL={_pos_lo}${_eql_lo:,.{_fmt_v}f}({_eql_lo_d:+.1f}%){sw_ic}')
+            # 信号权重调整逻辑(基于位置判断)
+            _eql_below_unswept = _eql_lo > 0 and _eql_lo < _px_eql and not _eql_lo_sw
+            _eql_above_swept   = _eql_lo > 0 and _eql_lo > _px_eql and _eql_lo_sw
+            if _sig_v == 'SHORT' and _eql_below_unswept:
+                eql_verdict_lines = '\n📌 EQL: ' + ' | '.join(_eql_parts) + ' → 下方EQL未扫=主力目标在下 SHORT有效'
+            elif _sig_v == 'SHORT' and _eql_above_swept:
+                eql_verdict_lines = '\n⚠️ EQL: ' + ' | '.join(_eql_parts) + ' → 价格跌穿上方EQL=多头已猎杀 SHORT降权'
+            elif _sig_v == 'LONG' and _eql_above_swept:
+                eql_verdict_lines = '\n📌 EQL: ' + ' | '.join(_eql_parts) + ' → 上方EQL已被猎杀=主力目标达成 底部确认'
             elif _sig_v == 'LONG' and _eql_hi > 0 and not _eql_hi_sw:
-                eql_verdict_lines = '\n📌 EQL: ' + ' | '.join(_eql_parts) + ' → EQH未扫 LONG信号有效'
-            elif _sig_v == 'LONG' and _eql_hi_sw:
-                eql_verdict_lines = '\n⚠️ EQL: ' + ' | '.join(_eql_parts) + ' → 上方EQH已扫 LONG信号降权'
+                _pos = '上方' if _eql_hi > _px_eql else '下方'
+                eql_verdict_lines = '\n📌 EQL: ' + ' | '.join(_eql_parts) + f' → EQH{_pos}未扫 LONG信号有效'
             else:
                 eql_verdict_lines = '\n📌 EQL: ' + ' | '.join(_eql_parts)
 
