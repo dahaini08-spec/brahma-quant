@@ -2120,6 +2120,14 @@ def main():
 
     # [Fix D0+D6+D8] macro_lsr注入已移至GEX注入完成后（见_inject_macro_lsr调用）
 
+    # [P1-FVG全周期 2026-12-16 苏摩111] FVG 5M/15M/1H/4H/1D全周期坐标注入
+    # 根因: state只有fvg_magnet 缺少5M/15M/1D FVG精确坐标 → 分析报告盲区
+    # 修复: 每次state_refresh计算并写入全周期FVG lo/hi
+    try:
+        _inject_fvg_fullperiod_to_state()
+    except Exception as _fvge:
+        print(f'[state_refresh] fvg_fullperiod inject err: {_fvge}')
+
     # [Fix-Order 2026-11-30 苏摩111] rt_inject已移至GEX+macro_lsr之后执行
     # 根因：在此调用会被后续macro_lsr写state覆盖 → 移至最末位
 
@@ -3531,3 +3539,79 @@ def _write_light_state():
 if __name__ == '__main__':
     _write_light_state()
     main()
+
+def _inject_fvg_fullperiod_to_state():
+    """
+    [P1-FVG全周期 2026-12-16 苏摩111]
+    计算BTC/ETH各时间周期(5M/15M/1H/4H/1D)的FVG精确坐标
+    写入brahma_state_*.json + brahma_vip_ssot.json
+    接入位置: main() → _inject_fvg_fullperiod_to_state()
+    """
+    import json as _j, urllib.request as _ur, time as _t
+    from pathlib import Path as _P
+    _base = _P(__file__).parent.parent
+
+    def _get_klines(sym, interval, limit=150):
+        url = f'https://fapi.binance.com/fapi/v1/klines?symbol={sym}USDT&interval={interval}&limit={limit}'
+        data = _j.loads(_ur.urlopen(url, timeout=8).read())
+        return [(float(r[1]),float(r[2]),float(r[3]),float(r[4])) for r in data]  # o,h,l,c
+
+    def _find_fvg(klines, px):
+        """找最近未填补的BEAR FVG(上方阻力)和BULL FVG(下方支撑)"""
+        bear_fvgs = []; bull_fvgs = []
+        for i in range(1, len(klines)-1):
+            ph,pl = klines[i-1][1],klines[i-1][2]
+            nh,nl = klines[i+1][1],klines[i+1][2]
+            # Bear FVG: prev_low > next_high
+            if pl > nh and pl > nh * 1.0001:
+                bear_fvgs.append((nh, pl))
+            # Bull FVG: prev_high < next_low
+            if ph < nl and ph < nl * 0.9999:
+                bull_fvgs.append((ph, nl))
+        # 最近上方BEAR FVG
+        above = [(lo,hi) for lo,hi in bear_fvgs if lo > px]
+        below = [(lo,hi) for lo,hi in bull_fvgs if hi < px]
+        bear_near = min(above, key=lambda x:x[0]) if above else (0.0, 0.0)
+        bull_near = max(below, key=lambda x:x[1]) if below else (0.0, 0.0)
+        return bear_near, bull_near
+
+    TF_MAP = [('5m','5m'), ('15m','15m'), ('1h','1h'), ('4h','4h'), ('1d','1d')]
+
+    for sym in ['BTC','ETH']:
+        try:
+            px_data = _j.loads(_ur.urlopen(
+                f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={sym}USDT', timeout=5).read())
+            px = float(px_data['price'])
+            state_f = _base / 'data' / f'brahma_state_{sym.lower()}.json'
+            if not state_f.exists(): continue
+            state = _j.loads(state_f.read_text())
+            updates = {}
+            for interval, key_prefix in TF_MAP:
+                try:
+                    klines = _get_klines(sym, interval, 150)
+                    bear_fvg, bull_fvg = _find_fvg(klines, px)
+                    updates[f'fvg_{key_prefix}_lo'] = round(bear_fvg[0], 2)
+                    updates[f'fvg_{key_prefix}_hi'] = round(bear_fvg[1], 2)
+                    if bull_fvg[0] > 0:
+                        updates[f'fvg_{key_prefix}_bull_lo'] = round(bull_fvg[0], 2)
+                        updates[f'fvg_{key_prefix}_bull_hi'] = round(bull_fvg[1], 2)
+                except Exception:
+                    pass
+            # OI squeeze标记
+            oi15 = float(state.get('oi_15m_chg', 0) or 0)
+            oi1h = float(state.get('oi_1h_chg', 0) or 0)
+            oi4h = float(state.get('oi_4h_chg', 0) or 0)
+            updates['oi_squeeze'] = 'SQUEEZE' if (abs(oi15)<0.05 and abs(oi1h)<0.05) else 'NORMAL'
+            state.update(updates)
+            state_f.write_text(_j.dumps(state, ensure_ascii=False))
+            # 同步SSOT
+            ssot_f = _base / 'data' / 'brahma_vip_ssot.json'
+            if ssot_f.exists():
+                ssot = _j.loads(ssot_f.read_text())
+                sym_data = ssot.get(sym, {})
+                sym_data.update(updates)
+                ssot[sym] = sym_data
+                ssot_f.write_text(_j.dumps(ssot, ensure_ascii=False))
+        except Exception as _e:
+            print(f'[fvg_fullperiod] {sym} err: {_e}')
+    print(f'[fvg_fullperiod] 完成 BTC+ETH 5M/15M/1H/4H/1D FVG注入')
