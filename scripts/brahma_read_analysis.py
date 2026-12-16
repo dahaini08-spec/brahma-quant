@@ -788,6 +788,68 @@ def mode_full(results: list, NOW: str):
         if not any(s8.get(k) for k in ['har_rv','hurst']):
             print(f"  Hurst={r['hurst']:.2f}  ATR 1H={fp(r['atr1h'],0)}  (来自state)")
 
+        # ── [P0-B 2026-12-16 苏摩111] 新SSOT52字段读取 ──
+        try:
+            from brahma_vip_ssot import read_ssot as _rss_ra
+            _sv_ra = _rss_ra(sym)
+            _fmt_ra = 0 if sym=='BTC' else 2
+            # S3扩展: EQL状态
+            _eql_lo_ra = float(_sv_ra.get('eql_lo',0) or 0)
+            _eql_hi_ra = float(_sv_ra.get('eql_hi',0) or 0)
+            _eql_lo_sw_ra = bool(_sv_ra.get('eql_lo_swept',False))
+            _eql_hi_sw_ra = bool(_sv_ra.get('eql_hi_swept',False))
+            if _eql_lo_ra > 0 or _eql_hi_ra > 0:
+                print(f"  EQL[SSOT] EQH={_eql_hi_ra:,.{_fmt_ra}f}({'✅已扫' if _eql_hi_sw_ra else '⬜未扫'}) | EQL={_eql_lo_ra:,.{_fmt_ra}f}({'✅已扫' if _eql_lo_sw_ra else '⬜未扫'})")
+            # S7扩展: OB短周期+1W FVG
+            _ob5m_bl = float(_sv_ra.get('ob_5m_bull_lo',0) or 0)
+            _ob5m_bh = float(_sv_ra.get('ob_5m_bull_hi',0) or 0)
+            _ob5m_el = float(_sv_ra.get('ob_5m_bear_lo',0) or 0)
+            _ob5m_eh = float(_sv_ra.get('ob_5m_bear_hi',0) or 0)
+            if _ob5m_bl: print(f"  OB5M BULL: ${_ob5m_bl:,.{_fmt_ra}f}~${_ob5m_bh:,.{_fmt_ra}f}")
+            if _ob5m_el: print(f"  OB5M BEAR: ${_ob5m_el:,.{_fmt_ra}f}~${_ob5m_eh:,.{_fmt_ra}f}")
+            _fvg1w_lo = float(_sv_ra.get('fvg_1w_lo',0) or 0)
+            _fvg1w_hi = float(_sv_ra.get('fvg_1w_hi',0) or 0)
+            if _fvg1w_lo: print(f"  FVG 1W {_sv_ra.get('fvg_1w_dir','?')}: ${_fvg1w_lo:,.{_fmt_ra}f}~${_fvg1w_hi:,.{_fmt_ra}f} age={_sv_ra.get('fvg_1w_age','?')}")
+            # S8扩展: Kappa/IV/HAR-RV
+            _kappa_ra = float(_sv_ra.get('kappa',0) or 0)
+            _iv_ra = float(_sv_ra.get('iv_pct',0) or 0)
+            _harv_lo_ra = float(_sv_ra.get('harv_lo',0) or 0)
+            _harv_hi_ra = float(_sv_ra.get('harv_hi',0) or 0)
+            if _kappa_ra: print(f"  κ={_kappa_ra:+.3f}({'PUT_DOM' if _kappa_ra>0.05 else 'CALL_DOM' if _kappa_ra<-0.05 else '中性'}) IV={_iv_ra:.0f}%")
+            if _harv_lo_ra: print(f"  HAR-RV预测: ${_harv_lo_ra:,.{_fmt_ra}f}~${_harv_hi_ra:,.{_fmt_ra}f}")
+            # S8扩展: MACD实时金叉/死叉
+            _mc1h = _sv_ra.get('macd_cross_1h','')
+            _mc4h = _sv_ra.get('macd_cross_4h','')
+            _mh1h = float(_sv_ra.get('macd_hist_1h',0) or 0)
+            _mh4h = float(_sv_ra.get('macd_hist_4h',0) or 0)
+            _mh1d = float(_sv_ra.get('macd_hist_1d',0) or 0)
+            if _mc1h or _mc4h:
+                print(f"  MACD实时: 1H={_mh1h:+.1f}({_mc1h}) 4H={_mh4h:+.1f}({_mc4h}) 1D={_mh1d:+.1f}")
+            # S9扩展: FR历史+恐贪
+            _fr8h = float(_sv_ra.get('fr_8h_avg',0) or 0)
+            _fr_tr = _sv_ra.get('fr_trend','')
+            _fear_ra = int(_sv_ra.get('fear_greed',50) or 50)
+            _fear_z = _sv_ra.get('fear_greed_zone','')
+            if _fr8h: print(f"  FR 8H均值={_fr8h*100:.4f}% 趋势={_fr_tr}")
+            if _fear_ra: print(f"  恐贪={_fear_ra} {_fear_z}")
+            # S15新增: 跨周期共振
+            _res_bull_ra = int(_sv_ra.get('resonance_bull',0) or 0)
+            _res_bear_ra = int(_sv_ra.get('resonance_bear',0) or 0)
+            _res_sig_ra = _sv_ra.get('resonance_signal','')
+            _res_sc_ra = float(_sv_ra.get('resonance_score',0) or 0)
+            if _res_sig_ra:
+                _res_det = _sv_ra.get('resonance_detail',{}) or {}
+                _det_str = '/'.join([_res_det.get(tf,{}).get('dir','?')[0].upper()
+                                     for tf in ['5M','15M','1H','4H','1D','1W'] if _res_det.get(tf)])
+                print(f"  共振[S15]: {_res_sig_ra}({_res_sc_ra:+.0f}) [{_det_str}] 多{_res_bull_ra}/空{_res_bear_ra}/6")
+            # OI squeeze
+            _oi_sq = _sv_ra.get('oi_squeeze','')
+            _oi_vel = float(_sv_ra.get('oi_velocity',0) or 0)
+            if _oi_sq and _oi_sq != 'NORMAL':
+                print(f"  OI状态: {_oi_sq} velocity={_oi_vel:+.3f}")
+        except Exception as _e_pob:
+            pass  # P0-B失败不阻断主链
+
         # S9 宏观
         s9 = steps.get('s9',{})
         print(f"\n▌ S9 宏观/资金费率")

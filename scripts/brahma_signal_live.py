@@ -219,6 +219,56 @@ def compute_signal(sym: str) -> dict:
     is_bottom_zone = (macro_bias == 'LONG')   # 1W<25+1D<38
     is_top_zone    = (macro_bias == 'SHORT')  # 1W>75+1D>65
 
+    # ════════════════════════════════════════════════
+    # [P0-A 2026-12-16 苏摩111] signal_live感知物理信号层
+    # 根因: signal_live只感知GEX，不感知EQL/鲸鱼/共振
+    # 修复: 读SSOT新字段，物理信号参与signal_dir最终裁决
+    # ════════════════════════════════════════════════
+    try:
+        from brahma_vip_ssot import read_ssot as _rss
+        _sv_sl = _rss(sym)
+        # EQL猎杀状态
+        _eql_lo_sw = bool(_sv_sl.get('eql_lo_swept', False))
+        _eql_hi_sw = bool(_sv_sl.get('eql_hi_swept', False))
+        # 鲸鱼信号
+        _whale_sl  = str(_sv_sl.get('whale_signal', '') or '')
+        # 跨周期共振
+        _res_bull_sl = int(_sv_sl.get('resonance_bull', 0) or 0)
+        _res_bear_sl = int(_sv_sl.get('resonance_bear', 0) or 0)
+        # 恐贪指数
+        _fear_sl   = int(_sv_sl.get('fear_greed', 50) or 50)
+        # 物理信号裁决
+        _phys_bull_sl = sum([
+            'BULL' in _whale_sl,
+            _eql_lo_sw,           # 下方EQL已猎杀=主力目标达成
+            _fear_sl <= 15,       # 极恐=历史底部
+        ])
+        _phys_bear_sl = sum([
+            'BEAR' in _whale_sl,
+            not _eql_lo_sw and direction == 'SHORT',  # EQL未扫=SHORT信号有效
+            _fear_sl >= 85,       # 极贪=历史顶部
+        ])
+        # 裁决规则
+        if direction == 'SHORT' and _eql_lo_sw and _phys_bull_sl >= 2:
+            # 下方EQL已扫+多项物理多头信号 → SHORT降权为WAIT
+            direction = 'WAIT'
+            print(f'[signal_live P0-A] {sym} SHORT→WAIT: EQL已扫+物理多{_phys_bull_sl}')
+        elif direction == 'SHORT' and 'BULL' in _whale_sl and _fear_sl <= 20:
+            # 鲸鱼翻多+极恐 → SHORT降权
+            direction = 'WAIT'
+            print(f'[signal_live P0-A] {sym} SHORT→WAIT: WHALE_BULL+恐贪={_fear_sl}')
+        elif direction == 'LONG' and _eql_hi_sw and _phys_bear_sl >= 2:
+            # 上方EQH已扫+多项物理空头信号 → LONG降权
+            direction = 'WAIT'
+            print(f'[signal_live P0-A] {sym} LONG→WAIT: EQH已扫+物理空{_phys_bear_sl}')
+        # 共振加权(弱化为建议，不强制覆盖)
+        elif direction == 'SHORT' and _res_bear_sl >= 5 and _phys_bull_sl == 0:
+            pass  # 技术共振STRONG_BEAR且无物理多头信号=SHORT有效，保持
+        elif direction == 'LONG' and _res_bull_sl >= 5 and _phys_bear_sl == 0:
+            pass  # 技术共振STRONG_BULL且无物理空头信号=LONG有效，保持
+    except Exception as _e_poa:
+        pass  # P0-A失败不阻断主链
+
     # entry / SL / TP
     # [Fix-EntryPrecision 2026-12-10 苏摩111]
     # 根因: entry_lo=swing_low取近10根4H低点偏低，RR虹高至5.38（正常应1.5~3.0）
