@@ -413,6 +413,29 @@ def render_vip(d: dict) -> str:
             if _harv_lo > 0 and _harv_hi > 0:
                 gex_verdict_lines += f'\n   HAR-RV区间: ${_harv_lo:,.{_fmt_v}f}~${_harv_hi:,.{_fmt_v}f}'
 
+        # ── 逆趋势抄底标注 (BEAR体制+LONG信号) ──
+        _regime_v = _sv.get('regime', '')
+        _sig_v2   = _sv.get('signal_dir', signal_dir)
+        _hurst_v2 = float(_sv.get('hurst', 0) or 0)
+        _bear_regime = any(x in str(_regime_v) for x in ['BEAR','CHOP'])
+        _bull_regime = any(x in str(_regime_v) for x in ['BULL','TREND_UP'])
+        if _sig_v2 == 'LONG' and _bear_regime:
+            _contra_note = '逆趋势抄底'
+            if _hurst_v2 >= 0.9:
+                gex_verdict_lines += (
+                    f'\n⚠️ 逆势警告: {_regime_v}+Hurst={_hurst_v2:.2f}'
+                    f' = 下跌趋势极强 此多单为逆趋势抄底'
+                    f'\n   铁律: 仓位≤5% | 触发条件加严(Taker>1.1+止跌K)'
+                )
+            else:
+                gex_verdict_lines += (
+                    f'\n⚠️ 逆势警告: {_regime_v} = 熊市体制做多 注意仓位控制'
+                )
+        elif _sig_v2 == 'SHORT' and _bull_regime:
+            gex_verdict_lines += (
+                f'\n⚠️ 逆势警告: {_regime_v} = 牛市体制做空 注意仓位控制'
+            )
+
         # ── EQL权重层 ──
         _eql_lo = float(_sv.get('eql_lo', 0) or 0)
         _eql_hi = float(_sv.get('eql_hi', 0) or 0)
