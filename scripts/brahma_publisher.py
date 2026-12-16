@@ -64,6 +64,21 @@ def _should_push(sym: str, ssot: dict) -> tuple:
         if gap_pct > 2.0:
             return False, f'gap门控: gap={gap_pct:.1f}%>2.0% 静默不推(只更新SSOT)'
 
+    # [P0-Publisher 2026-12-16 苏摩111] 物理信号感知层
+    # 根因: publisher不感知EQL/共振/鲸鱼 → 推送决策用旧逻辑
+    _eql_lo_sw_pub = bool(ssot.get('eql_lo_swept', False))
+    _whale_pub     = str(ssot.get('whale_signal', '') or '')
+    _res_bear_pub  = int(ssot.get('resonance_bear', 0) or 0)
+    _res_bull_pub  = int(ssot.get('resonance_bull', 0) or 0)
+    _fear_pub      = int(ssot.get('fear_greed', 50) or 50)
+    _sig_pub       = ssot.get('signal_dir','')
+    _res_sig_pub   = ssot.get('resonance_signal','')
+    # 推送前物理信号校验：SHORT信号但物理多头极强→降级为WAIT跳过
+    if _sig_pub == 'SHORT' and _eql_lo_sw_pub and 'BULL' in _whale_pub and _fear_pub <= 15:
+        return False, f'物理信号拦截: EQL已扫+WHALE_BULL+恐贪={_fear_pub} → SHORT降级WAIT不推'
+    # 附加共振信息到日志（不拦截，仅记录）
+    _pub_res_note = f'[共振:{_res_sig_pub} 多{_res_bull_pub}/空{_res_bear_pub}]' if _res_sig_pub else ''
+
     # [Fix-QualityGate 2026-12-15 苏摩111]
     # 根因: quality_gate只写SSOT未在publisher读取 → 随机游走仍可推送
     # 修复: quality_gate=False时拦截推送，显示具体缺失原因

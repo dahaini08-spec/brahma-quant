@@ -3683,4 +3683,33 @@ def _inject_eql_to_state():
                 ssot_f.write_text(_j.dumps(ssot, ensure_ascii=False))
         except Exception as _e:
             print(f'[eql_inject] {sym} err: {_e}')
+    # [P0-A同步 2026-12-16 苏摩111] SSOT物理信号字段→state同步
+    # 确保signal_live(读state)能感知新SSOT字段
+    _SYNC_FIELDS = [
+        'eql_lo_swept','eql_hi_swept','eql_lo','eql_hi','eql_lo_dist','eql_hi_dist',
+        'resonance_signal','resonance_score','resonance_bull','resonance_bear',
+        'kappa','kappa_signal','iv_pct','harv_lo','harv_hi',
+        'macd_hist_1h','macd_hist_4h','macd_cross_1h','macd_cross_4h',
+        'ob_5m_bear_lo','ob_5m_bear_hi','ob_5m_bull_lo','ob_5m_bull_hi',
+        'fvg_1w_lo','fvg_1w_hi','fvg_1w_dir',
+        'fr_8h_avg','fr_trend','fear_greed','fear_greed_zone',
+        'oi_squeeze','oi_velocity','bw_score',
+    ]
+    for _sym_s in ['BTC','ETH']:
+        try:
+            _ssot_f = _base / 'data' / 'brahma_vip_ssot.json'
+            _state_f = _base / 'data' / f'brahma_state_{_sym_s.lower()}.json'
+            if _ssot_f.exists() and _state_f.exists():
+                _ssot_data = _j.loads(_ssot_f.read_text()).get(_sym_s, {})
+                _state_data = _j.loads(_state_f.read_text())
+                _updated = 0
+                for _f in _SYNC_FIELDS:
+                    _v = _ssot_data.get(_f)
+                    if _v is not None:
+                        _state_data[_f] = _v
+                        _updated += 1
+                _state_f.write_text(_j.dumps(_state_data, ensure_ascii=False))
+                print(f'[ssot_state_sync] {_sym_s} 同步{_updated}字段')
+        except Exception as _se:
+            print(f'[ssot_state_sync] {_sym_s} err: {_se}')
     print('[eql_inject] EQL猎杀状态注入完成')
