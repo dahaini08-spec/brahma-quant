@@ -1115,6 +1115,110 @@ def mode_full(results: list, NOW: str):
         except Exception as _e_pob:
             pass  # P0-B失败不阻断主链
 
+        # ════════════════════════════════════════════════════
+        # [永久固化 2026-12-16 苏摩111] SSOT未接入字段全量接入
+        # 将SSOT中已有但S1-S16未读取的关键字段全部展示
+        # 接入: SMC结构/L2订单簿/OB成交量/跨交易所OI/FR历史
+        # ════════════════════════════════════════════════════
+        try:
+            from brahma_vip_ssot import read_ssot as _rss_new
+            _sn = _rss_new(sym)
+            _fn = 0 if sym == 'BTC' else 2
+            _px_n = float(_sn.get('price', 0) or 0)
+
+            # ── 补充S3: SMC结构 (BOS/CHOCH/Swing) ──────────
+            _bos_1h  = _sn.get('smc_bos_1h', '')
+            _choch_1h = _sn.get('smc_choch_1h', '')
+            _bias_1h = _sn.get('smc_bias_1h', '')
+            _bos_4h  = _sn.get('smc_bos_4h', '')
+            _choch_4h = _sn.get('smc_choch_4h', '')
+            _bias_4h = _sn.get('smc_bias_4h', '')
+            _sh = float(_sn.get('swing_high', 0) or 0)
+            _sl_n = float(_sn.get('swing_low', 0) or 0)
+            if _choch_1h or _choch_4h:
+                print(f"\n▌ S4-SMC 结构层(BOS/CHOCH/Swing)")
+                print(f"  1H: BOS={_bos_1h or 'NONE'} CHOCH={_choch_1h or 'NONE'} bias={_bias_1h}")
+                print(f"  4H: BOS={_bos_4h or 'NONE'} CHOCH={_choch_4h or 'NONE'} bias={_bias_4h}")
+                if _sh and _sl_n:
+                    _sh_dist = (_sh - _px_n) / _px_n * 100
+                    _sl_dist = (_sl_n - _px_n) / _px_n * 100
+                    print(f"  Swing: H=${_sh:,.{_fn}f}({_sh_dist:+.1f}%) L=${_sl_n:,.{_fn}f}({_sl_dist:+.1f}%)")
+                # 解读
+                if _choch_1h == 'BEAR_REVERSAL' and _choch_4h == 'BEAR_REVERSAL':
+                    print(f"  ⚔️ 1H+4H双周期CHOCH=BEAR → 熊市结构双确认，逆势做多需高SL保护")
+                elif _choch_1h == 'BULL_REVERSAL':
+                    print(f"  ⚔️ 1H CHOCH=BULL → 1H结构转多，关注4H确认")
+
+            # ── 补充S6: L2订单簿 OBI ────────────────────────
+            _l2_obi = float(_sn.get('l2_obi', 0) or 0)
+            _bid_w = float(_sn.get('l2_bid_wall', 0) or 0)
+            _ask_w = float(_sn.get('l2_ask_wall', 0) or 0)
+            _bid_q = float(_sn.get('l2_bid_wall_qty', 0) or 0)
+            _ask_q = float(_sn.get('l2_ask_wall_qty', 0) or 0)
+            _l2_sig = _sn.get('l2_ob_signal', '')
+            _l2_age = float(_sn.get('l2_age_min', 0) or 0)
+            if _bid_w or _ask_w:
+                print(f"\n▌ S6-L2 订单簿深度(OBI)")
+                _obi_desc = '🟢买盘主导' if _l2_obi > 10 else '🔴卖盘主导' if _l2_obi < -10 else '⚪均衡'
+                print(f"  OBI={_l2_obi:+.1f}({_obi_desc}) age={_l2_age:.0f}min")
+                if _bid_w:
+                    _bw_dist = (_bid_w - _px_n) / _px_n * 100
+                    print(f"  bid_wall=${_bid_w:,.{_fn}f}({_bw_dist:+.2f}%) qty={_bid_q:.1f}")
+                if _ask_w:
+                    _aw_dist = (_ask_w - _px_n) / _px_n * 100
+                    print(f"  ask_wall=${_ask_w:,.{_fn}f}({_aw_dist:+.2f}%) qty={_ask_q:.1f}")
+                if _bid_q > 0 and _ask_q > 0:
+                    _wall_ratio = _ask_q / _bid_q
+                    print(f"  ask/bid墙比={_wall_ratio:.2f}x {'🔴卖压更大' if _wall_ratio>1.5 else '🟢买盘更厚' if _wall_ratio<0.7 else '⚪均衡'}")
+                print(f"  L2信号={_l2_sig}")
+
+            # ── 补充S10: 成交量OB强度 ───────────────────────
+            _ob_vs = _sn.get('ob_vol_strong', []) or []
+            _ob_cnt = int(_sn.get('ob_vol_count', 0) or 0)
+            if _ob_vs and isinstance(_ob_vs, list) and len(_ob_vs) > 0:
+                print(f"\n▌ S10-OBvol 成交量OB强度")
+                print(f"  共{_ob_cnt}个有效OB")
+                for _ob in _ob_vs[:3]:
+                    if isinstance(_ob, dict):
+                        _ot = _ob.get('type','?'); _oint = _ob.get('interval','?')
+                        _olo = float(_ob.get('lo', 0)); _ohi = float(_ob.get('hi', 0))
+                        _ostr = float(_ob.get('strength', 0))
+                        _oq = _ob.get('quality','?')
+                        _odist = (_olo - _px_n) / _px_n * 100
+                        print(f"  {_ot}@{_oint} ${_olo:,.{_fn}f}~${_ohi:,.{_fn}f} str={_ostr:.2f} {_oq} ({_odist:+.1f}%)")
+
+            # ── 补充S17: FR历史序列 ──────────────────────────
+            _fr_now = float(_sn.get('fr_now', 0) or 0)
+            _fr_24h = float(_sn.get('fr_24h_avg', 0) or 0)
+            _fr_8h  = float(_sn.get('fr_8h_avg', 0) or 0)
+            _fr_tr2 = _sn.get('fr_trend', '')
+            _w_fr   = float(_sn.get('whale_fr_now', 0) or 0)
+            if _fr_now:
+                print(f"\n▌ S17-FR 资金费率历史序列")
+                print(f"  FR当前={_fr_now*100:.4f}% 8H均={_fr_8h*100:.4f}% 24H均={_fr_24h*100:.4f}% 趋势={_fr_tr2}")
+                if _w_fr:
+                    _fr_div = _w_fr - _fr_now
+                    print(f"  鲸鱼FR={_w_fr*100:.4f}% 分歧={_fr_div*100:+.4f}%{'🔴鲸鱼付更多多头费=看空' if _fr_div>0.0001 else ''}")
+
+            # ── 补充S18: 跨交易所OI ─────────────────────────
+            _mx_bybit = float(_sn.get('multiex_bybit_chg', 0) or 0)
+            _mx_bybit_oi = float(_sn.get('multiex_bybit_oi', 0) or 0)
+            _mx_cons = _sn.get('multiex_consensus', '')
+            if _mx_bybit_oi:
+                print(f"\n▌ S18-MultiEx 跨交易所OI")
+                _bybit_b = _mx_bybit_oi / 1e9
+                print(f"  Bybit OI=${_bybit_b:.2f}B 变化={_mx_bybit:+.2f}%")
+                print(f"  跨所共识={_mx_cons} {'🔴多头减仓共识' if _mx_cons=='UNWIND' else '🟢多头建仓共识' if _mx_cons=='BUILD' else ''}")
+                # Binance vs Bybit 一致性
+                _oi_1h = float(_sn.get('oi_1h_chg', 0) or 0)
+                if _oi_1h * _mx_bybit < 0:
+                    print(f"  ⚠️ Binance({_oi_1h:+.2f}%) vs Bybit({_mx_bybit:+.2f}%) 方向背离!")
+                elif _oi_1h * _mx_bybit > 0:
+                    print(f"  ✅ Binance({_oi_1h:+.2f}%) + Bybit({_mx_bybit:+.2f}%) 方向一致")
+
+        except Exception as _e_new:
+            print(f"[永久固化字段输出失败: {_e_new}]")
+
         # S9 宏观
         s9 = steps.get('s9',{})
         print(f"\n▌ S9 宏观/资金费率")
