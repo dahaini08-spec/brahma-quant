@@ -1072,8 +1072,18 @@ def main():
                     _reward7 = abs(_tp1_7 - _ehi7)
                     _risk7b  = abs(_sl7b  - _ehi7)
                     if _ehi7 > 0 and _risk7b > 0:
-                        # 实盘WR=0.52平均（CHOP_MID场景）
-                        _ev7 = round((_reward7 * 0.52 - _risk7b * 0.48) / _ehi7 * 100, 3)
+                        # [架构清理 2026-12-16 苏摩111] SSOT优先，避免独立EV计算产生冲突
+                        # 根因: state_refresh用WR=0.52, signal_live用实时WR矩阵, 导致EV不一致
+                        # 修复: 优先读SSOT的ev_pct作为权威值
+                        try:
+                            from brahma_vip_ssot import read_ssot as _rss_ev
+                            _ssot_ev = float(_rss_ev(_sym_key).get('ev_pct', 0) or 0)
+                            if _ssot_ev != 0:
+                                _ev7 = _ssot_ev  # SSOT权威值
+                            else:
+                                _ev7 = round((_reward7 * 0.52 - _risk7b * 0.48) / _ehi7 * 100, 3)
+                        except Exception:
+                            _ev7 = round((_reward7 * 0.52 - _risk7b * 0.48) / _ehi7 * 100, 3)
                         _state_copy['ev_pct'] = _ev7
             except Exception as _e7:
                 print(f'[state_refresh] WARN ⑦v5补全: {_e7}', file=sys.stderr)
