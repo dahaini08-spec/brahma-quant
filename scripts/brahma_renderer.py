@@ -363,6 +363,106 @@ def render_vip(d: dict) -> str:
     except Exception:
         pass  # P2块失败不阻断主输出
 
+    # ══════════════════════════════════════════════
+    # ══ [顶层全局系统化 2026-12-16 苏摩111] ══════
+    # ══ Step12: GEX裁决层 + EQL权重层 + 极值信号层 ══
+    # ══════════════════════════════════════════════
+    gex_verdict_lines = ''
+    eql_verdict_lines = ''
+    extreme_signal_lines = ''
+    try:
+        from brahma_vip_ssot import read_ssot as _rsv
+        _sv = _rsv(sym)
+        _px_v = float(_sv.get('price', p) or p)
+        _fmt_v = 0 if sym == 'BTC' else 2
+
+        # ── GEX裁决层 ──
+        _zf    = float(_sv.get('zero_flip', 0) or 0)
+        _e_lo_v= float(_sv.get('entry_lo', e_lo) or e_lo)
+        _e_hi_v= float(_sv.get('entry_hi', e_hi) or e_hi)
+        _sig_v = _sv.get('signal_dir', signal_dir)
+        _kappa = float(_sv.get('kappa', 0) or 0)
+        _iv    = float(_sv.get('iv_pct', 0) or 0)
+        _harv_lo= float(_sv.get('harv_lo', 0) or 0)
+        _harv_hi= float(_sv.get('harv_hi', 0) or 0)
+        if _zf > 0:
+            _in_neg_gamma = _px_v < _zf
+            _entry_below_flip = (_sig_v == 'SHORT' and _e_hi_v < _zf)
+            _entry_above_flip = (_sig_v == 'LONG'  and _e_lo_v > _zf)
+            # 入场区与FLIP点方向矛盾
+            if _entry_below_flip:
+                gex_verdict_lines = (
+                    f'\n⚠️ GEX裁决: 入场区${_e_hi_v:,.{_fmt_v}f}在FLIP点${_zf:,.{_fmt_v}f}下方'
+                    f'\n   = 正Gamma区做空 = 逆做市商 → 建议等FLIP止跌后做多'
+                )
+            elif _entry_above_flip:
+                gex_verdict_lines = (
+                    f'\n⚠️ GEX裁决: 入场区${_e_lo_v:,.{_fmt_v}f}在ZF点${_zf:,.{_fmt_v}f}上方'
+                    f'\n   = 负Gamma区做多 = 波动放大 → 注意止损'
+                )
+            elif _in_neg_gamma:
+                gex_verdict_lines = (
+                    f'\n📊 GEX: 负Gamma区({(_px_v-_zf)/_px_v*100:+.2f}%) ZF=${_zf:,.{_fmt_v}f}'
+                    f' | κ={_kappa:+.3f}({"PUT_DOM" if _kappa>0.05 else "CALL_DOM" if _kappa<-0.05 else "中性"})'
+                )
+            else:
+                gex_verdict_lines = (
+                    f'\n✅ GEX: 正Gamma区({(_px_v-_zf)/_px_v*100:+.2f}%) ZF=${_zf:,.{_fmt_v}f}'
+                    f' | κ={_kappa:+.3f}({"CALL_DOM" if _kappa<-0.05 else "PUT_DOM" if _kappa>0.05 else "中性"})'
+                )
+            if _harv_lo > 0 and _harv_hi > 0:
+                gex_verdict_lines += f'\n   HAR-RV区间: ${_harv_lo:,.{_fmt_v}f}~${_harv_hi:,.{_fmt_v}f}'
+
+        # ── EQL权重层 ──
+        _eql_lo = float(_sv.get('eql_lo', 0) or 0)
+        _eql_hi = float(_sv.get('eql_hi', 0) or 0)
+        _eql_lo_sw = bool(_sv.get('eql_lo_swept', False))
+        _eql_hi_sw = bool(_sv.get('eql_hi_swept', False))
+        _eql_lo_d  = float(_sv.get('eql_lo_dist', 0) or 0)
+        _eql_hi_d  = float(_sv.get('eql_hi_dist', 0) or 0)
+        if _eql_lo > 0 or _eql_hi > 0:
+            _eql_parts = []
+            if _eql_hi > 0:
+                sw_ic = '✅已猎杀' if _eql_hi_sw else '⬜未猎杀'
+                _eql_parts.append(f'EQH=${_eql_hi:,.{_fmt_v}f}({_eql_hi_d:+.1f}%){sw_ic}')
+            if _eql_lo > 0:
+                sw_ic = '✅已猎杀' if _eql_lo_sw else '⬜未猎杀'
+                _eql_parts.append(f'EQL=${_eql_lo:,.{_fmt_v}f}({_eql_lo_d:+.1f}%){sw_ic}')
+            # 信号权重调整逻辑
+            if _sig_v == 'SHORT' and _eql_lo > 0 and not _eql_lo_sw:
+                eql_verdict_lines = '\n📌 EQL: ' + ' | '.join(_eql_parts) + ' → EQL未扫 SHORT信号有效'
+            elif _sig_v == 'SHORT' and _eql_lo_sw:
+                eql_verdict_lines = '\n⚠️ EQL: ' + ' | '.join(_eql_parts) + ' → 下方EQL已扫 SHORT信号降权'
+            elif _sig_v == 'LONG' and _eql_hi > 0 and not _eql_hi_sw:
+                eql_verdict_lines = '\n📌 EQL: ' + ' | '.join(_eql_parts) + ' → EQH未扫 LONG信号有效'
+            elif _sig_v == 'LONG' and _eql_hi_sw:
+                eql_verdict_lines = '\n⚠️ EQL: ' + ' | '.join(_eql_parts) + ' → 上方EQH已扫 LONG信号降权'
+            else:
+                eql_verdict_lines = '\n📌 EQL: ' + ' | '.join(_eql_parts)
+
+        # ── 极值信号层 ──
+        _hurst  = float(_sv.get('hurst', 0) or 0)
+        _rsi_cd = _sv.get('cycle_data', {}) or {}
+        _rsi5m  = float((_rsi_cd.get('5M') or {}).get('rsi', 50) or 50)
+        _rsi15m = float((_rsi_cd.get('15M') or {}).get('rsi', 50) or 50)
+        _rsi1w  = float((_rsi_cd.get('1W') or {}).get('rsi', 50) or 50)
+        _fear_greed = int(_sv.get('fear_greed', 50) or 50)
+        _extreme_parts = []
+        if _hurst >= 0.95:
+            _extreme_parts.append(f'🌟Hurst={_hurst:.3f}极强趋势(历史极值)')
+        if _rsi15m <= 20:
+            _extreme_parts.append(f'🔴RSI15M={_rsi15m:.0f}历史极超卖')
+        if _rsi1w <= 20:
+            _extreme_parts.append(f'🔴RSI1W={_rsi1w:.0f}历史极底')
+        if _iv >= 90:
+            _extreme_parts.append(f'⚡IV={_iv:.0f}%大波动临近')
+        if _fear_greed <= 10:
+            _extreme_parts.append(f'😱恐贪={_fear_greed}极恐=历史底部区')
+        if _extreme_parts:
+            extreme_signal_lines = '\n🚨 极值信号: ' + ' | '.join(_extreme_parts)
+    except Exception:
+        pass  # 三层裁决失败不阻断输出
+
     return (
         f'🌿 姓赵不宣 | {sym} 今日布局\n'
         f'——— {sym} ${p:,.1f} ———\n'
@@ -370,6 +470,9 @@ def render_vip(d: dict) -> str:
         f'触发条件: {trigger}\n'
         f'止损 ${sl:,.1f}｜目标 {tp_str}\n'
         f'⚠️ RR={rr:.1f}｜EV={ev:+.3f}%{atr_note}'
+        f'{gex_verdict_lines}'
+        f'{eql_verdict_lines}'
+        f'{extreme_signal_lines}'
         f'{p2_block}'
         f'{threeline_block}\n\n'
         f'🌿 姓赵不宣 | 不是建议'
