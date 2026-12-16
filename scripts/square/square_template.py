@@ -451,12 +451,12 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
             if wall_s:
                 parts.append(f'上方止损墙${wall_s}是目标')
             if parts:
-                seg = f'{sym}：系统看多。' + '，'.join(parts) + '。'
+                seg = f'{sym}：今天偏多。' + '，'.join(parts) + '。'
             else:
                 _d = analysis_by_sym.get(sym, {})
                 _p = float(_d.get('liq_long',0) or _d.get('liq_pool',0) or 0)
-                seg = (f'{sym}：系统看多。🛡️ 等回踩${_p:,.0f}收阳确认再试多。'
-                       if _p > 0 else f'{sym}：系统看多。等回踩支撑收阳确认再试多。')
+                seg = (f'{sym}：今天偏多。🛡️ 等回踩${_p:,.0f}收阳确认再试多。'
+                       if _p > 0 else f'{sym}：今天偏多。等回踩支撑收阳确认再试多。')
         elif b in ('SHORT','LONG') and _force_wait:
             # 区间过窄→降级为WAIT表述，不给假价位
             _dir = '判空' if b=='SHORT' else '看多'
@@ -576,7 +576,7 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         f'BTC站稳关键均线——下一步我在等这个确认',
         f'多信号出来，但我的第一笔不是全仓，是试探性建仓',
         f'今天BTC有一个位置，突破了才是真多——还没到',
-        f'系统看多，但历史说：第一波反弹是给你出逃的',
+        f'今天偏多，但历史说：第一波反弹是给你出逃的',
         f'清算地图上方密集——多头拉升有燃料了{date_str}',
         f'ETH和BTC同时给多信号，这种共振不多见',
         f'空头今天损失最惨的策略：在这里继续死扛',
