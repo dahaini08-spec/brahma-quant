@@ -367,6 +367,16 @@ def compute_signal(sym: str) -> dict:
     wr = float(wr_data.get('wr', 0.45))
     ev_pct = round(wr * rr - (1 - wr), 3)
 
+    # [P0-SyncFix 2026-12-16 苏摩111] 物理信号改方向时同步entry/sl/tp
+    # 根因: P0-A改direction但entry/sl/tp还是旧方向值 → 铁律违反
+    try:
+        if direction != _orig_direction and direction == 'WAIT':
+            e_lo = e_hi = sl = tp1 = tp2 = tp3 = 0.0
+            rr = ev_pct = 0.0
+            print(f'[P0-SyncFix] {sym} {_orig_direction}→WAIT entry/sl/tp已清零')
+    except Exception:
+        pass
+
     result = {
         'sym':           sym,
         'signal_dir':    direction,
