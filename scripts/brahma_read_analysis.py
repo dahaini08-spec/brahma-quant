@@ -680,6 +680,73 @@ def mode_full(results: list, NOW: str):
         except Exception as _e_fa:
             pass  # SSOT注入失败不阻断主链
 
+        # ════════════════════════════════════════════
+        # [SSOT统一裁决 2026-12-16 苏摩111]
+        # 根因: signal_live/manual_analysis/state_refresh三套独立系统
+        #       同一时刻输出三套不同结论=系统不可信
+        # 根治: SSOT作为唯一最终裁决源头
+        #       无论缓存输出什么 最终结论以SSOT为准
+        # ════════════════════════════════════════════
+        try:
+            from brahma_vip_ssot import read_ssot as _rss_u
+            _sv_u = _rss_u(sym)
+            _px_u = float(_sv_u.get('price', 0) or 0)
+            _sig_u = _sv_u.get('signal_dir', 'WAIT')
+            _ev_u = float(_sv_u.get('ev_pct', 0) or 0)
+            _rr_u = float(_sv_u.get('rr', 0) or 0)
+            _elo_u = float(_sv_u.get('entry_lo', 0) or 0)
+            _ehi_u = float(_sv_u.get('entry_hi', 0) or 0)
+            _sl_u = float(_sv_u.get('sl', 0) or 0)
+            _tp_u = float(_sv_u.get('tp1', 0) or 0)
+            _regime_u = _sv_u.get('regime', '')
+            _hurst_u = float(_sv_u.get('hurst', 0) or 0)
+            _zf_u = float(_sv_u.get('zero_flip', 0) or 0)
+            _gap_u = abs(_px_u - _ehi_u) / _px_u * 100 if _px_u > 0 else 99
+            _qg_u = _sv_u.get('quality_gate')
+            _critic_u = _sv_u.get('critic_score', 0)
+            _fear_u = int(_sv_u.get('fear_greed', 50) or 50)
+            _whale_u = _sv_u.get('whale_signal', '')
+            _res_u = _sv_u.get('resonance_signal', '')
+            _fmt_u = 0 if sym == 'BTC' else 2
+            _sl_ok_u = (_sl_u > _ehi_u if _sig_u == 'SHORT' else _sl_u < _elo_u) if _elo_u > 0 else False
+            _tp_ok_u = (_tp_u < _px_u if _sig_u == 'SHORT' else _tp_u > _px_u) if _tp_u > 0 else False
+            _gex_u = '▲正Gamma' if _px_u > _zf_u else '▼负Gamma'
+            # 质量门豁免逻辑
+            _cd_u = _sv_u.get('cycle_data', {}) or {}
+            _rsi1w_u = float(_cd_u.get('1W', {}).get('rsi', 50) or 50)
+            _ema1w_u = _cd_u.get('1W', {}).get('ema_trend', '') == 'bull'
+            _t15_u = float(_sv_u.get('taker_15m', 0) or 0)
+            _t1h_u = float(_sv_u.get('taker_1h', 0) or 0)
+            _t4h_u = float(_sv_u.get('taker_4h', 0) or 0)
+            _tb_u = sum(1 for t in [_t15_u, _t1h_u, _t4h_u] if t > 1.0)
+            _bottom_u = _fear_u <= 20 or _rsi1w_u <= 32
+            _hurst_ok_u = _hurst_u > 0.6 or (_bottom_u and _hurst_u >= 0.95)
+            _exempt_u = _bottom_u and _ema1w_u and _tb_u >= 2 and _hurst_ok_u
+            _can_publish_u = (_qg_u is not False or _exempt_u) and _ev_u > 0
+
+            print(f"\n{'╔'+'═'*54+'╗'}")
+            print(f"║  SSOT唯一裁决 · {sym} ${_px_u:,.{_fmt_u}f}  ║")
+            print(f"{'╚'+'═'*54+'╝'}")
+            print(f"  体制={_regime_u} Hurst={_hurst_u:.3f} fear={_fear_u}")
+            print(f"  sig={_sig_u} gap={_gap_u:.1f}% RR={_rr_u:.2f} EV={_ev_u:+.3f}%")
+            print(f"  entry=${_elo_u:,.{_fmt_u}f}~${_ehi_u:,.{_fmt_u}f}")
+            print(f"  SL=${_sl_u:,.{_fmt_u}f}({'✅' if _sl_ok_u else '❌'}) TP=${_tp_u:,.{_fmt_u}f}({'✅' if _tp_ok_u else '❌'})")
+            print(f"  GEX:{_gex_u} ZF=${_zf_u:,.{_fmt_u}f}")
+            print(f"  质量门:{'✅豁免' if _exempt_u else '⚠️拦截'} Critic={_critic_u} 推送:{'✅可发' if _can_publish_u else '❌拦截'}")
+            print(f"  whale={_whale_u} 共振={_res_u}")
+            if _sig_u != 'WAIT' and _can_publish_u:
+                _dir_icon = '🟢' if _sig_u == 'LONG' else '🔴'
+                print(f"\n  {_dir_icon} 【最终策略】{_sig_u}")
+                print(f"  挂单区: ${_elo_u:,.{_fmt_u}f}~${_ehi_u:,.{_fmt_u}f}")
+                print(f"  SL: ${_sl_u:,.{_fmt_u}f}  TP: ${_tp_u:,.{_fmt_u}f}  RR={_rr_u:.2f}")
+            elif _ev_u <= 0:
+                print(f"\n  ⚠️ EV={_ev_u:+.3f}% 达摩院拦截 → 等待")
+            elif not _exempt_u and _qg_u is False:
+                print(f"\n  ⚠️ 质量门拦截(Hurst={_hurst_u:.2f}) → 等待结构确认")
+            print(f"  {'─'*50}")
+        except Exception as _e_u:
+            print(f"[SSOT统一裁决失败: {_e_u}]")
+
         # 优先输出full_report（完整文本，含D0~D12全维度）
         _fr_text = _fr_map.get(sym, '')
         if _fr_text and len(_fr_text) > 500:
