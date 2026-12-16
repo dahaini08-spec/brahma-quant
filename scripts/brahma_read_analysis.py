@@ -900,9 +900,11 @@ def mode_full(results: list, NOW: str):
             print(f"[16步骤主链失败: {_e16}]")
             import traceback; traceback.print_exc()
 
-        # 优先输出full_report（完整文本，含D0~D12全维度）
+        # [架构清理 2026-12-16 苏摩111] 彻底禁用缓存full_report输出
+        # 根因: manual_analysis缓存D0~D12与SSOT实时S1-S16并存=混乱
+        # 根治: 只走SSOT实时16步骤，缓存报告永远不输出
         _fr_text = _fr_map.get(sym, '')
-        if _fr_text and len(_fr_text) > 500:
+        if False and _fr_text and len(_fr_text) > 500:  # 永远跳过缓存输出
             # [Fix-FilterCache 2026-12-01 苏摩111] 过滤缓存旧格式中的限制性输出
             # auto_analysis_latest.json可能包含旧版「仓位系数」「🚫作废」「系统拒绝」
             _filter_patterns = [
@@ -957,7 +959,10 @@ def mode_full(results: list, NOW: str):
             # [Fix-NoDebugSummary 2026-12-01 苏摩111] print(f"   {_bai_reply.strip()[:300]}")
             # [Fix-NoDebugSummary 2026-12-01 苏摩111] except Exception as _bai_e:
             # [Fix-NoDebugSummary 2026-12-01 苏摩111] print(f"\n🤖 BAI Layer4: 调用失败({_bai_e.__class__.__n
-            # [Fix-NoDebugSummary 2026-12-01 苏摩111] continue  # 有full_report就跳过steps字典格式化
+            # [架构清理 2026-12-16 苏摩111] 移除缓存D0~D12输出，只保留SSOT实时16步骤
+            # 原continue被注释=导致缓存报告+SSOT报告双重输出=混乱根因
+            # 根治: 彻底禁用缓存full_report输出，SSOT唯一裁决块+S1-S16是唯一输出
+            pass  # 不输出缓存报告
 
         # S1
         s1 = steps.get('s1',{})
