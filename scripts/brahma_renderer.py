@@ -461,11 +461,31 @@ def render_vip(d: dict) -> str:
         if _extreme_parts:
             extreme_signal_lines = '\n🚨 极值信号: ' + ' | '.join(_extreme_parts)
 
-        # ── Step15 跨周期共振得分 ──
+        # ── Step15 跨周期共振得分 (描述已发生结构，非预判方向) ──
         _res_bull  = int(_sv.get('resonance_bull', 0) or 0)
         _res_bear  = int(_sv.get('resonance_bear', 0) or 0)
         _res_sig   = _sv.get('resonance_signal', '')
         _res_score = float(_sv.get('resonance_score', 0) or 0)
+        _whale_v   = _sv.get('whale_signal', '')
+        _eql_lo_sw = bool(_sv.get('eql_lo_swept', False))
+        _eql_hi_sw = bool(_sv.get('eql_hi_swept', False))
+        _fear_v    = int(_sv.get('fear_greed', 50) or 50)
+        _cvd_v     = float(_sv.get('cvd_1h', 0) or 0)
+        # 物理信号优先级裁决
+        _phys_bull = sum([
+            'BULL' in str(_whale_v),         # 鲸鱼偏多
+            _eql_lo_sw,                       # 下方EQL已猎杀=主力目标达成
+            _fear_v <= 15,                    # 极恐=历史底部
+            _cvd_v > 500,                     # CVD强买方
+        ])
+        _phys_bear = sum([
+            'BEAR' in str(_whale_v),
+            not _eql_lo_sw and _sv.get('signal_dir','') == 'SHORT',
+            _fear_v >= 85,
+            _cvd_v < -500,
+        ])
+        # 共振与物理信号的裁决关系
+        _conflict = (_res_bear >= 4 and _phys_bull >= 2) or (_res_bull >= 4 and _phys_bear >= 2)
         if _res_bull + _res_bear > 0:
             _res_ic = '🟢' if _res_bull > _res_bear else '🔴' if _res_bear > _res_bull else '⚪'
             _res_detail = '/'.join([
@@ -473,11 +493,16 @@ def render_vip(d: dict) -> str:
                 for tf in ['5M','15M','1H','4H','1D','1W']
                 if _sv.get('resonance_detail', {}).get(tf)
             ])
+            _res_note = '(滞后·描述已发生下跌)' if _res_bear >= 5 and _phys_bull >= 2 else                         '(滞后·描述已发生上涨)' if _res_bull >= 5 and _phys_bear >= 2 else ''
             extreme_signal_lines += (
-                f'\n📈 共振{_res_ic}: {_res_sig}({_res_score:+.0f}分)'
-                f' [{_res_detail}]'
-                f' | 多{_res_bull}/空{_res_bear}/6周期'
+                f'\n📊 技术共振{_res_ic}: {_res_sig}({_res_score:+.0f}){_res_note}'
+                f' [{_res_detail}] 多{_res_bull}/空{_res_bear}/6'
             )
+            if _conflict:
+                extreme_signal_lines += (
+                    f'\n⚡ 裁决: 物理信号({_phys_bull}多/{_phys_bear}空) > 技术共振'
+                    f' | 物理优先={"多头信号" if _phys_bull > _phys_bear else "空头信号"}'
+                )
         # ── MACD实时金叉/死叉 ──
         _mc1h = _sv.get('macd_cross_1h', '')
         _mc4h = _sv.get('macd_cross_4h', '')
