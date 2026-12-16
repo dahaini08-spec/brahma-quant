@@ -105,6 +105,8 @@ def main():
     parser.add_argument("--dry-run",          action="store_true", help="不实际发布，只预览内容")
     parser.add_argument("--status",           action="store_true", help="查看今日台账")
     parser.add_argument("--refresh-whitelist",action="store_true", help="刷新白名单（每天00:00UTC执行）")
+    parser.add_argument("--viral-check",      action="store_true", help="检查异动标的并发布爆款帖")
+    parser.add_argument("--weekly-recap",     action="store_true", help="周五收盘复盘帖")
     args = parser.parse_args()
 
     if args.status:
@@ -126,12 +128,16 @@ def main():
         result = run_slot(args.slot, dry_run=args.dry_run)
         sys.exit(0 if result.get("success") else 1)
 
+    if getattr(args, 'viral_check', False):
+        run_viral_check()
+        return
+
+    if getattr(args, 'weekly_recap', False):
+        run_weekly_recap()
+        return
+
     # 无参数：打印帮助
     parser.print_help()
-
-
-if __name__ == "__main__":
-    main()
 
 
 def run_viral_check():
@@ -203,11 +209,5 @@ def run_weekly_recap():
         print(f"  发布: {'✅' if pub['success'] else '⚠️'} {pub.get('status')} id={pub.get('post_id','-')}")
 
 
-# ── 命令行扩展 ──
 if __name__ == "__main__":
-    import sys as _sys
-    _args = _sys.argv[1:]
-    if "--viral-check" in _args:
-        run_viral_check()
-    elif "--weekly-recap" in _args:
-        run_weekly_recap()
+    main()

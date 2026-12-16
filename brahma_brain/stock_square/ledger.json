@@ -1,22 +1,190 @@
 {
-  "date": "2026-12-14",
-  "daily_count": 2,
+  "date": "2026-12-16",
+  "daily_count": 23,
   "slots": {
     "eg_00:30": {
       "status": "published",
       "type": "evergreen",
-      "post_id": "398780109476075",
+      "post_id": "399318274142633",
       "gate_result": "pass",
       "reason": "",
-      "updated_at": "2026-12-14T12:00:25.224223+00:00"
+      "updated_at": "2026-12-16T00:30:13.074713+00:00"
+    },
+    "data_01:00": {
+      "status": "published",
+      "type": "data",
+      "post_id": "399325629376313",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T01:00:08.770887+00:00"
+    },
+    "eg_02:00": {
+      "status": "published",
+      "type": "evergreen",
+      "post_id": "399340373102345",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T02:00:08.335931+00:00"
+    },
+    "eg_04:00": {
+      "status": "published",
+      "type": "evergreen",
+      "post_id": "399370167028811",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T04:01:22.237764+00:00"
+    },
+    "eg_06:00": {
+      "status": "published",
+      "type": "evergreen",
+      "post_id": "399399353267957",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T06:00:07.790694+00:00"
+    },
+    "eg_08:00": {
+      "status": "published",
+      "type": "evergreen",
+      "post_id": "399428846224623",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T08:00:08.217276+00:00"
+    },
+    "eg_10:00": {
+      "status": "published",
+      "type": "evergreen",
+      "post_id": "399458336520778",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T10:00:07.997032+00:00"
+    },
+    "eg_11:30": {
+      "status": "published",
+      "type": "evergreen",
+      "post_id": "399480472649211",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T11:30:12.324545+00:00"
+    },
+    "eg_12:00": {
+      "status": "published",
+      "type": "evergreen",
+      "post_id": "399487826297528",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T12:00:07.645105+00:00"
+    },
+    "data_13:00": {
+      "status": "published",
+      "type": "data",
+      "post_id": "399502573468000",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T13:00:08.015816+00:00"
+    },
+    "data_13:30": {
+      "status": "published",
+      "type": "data",
+      "post_id": "399509965911802",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T13:30:12.823065+00:00"
+    },
+    "data_14:00": {
+      "status": "published",
+      "type": "data",
+      "post_id": "399517320807961",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T14:00:08.449606+00:00"
+    },
+    "viral_AMD_1797429617": {
+      "status": "published",
+      "type": "viral",
+      "post_id": "399517362909620",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T14:00:18.716166+00:00"
+    },
+    "data_15:00": {
+      "status": "published",
+      "type": "data",
+      "post_id": "399532064921183",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T15:00:08.079267+00:00"
+    },
+    "data_16:00": {
+      "status": "published",
+      "type": "data",
+      "post_id": "399546811944171",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T16:00:08.436446+00:00"
+    },
+    "viral_MSTR_1797436818": {
+      "status": "published",
+      "type": "viral",
+      "post_id": "399546854526342",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T16:00:18.831442+00:00"
+    },
+    "data_18:00": {
+      "status": "published",
+      "type": "data",
+      "post_id": "399576301268817",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T18:00:07.972546+00:00"
+    },
+    "viral_MSTR_1797444018": {
+      "status": "published",
+      "type": "viral",
+      "post_id": "399576345564922",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T18:00:18.784897+00:00"
+    },
+    "data_19:30": {
+      "status": "published",
+      "type": "data",
+      "post_id": "399598419724129",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T19:30:07.977106+00:00"
+    },
+    "viral_AMD_1797451207": {
+      "status": "published",
+      "type": "viral",
+      "post_id": "399605795082662",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T20:00:08.617645+00:00"
     },
     "data_20:30": {
       "status": "published",
       "type": "data",
-      "post_id": "398780126869510",
+      "post_id": "399613167395744",
       "gate_result": "pass",
       "reason": "",
-      "updated_at": "2026-12-14T12:00:29.449286+00:00"
+      "updated_at": "2026-12-16T20:30:08.489177+00:00"
+    },
+    "data_21:30": {
+      "status": "published",
+      "type": "data",
+      "post_id": "399627912452445",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T21:30:08.363792+00:00"
+    },
+    "data_22:00": {
+      "status": "published",
+      "type": "data",
+      "post_id": "399635285595945",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T22:00:08.448167+00:00"
     }
   },
   "fallback_pool": {
