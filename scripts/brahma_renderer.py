@@ -460,6 +460,41 @@ def render_vip(d: dict) -> str:
             _extreme_parts.append(f'😱恐贪={_fear_greed}极恐=历史底部区')
         if _extreme_parts:
             extreme_signal_lines = '\n🚨 极值信号: ' + ' | '.join(_extreme_parts)
+
+        # ── Step15 跨周期共振得分 ──
+        _res_bull  = int(_sv.get('resonance_bull', 0) or 0)
+        _res_bear  = int(_sv.get('resonance_bear', 0) or 0)
+        _res_sig   = _sv.get('resonance_signal', '')
+        _res_score = float(_sv.get('resonance_score', 0) or 0)
+        if _res_bull + _res_bear > 0:
+            _res_ic = '🟢' if _res_bull > _res_bear else '🔴' if _res_bear > _res_bull else '⚪'
+            _res_detail = '/'.join([
+                _sv.get('resonance_detail', {}).get(tf, {}).get('dir', '?')[0].upper()
+                for tf in ['5M','15M','1H','4H','1D','1W']
+                if _sv.get('resonance_detail', {}).get(tf)
+            ])
+            extreme_signal_lines += (
+                f'\n📈 共振{_res_ic}: {_res_sig}({_res_score:+.0f}分)'
+                f' [{_res_detail}]'
+                f' | 多{_res_bull}/空{_res_bear}/6周期'
+            )
+        # ── MACD实时金叉/死叉 ──
+        _mc1h = _sv.get('macd_cross_1h', '')
+        _mc4h = _sv.get('macd_cross_4h', '')
+        _mh1h = float(_sv.get('macd_hist_1h', 0) or 0)
+        _mh4h = float(_sv.get('macd_hist_4h', 0) or 0)
+        if _mc1h or _mc4h:
+            _mc1h_ic = '🟢' if _mc1h=='BULL' else '🔴' if _mc1h=='BEAR' else '⚪'
+            _mc4h_ic = '🟢' if _mc4h=='BULL' else '🔴' if _mc4h=='BEAR' else '⚪'
+            extreme_signal_lines += (
+                f'\n📉 MACD: 1H={_mh1h:+.1f}{_mc1h_ic} 4H={_mh4h:+.1f}{_mc4h_ic}'
+            )
+        # ── FR趋势 ──
+        _fr_trend = _sv.get('fr_trend', '')
+        _fr_8h    = float(_sv.get('fr_8h_avg', 0) or 0)
+        if _fr_trend and _fr_8h != 0:
+            _fr_ic = '🔴' if (_fr_trend=='RISING' and _fr_8h>0) else '🟢' if _fr_trend=='FALLING' else '⚪'
+            extreme_signal_lines += f'\n💰 FR均值: {_fr_8h*100:.4f}% 趋势={_fr_trend}{_fr_ic}'
     except Exception:
         pass  # 三层裁决失败不阻断输出
 
