@@ -640,6 +640,46 @@ def mode_full(results: list, NOW: str):
         print(f"  梵天 {sym} 12步骤完整分析  {NOW}  aa={r['aa_age_h']:.1f}h")
         print(f"{'█'*58}")
 
+        # [P0-Final 2026-12-16 苏摩111] SSOT实时字段注入到full_report前置
+        # 根因: full_report读缓存文件 FVG/OB/EQL显示为空
+        # 修复: 在输出full_report前先打印实时SSOT新字段
+        try:
+            from brahma_vip_ssot import read_ssot as _rss_fa
+            _sv_fa = _rss_fa(sym)
+            _px_fa = float(_sv_fa.get('price', 0) or 0)
+            _fmt_fa = 0 if sym == 'BTC' else 2
+            _fa_lines = []
+            # FVG全周期实时
+            _fvg5=float(_sv_fa.get('fvg_5m_lo',0) or 0); _fvg15=float(_sv_fa.get('fvg_15m_lo',0) or 0)
+            _fvg1h=float(_sv_fa.get('fvg_1h_lo',0) or 0); _fvg4h=float(_sv_fa.get('fvg_4h_lo',0) or 0)
+            _fvg1d=float(_sv_fa.get('fvg_1d_lo',0) or 0); _fvg1w=float(_sv_fa.get('fvg_1w_lo',0) or 0)
+            _fvg1w_hi=float(_sv_fa.get('fvg_1w_hi',0) or 0); _fvg1w_dir=_sv_fa.get('fvg_1w_dir','')
+            _bull15lo=float(_sv_fa.get('fvg_15m_bull_lo',0) or 0); _bull15hi=float(_sv_fa.get('fvg_15m_bull_hi',0) or 0)
+            if _fvg5 or _fvg15 or _fvg1h:
+                _fa_lines.append(f"  [实时SSOT] FVG5M=${_fvg5:,.{_fmt_fa}f} 15M=${_fvg15:,.{_fmt_fa}f} 1H=${_fvg1h:,.{_fmt_fa}f} 4H=${_fvg4h:,.{_fmt_fa}f}")
+            if _fvg1w: _fa_lines.append(f"  [实时SSOT] FVG1W {_fvg1w_dir}: ${_fvg1w:,.{_fmt_fa}f}~${_fvg1w_hi:,.{_fmt_fa}f}")
+            if _bull15lo: _fa_lines.append(f"  [实时SSOT] BULL_FVG15M: ${_bull15lo:,.{_fmt_fa}f}~${_bull15hi:,.{_fmt_fa}f}")
+            # OB短周期实时
+            _ob5bl=float(_sv_fa.get('ob_5m_bull_lo',0) or 0); _ob5bh=float(_sv_fa.get('ob_5m_bull_hi',0) or 0)
+            _ob5el=float(_sv_fa.get('ob_5m_bear_lo',0) or 0); _ob5eh=float(_sv_fa.get('ob_5m_bear_hi',0) or 0)
+            if _ob5bl: _fa_lines.append(f"  [实时SSOT] OB5M BULL: ${_ob5bl:,.{_fmt_fa}f}~${_ob5bh:,.{_fmt_fa}f}")
+            if _ob5el: _fa_lines.append(f"  [实时SSOT] OB5M BEAR: ${_ob5el:,.{_fmt_fa}f}~${_ob5eh:,.{_fmt_fa}f}")
+            # EQL实时
+            _eql_lo=float(_sv_fa.get('eql_lo',0) or 0); _eql_hi=float(_sv_fa.get('eql_hi',0) or 0)
+            _eql_lo_sw=bool(_sv_fa.get('eql_lo_swept',False)); _eql_hi_sw=bool(_sv_fa.get('eql_hi_swept',False))
+            if _eql_lo or _eql_hi:
+                _pos_lo='上方' if _eql_lo>_px_fa else '下方'; _pos_hi='上方' if _eql_hi>_px_fa else '下方'
+                _fa_lines.append(f"  [实时SSOT] EQL={_pos_lo}${_eql_lo:,.{_fmt_fa}f}({'✅已扫' if _eql_lo_sw else '⬜未扫'}) EQH={_pos_hi}${_eql_hi:,.{_fmt_fa}f}({'✅已扫' if _eql_hi_sw else '⬜未扫'})")
+            # 共振实时
+            _res_sig=_sv_fa.get('resonance_signal',''); _res_sc=float(_sv_fa.get('resonance_score',0) or 0)
+            _res_b=int(_sv_fa.get('resonance_bull',0) or 0); _res_e=int(_sv_fa.get('resonance_bear',0) or 0)
+            if _res_sig: _fa_lines.append(f"  [实时SSOT] 跨周期共振[S15]: {_res_sig}({_res_sc:+.0f}) 多{_res_b}/空{_res_e}/6")
+            if _fa_lines:
+                print(f"\n【实时SSOT注入 · P0-Final · D1/D2/D7/S15维度】")
+                for _l in _fa_lines: print(_l)
+        except Exception as _e_fa:
+            pass  # SSOT注入失败不阻断主链
+
         # 优先输出full_report（完整文本，含D0~D12全维度）
         _fr_text = _fr_map.get(sym, '')
         if _fr_text and len(_fr_text) > 500:
