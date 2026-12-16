@@ -2121,12 +2121,16 @@ def main():
     # [Fix D0+D6+D8] macro_lsr注入已移至GEX注入完成后（见_inject_macro_lsr调用）
 
     # [P1-FVG全周期 2026-12-16 苏摩111] FVG 5M/15M/1H/4H/1D全周期坐标注入
-    # 根因: state只有fvg_magnet 缺少5M/15M/1D FVG精确坐标 → 分析报告盲区
-    # 修复: 每次state_refresh计算并写入全周期FVG lo/hi
     try:
         _inject_fvg_fullperiod_to_state()
     except Exception as _fvge:
         print(f'[state_refresh] fvg_fullperiod inject err: {_fvge}')
+
+    # [P0-EQL 2026-12-16 苏摩111] EQL等高/等低流动性猎杀状态注入
+    try:
+        _inject_eql_to_state()
+    except Exception as _eqle:
+        print(f'[state_refresh] eql inject err: {_eqle}')
 
     # [Fix-Order 2026-11-30 苏摩111] rt_inject已移至GEX+macro_lsr之后执行
     # 根因：在此调用会被后续macro_lsr写state覆盖 → 移至最末位
@@ -3615,3 +3619,68 @@ def _inject_fvg_fullperiod_to_state():
         except Exception as _e:
             print(f'[fvg_fullperiod] {sym} err: {_e}')
     print(f'[fvg_fullperiod] 完成 BTC+ETH 5M/15M/1H/4H/1D FVG注入')
+
+
+def _inject_eql_to_state():
+    """
+    [P0-EQL 2026-12-16 苏摩111] EQL等高/等低流动性猎杀状态注入
+    接入位置: main() → _inject_eql_to_state()
+    根因: EQL猎杀状态是判断主力是否完成流动性扫单的核心信号
+    """
+    import json as _j, urllib.request as _ur
+    from pathlib import Path as _P
+    _base = _P(__file__).parent.parent
+
+    def _get_klines(sym, interval, limit=120):
+        url = f'https://fapi.binance.com/fapi/v1/klines?symbol={sym}USDT&interval={interval}&limit={limit}'
+        return _j.loads(_ur.urlopen(url, timeout=8).read())
+
+    def _find_eql(klines, px):
+        highs = []; lows = []
+        bars = [(float(r[1]),float(r[2]),float(r[3]),float(r[4])) for r in klines]
+        for i in range(1, len(bars)-1):
+            if bars[i][1] >= bars[i-1][1] and bars[i][1] >= bars[i+1][1]:
+                highs.append(bars[i][1])
+            if bars[i][2] <= bars[i-1][2] and bars[i][2] <= bars[i+1][2]:
+                lows.append(bars[i][2])
+        highs = highs[-20:]; lows = lows[-20:]
+        eqh = eql = 0
+        for j in range(len(highs)-1, 0, -1):
+            for k in range(j-1, max(j-8,0), -1):
+                if highs[j]>0 and abs(highs[j]-highs[k])/highs[j] < 0.003:
+                    eqh = round((highs[j]+highs[k])/2, 1); break
+            if eqh: break
+        for j in range(len(lows)-1, 0, -1):
+            for k in range(j-1, max(j-8,0), -1):
+                if lows[j]>0 and abs(lows[j]-lows[k])/lows[j] < 0.003:
+                    eql = round((lows[j]+lows[k])/2, 1); break
+            if eql: break
+        return eqh, eql, px >= eqh if eqh else False, px <= eql if eql else False
+
+    for sym in ['BTC', 'ETH']:
+        try:
+            px = float(_j.loads(_ur.urlopen(
+                f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={sym}USDT', timeout=5).read())['price'])
+            klines = _get_klines(sym, '1h', 120)
+            eqh, eql, eqh_sw, eql_sw = _find_eql(klines, px)
+            updates = {
+                'eql_hi': eqh, 'eql_lo': eql,
+                'eql_hi_swept': eqh_sw, 'eql_lo_swept': eql_sw,
+                'eql_hi_dist': round((eqh-px)/px*100, 2) if eqh > 0 else 0,
+                'eql_lo_dist': round((eql-px)/px*100, 2) if eql > 0 else 0,
+            }
+            state_f = _base / 'data' / f'brahma_state_{sym.lower()}.json'
+            if state_f.exists():
+                state = _j.loads(state_f.read_text())
+                state.update(updates)
+                state_f.write_text(_j.dumps(state, ensure_ascii=False))
+            ssot_f = _base / 'data' / 'brahma_vip_ssot.json'
+            if ssot_f.exists():
+                ssot = _j.loads(ssot_f.read_text())
+                sym_data = ssot.get(sym, {})
+                sym_data.update(updates)
+                ssot[sym] = sym_data
+                ssot_f.write_text(_j.dumps(ssot, ensure_ascii=False))
+        except Exception as _e:
+            print(f'[eql_inject] {sym} err: {_e}')
+    print('[eql_inject] EQL猎杀状态注入完成')
