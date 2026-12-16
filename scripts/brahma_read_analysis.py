@@ -747,6 +747,159 @@ def mode_full(results: list, NOW: str):
         except Exception as _e_u:
             print(f"[SSOT统一裁决失败: {_e_u}]")
 
+        # ════════════════════════════════════════════
+        # [主链16步骤 2026-12-16 苏摩111] 从SSOT直出，不依赖缓存
+        # ════════════════════════════════════════════
+        try:
+            from brahma_vip_ssot import read_ssot as _rss_16
+            import urllib.request as _ur16, json as _j16
+            _s16 = _rss_16(sym)
+            _px16 = float(_s16.get('price',0) or 0)
+            _cd16 = _s16.get('cycle_data',{}) or {}
+            _fmt16 = 0 if sym=='BTC' else 2
+
+            # S1 RSI全周期
+            print(f"\n▌ S1 RSI全周期神经矩阵")
+            _rsi_map = {}
+            for _tf16 in ['5M','15M','1H','4H','1D','1W']:
+                _d16 = _cd16.get(_tf16,{}) or {}
+                _rsi16 = _d16.get('rsi',0); _st16 = _d16.get('stoch',0)
+                _ema16 = _d16.get('ema_trend',''); _bb16 = _d16.get('bb_width',0)
+                if _rsi16:
+                    _rsi_map[_tf16] = float(_rsi16)
+                    _ico = '🟢' if float(_rsi16)<35 else '🔴' if float(_rsi16)>70 else ''
+                    print(f"  {_tf16}: RSI={_rsi16}{_ico} St={_st16} EMA={_ema16} BB={_bb16}%")
+
+            # S2 清算地图
+            print(f"\n▌ S2 清算地图·主力猎杀坐标")
+            _liq_up16=float(_s16.get('liq_nearest_up',0) or 0)
+            _liq_dn16=float(_s16.get('liq_nearest_dn',0) or 0)
+            if _liq_up16: print(f"  上方止损墙: ${_liq_up16:,.{_fmt16}f}({(_liq_up16-_px16)/_px16*100:+.1f}%)")
+            if _liq_dn16: print(f"  下方支撑池: ${_liq_dn16:,.{_fmt16}f}({(_liq_dn16-_px16)/_px16*100:+.1f}%)")
+            if _liq_up16 and _liq_dn16:
+                _up_dist=abs(_liq_up16-_px16)/_px16*100; _dn_dist=abs(_liq_dn16-_px16)/_px16*100
+                _bias = '偏多(上方更近)' if _up_dist<_dn_dist else '偏空(下方更近)'
+                print(f"  主力路径: {_bias} → 先拉${_liq_up16:,.{_fmt16}f}轧空")
+
+            # S3 EMA结构
+            print(f"\n▌ S3 EMA趋势骨架")
+            _ema_bear = sum(1 for tf in ['1H','4H','1D'] if (_cd16.get(tf,{}) or {}).get('ema_trend')=='bear')
+            _ema1w = (_cd16.get('1W',{}) or {}).get('ema_trend','')
+            print(f"  短周期EMA: {_ema_bear}/3周期bear | 1W EMA={'bull✅' if _ema1w=='bull' else 'bear'}")
+            print(f"  体制: {'短空长多(回调机会)' if _ema1w=='bull' and _ema_bear>=2 else '全面空头' if _ema1w=='bear' else '结构分化'}")
+
+            # S4 MACD实时
+            print(f"\n▌ S4 MACD实时动能")
+            _mc1h=float(_s16.get('macd_hist_1h',0) or 0); _mc4h=float(_s16.get('macd_hist_4h',0) or 0)
+            _mc1d=float(_s16.get('macd_hist_1d',0) or 0)
+            _mcc1h=_s16.get('macd_cross_1h',''); _mcc4h=_s16.get('macd_cross_4h','')
+            print(f"  1H={_mc1h:+.1f}({_mcc1h}) 4H={_mc4h:+.1f}({_mcc4h}) 1D={_mc1d:+.1f}{'🟢背驰转正' if _mc1d>0 else ''}")
+
+            # S5 OI主力资金
+            print(f"\n▌ S5 OI持仓·主力资金意图")
+            _oi15=float(_s16.get('oi_15m_chg',0)); _oi1h=float(_s16.get('oi_1h_chg',0)); _oi4h=float(_s16.get('oi_4h_chg',0))
+            _oisq=_s16.get('oi_squeeze','')
+            print(f"  15M={_oi15:+.2f}% 1H={_oi1h:+.2f}% 4H={_oi4h:+.2f}%")
+            if _oisq and _oisq!='NORMAL': print(f"  OI状态: {_oisq}🔥 能量蓄势")
+
+            # S6 CVD/LSR/Taker聪明钱
+            print(f"\n▌ S6 CVD/LSR/Taker聪明钱三维")
+            _cvd=float(_s16.get('cvd_1h',0) or 0); _cvdsig=_s16.get('cvd_signal','')
+            _t15=float(_s16.get('taker_15m',0)); _t1h=float(_s16.get('taker_1h',0)); _t4h=float(_s16.get('taker_4h',0))
+            _tb=sum(1 for t in [_t15,_t1h,_t4h] if t>1.0)
+            _lsr=float(_s16.get('lsr_divergence',0)); _whale=_s16.get('whale_signal','')
+            _fear=int(_s16.get('fear_greed',50) or 50)
+            print(f"  CVD={_cvd:+.0f}({_cvdsig}) | Taker:{_t15:.2f}/{_t1h:.2f}/{_t4h:.2f}({'🟢' if _tb>=2 else '🔴'}{_tb}/3)")
+            print(f"  LSR={_lsr:+.1f}pt | whale={_whale} | fear={_fear}({'极恐=底部机会' if _fear<=10 else ''})")
+
+            # S7 FVG/OB/EQL结构锚点
+            print(f"\n▌ S7 FVG/OB/EQL结构锚点")
+            _fvg5=float(_s16.get('fvg_5m_lo',0)); _fvg15=float(_s16.get('fvg_15m_lo',0)); _fvg1h=float(_s16.get('fvg_1h_lo',0))
+            _fvg1w_lo=float(_s16.get('fvg_1w_lo',0)); _fvg1w_hi=float(_s16.get('fvg_1w_hi',0))
+            _bl15lo=float(_s16.get('fvg_15m_bull_lo',0)); _bl15hi=float(_s16.get('fvg_15m_bull_hi',0))
+            _ob5bl=float(_s16.get('ob_5m_bull_lo',0)); _ob5el=float(_s16.get('ob_5m_bear_lo',0)); _ob5bh=float(_s16.get('ob_5m_bear_hi',0))
+            _eql_lo=float(_s16.get('eql_lo',0)); _eql_hi=float(_s16.get('eql_hi',0))
+            _eql_lo_sw=bool(_s16.get('eql_lo_swept',False)); _eql_hi_sw=bool(_s16.get('eql_hi_swept',False))
+            if _fvg5: print(f"  FVG磁铁: 5M=${_fvg5:,.{_fmt16}f} 15M=${_fvg15:,.{_fmt16}f} 1H=${_fvg1h:,.{_fmt16}f}")
+            if _fvg1w_lo: print(f"  FVG1W: ${_fvg1w_lo:,.{_fmt16}f}~${_fvg1w_hi:,.{_fmt16}f}")
+            if _bl15lo: print(f"  BULL_FVG15M: ${_bl15lo:,.{_fmt16}f}~${_bl15hi:,.{_fmt16}f} ← 当前支撑区")
+            if _ob5el: print(f"  OB5M BEAR: ${_ob5el:,.{_fmt16}f}~${_ob5bh:,.{_fmt16}f} ← 阻力")
+            if _ob5bl: print(f"  OB5M BULL: ${_ob5bl:,.{_fmt16}f} ← 支撑")
+            _pos_lo='上方' if _eql_lo>_px16 else '下方'
+            _pos_hi='上方' if _eql_hi>_px16 else '下方'
+            print(f"  EQL={_pos_lo}${_eql_lo:,.{_fmt16}f}({'✅已扫=底部确认' if _eql_lo_sw else '⬜未扫=猎杀目标'})")
+            print(f"  EQH={_pos_hi}${_eql_hi:,.{_fmt16}f}({'✅已扫' if _eql_hi_sw else '⬜未扫'})")
+
+            # S8 波动率/期权物理边界
+            print(f"\n▌ S8 波动率/期权物理边界")
+            _hurst=float(_s16.get('hurst',0)); _kap=float(_s16.get('kappa',0)); _iv=float(_s16.get('iv_pct',0))
+            _harv_lo=float(_s16.get('harv_lo',0)); _harv_hi=float(_s16.get('harv_hi',0))
+            _atr1h=float(_s16.get('atr_1h',0) or 0); _atr4h=float(_s16.get('atr_4h',0) or 0)
+            print(f"  Hurst={_hurst:.3f}{'🌟极值=反转信号' if _hurst>=0.95 else '(随机游走)' if _hurst==0.5 else ''}")
+            print(f"  κ={_kap:+.3f}({'PUT偏斜=期权看涨' if _kap>0.05 else 'CALL偏斜'}) IV={_iv:.0f}%{'⚡大波动临近' if _iv>=90 else ''}")
+            if _harv_lo: print(f"  HAR-RV预测: ${_harv_lo:,.{_fmt16}f}~${_harv_hi:,.{_fmt16}f}")
+            if _atr1h: print(f"  ATR1H=${_atr1h:.0f} → SL铁律≥${_atr1h*1.5:.0f}(1.5×)")
+
+            # S9 FR/宏观
+            print(f"\n▌ S9 FR/宏观资金成本")
+            _fr=float(_s16.get('fr',0) or 0); _fr8h=float(_s16.get('fr_8h_avg',0)); _fr_tr=_s16.get('fr_trend','')
+            print(f"  FR={_fr:.4%} FR8H={_fr8h*100:.4f}% {_fr_tr}{'🟢空头减仓' if _fr_tr=='FALLING' else '⚠️多头付费增加' if _fr_tr=='RISING' else ''}")
+            print(f"  恐贪={_fear} {'极恐=历史底部机会' if _fear<=10 else ''}")
+
+            # S10 GEX做市商结构
+            print(f"\n▌ S10 GEX做市商结构")
+            _zf=float(_s16.get('zero_flip',0))
+            _gex_dir='▲正Gamma' if _px16>_zf else '▼负Gamma'
+            _gex_pct=(_px16-_zf)/_px16*100
+            print(f"  ZF=${_zf:,.{_fmt16}f} 现价{'上方' if _px16>_zf else '下方'}{abs(_gex_pct):.3f}%")
+            print(f"  {_gex_dir} → {'做市商买入模式✅' if _px16>_zf else '做市商卖出模式⚠️'}")
+
+            # S11 达摩院/系统裁决
+            print(f"\n▌ S11 达摩院系统裁决")
+            _sig16=_s16.get('signal_dir',''); _ev16=float(_s16.get('ev_pct',0))
+            _rr16=float(_s16.get('rr',0)); _crit16=_s16.get('critic_score',0)
+            _qg16=_s16.get('quality_gate'); _regime16=_s16.get('regime','')
+            _rsi1w16=float((_cd16.get('1W',{}) or {}).get('rsi',50) or 50)
+            _ema1w16=(_cd16.get('1W',{}) or {}).get('ema_trend','')=='bull'
+            _tb16=sum(1 for t in [_t15,_t1h,_t4h] if t>1.0)
+            _bottom16=_fear<=20 or _rsi1w16<=32
+            _hurst_ok16=_hurst>0.6 or (_bottom16 and _hurst>=0.95)
+            _exempt16=_bottom16 and _ema1w16 and _tb16>=2 and _hurst_ok16
+            print(f"  体制={_regime16} Critic={_crit16}/10")
+            print(f"  质量门: {'✅底部豁免' if _exempt16 else '⚠️拦截(Hurst='+str(_hurst)+')'}")
+            print(f"  EV={_ev16:+.3f}% → {'✅正EV可推送' if _ev16>0 else '❌负EV拦截'}")
+
+            # S12-S16 五层裁决链
+            print(f"\n▌ S12-S16 五层裁决链")
+            _res16=_s16.get('resonance_signal',''); _res_sc16=float(_s16.get('resonance_score',0))
+            _phys_bull=sum([1 if _eql_lo_sw and _pos_lo=='上方' else 0,
+                           1 if 'BULL' in _whale else 0,
+                           1 if _fear<=15 else 0])
+            print(f"  S12 GEX: {_gex_dir} ZF=${_zf:,.{_fmt16}f}")
+            _eql_verdict = '✅上方EQL已扫=底部确认' if _eql_lo_sw and _pos_lo=='上方' else '⚠️EQL未扫=猎杀目标待触达'
+            print(f"  S13 EQL: {_eql_verdict}")
+            print(f"  S14 极值: Hurst={_hurst:.3f} IV={_iv:.0f}% fear={_fear}")
+            print(f"  S15 共振: {_res16}({_res_sc16:+.0f}) 物理信号{_phys_bull}多/0空{'→物理>技术' if _phys_bull>=2 else ''}")
+            _can16 = (_qg16 is not False or _exempt16) and _ev16>0
+            print(f"  S16 执行: sig={_sig16} EV={_ev16:+.3f}% → {'✅可入场' if _can16 else '❌等待'}")
+
+            # VIP输出
+            if _can16:
+                _dir_icon='🟢' if _sig16=='LONG' else '🔴'
+                _elo16=float(_s16.get('entry_lo',0)); _ehi16=float(_s16.get('entry_hi',0))
+                _sl16=float(_s16.get('sl',0)); _tp16=float(_s16.get('tp1',0))
+                print(f"\n🌿 {sym} VIP")
+                print(f"——— {sym} ${_px16:,.{_fmt16}f} ———")
+                print(f"{_dir_icon} {_sig16}｜挂单 ${_elo16:,.{_fmt16}f}~${_ehi16:,.{_fmt16}f}")
+                print(f"止损 ${_sl16:,.{_fmt16}f}｜目标 ${_tp16:,.{_fmt16}f} RR={_rr16:.2f}")
+                if _regime16 in ('BEAR_EARLY','BEAR_TREND') and _sig16=='LONG':
+                    print(f"⚠️ 逆势抄底 仓位≤5%")
+            else:
+                print(f"\n  → 系统拒绝入场 等待EV转正或结构确认")
+        except Exception as _e16:
+            print(f"[16步骤主链失败: {_e16}]")
+            import traceback; traceback.print_exc()
+
         # 优先输出full_report（完整文本，含D0~D12全维度）
         _fr_text = _fr_map.get(sym, '')
         if _fr_text and len(_fr_text) > 500:
