@@ -84,6 +84,26 @@ def _should_push(sym: str, ssot: dict) -> tuple:
     # 修复: quality_gate=False时拦截推送，显示具体缺失原因
     q_gate = ssot.get('quality_gate', True)  # 默认True兼容旧数据
     if q_gate is False:  # 明确是False才拦截（None/缺失=放行）
+        # [Fix-QualityGate-Bottom 2026-12-16 苏摩111]
+        # 底部区域豁免：恐贪<=20 or RSI_1W<=32 且 1W EMA=bull 且 Taker三周期>=2个>1.0
+        try:
+            _fear_p = int(ssot.get('fear_greed', 50) or 50)
+            _rsi1w_p = float((ssot.get('cycle_data') or {}).get('1W',{}).get('rsi',50) or 50)
+            _ema1w_p = (ssot.get('cycle_data') or {}).get('1W',{}).get('ema_trend','') == 'bull'
+            _t15_p = float(ssot.get('taker_15m',0) or 0)
+            _t1h_p = float(ssot.get('taker_1h',0) or 0)
+            _t4h_p = float(ssot.get('taker_4h',0) or 0)
+            _hurst_p = float(ssot.get('hurst',0) or 0)
+            _tb_p = sum(1 for t in [_t15_p,_t1h_p,_t4h_p] if t > 1.0)
+            _bottom_p = _fear_p <= 20 or _rsi1w_p <= 32
+            _hurst_ok_p = _hurst_p > 0.6 or (_bottom_p and _hurst_p >= 0.95)
+            if _bottom_p and _ema1w_p and _tb_p >= 2 and _hurst_ok_p:
+                # 底部豁免通过，不拦截
+                print(f'[publisher QG-豁免] fear={_fear_p} rsi1w={_rsi1w_p:.0f} 1W_EMA=bull Taker={_tb_p}/3 → 豁免通过')
+                q_gate = True  # 覆盖为True，继续推送
+        except Exception:
+            pass
+    if q_gate is False:
         q_note = ssot.get('quality_note', 'quality_gate=False')
         return False, f'quality_gate拦截: {q_note}'
 

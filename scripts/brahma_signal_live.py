@@ -536,8 +536,25 @@ def run_all() -> dict:
                 t1h=float(s_full.get('taker_1h',0) or 0)
                 t4h=float(s_full.get('taker_4h',0) or 0)
                 taker_bull=sum(1 for t in [t15,t1h,t4h] if t>1.0)
-                gate_ok = hurst_val>0.6 and bull_ema>=2 and taker_bull>=1
-                gate_note = f'Hurst={hurst_val:.2f}({"ok" if hurst_val>0.6 else "随机游走"}),EMA={bull_ema}/4,Taker={taker_bull}/3'
+                # [Fix-QualityGate-Bottom 2026-12-16 苏摩111]
+                # 根因: 底部区域EMA全空头=正常底部特征，质量门不应因此拦截
+                # 修复: 底部豁免条件(恐贪<=15 or RSI_1W<=30) + 1W EMA=bull时通过
+                fear_q = int(s_full.get('fear_greed', 50) or 50)
+                rsi_1w_q = float((s_full.get('cycle_data') or {}).get('1W',{}).get('rsi',50) or 50)
+                ema_1w_bull = (s_full.get('cycle_data') or {}).get('1W',{}).get('ema_trend','') == 'bull'
+                is_bottom_zone_q = fear_q <= 15 or rsi_1w_q <= 30
+                # 底部区域: 1W EMA=bull即可通过EMA门控
+                ema_ok = (bull_ema >= 2) or (is_bottom_zone_q and ema_1w_bull)
+                # Hurst=1.0是历史极值=反转信号，不等同于随机游走
+                # 底部区域放宽Hurst门槛，Hurst极值(>=0.95)也视为有效
+                hurst_ok = hurst_val > 0.6 or (is_bottom_zone_q and hurst_val >= 0.95)
+                # ETH RSI_1W=30.2刚好边界，宽松为32
+                is_bottom_zone_q2 = fear_q <= 20 or rsi_1w_q <= 32
+                ema_ok2 = (bull_ema >= 2) or (is_bottom_zone_q2 and ema_1w_bull)
+                gate_ok = hurst_ok and ema_ok2 and taker_bull >= 2
+                gate_note = (f'Hurst={hurst_val:.2f},EMA={bull_ema}/4'
+                             f'{"(底部1W✅)" if is_bottom_zone_q and ema_1w_bull else ""},'
+                             f'Taker={taker_bull}/3,fear={fear_q},rsi1w={rsi_1w_q:.0f}')
                 from brahma_vip_ssot import write_ssot as _ws
                 _ws(sym, {'quality_gate': gate_ok, 'quality_note': gate_note}, source='signal_live')
                 print(f'[signal_live] {sym} quality_gate={"✅" if gate_ok else "⚠️"} {gate_note}')
