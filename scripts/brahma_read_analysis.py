@@ -794,6 +794,15 @@ def mode_full(results: list, NOW: str):
             _mc1d=float(_s16.get('macd_hist_1d',0) or 0)
             _mcc1h=_s16.get('macd_cross_1h',''); _mcc4h=_s16.get('macd_cross_4h','')
             print(f"  1H={_mc1h:+.1f}({_mcc1h}) 4H={_mc4h:+.1f}({_mcc4h}) 1D={_mc1d:+.1f}{'🟢背驰转正' if _mc1d>0 else ''}")
+            # MACD解读
+            if _mc1h > 0 and _mc4h > 0:
+                print(f"  → 双周期金叉反弹 ✅")
+            elif _mc1h > 0 and _mc4h < 0:
+                print(f"  → 1H金叉启动，4H仍压制，反弹力度有限")
+            elif _mc1h > -50 and _mc1h < 0:
+                print(f"  → 1H接近零轴，动能减弱，关注金叉时机")
+            else:
+                print(f"  → 双死叉下行{'，1D底背驰✅' if _mc1d > 0 else ''}")
 
             # S5 OI主力资金
             print(f"\n▌ S5 OI持仓·主力资金意图")
@@ -801,6 +810,15 @@ def mode_full(results: list, NOW: str):
             _oisq=_s16.get('oi_squeeze','')
             print(f"  15M={_oi15:+.2f}% 1H={_oi1h:+.2f}% 4H={_oi4h:+.2f}%")
             if _oisq and _oisq!='NORMAL': print(f"  OI状态: {_oisq}🔥 能量蓄势")
+            # 解读
+            if _oi1h > 0.5 and _oi4h > 0.5:
+                print(f"  → 多头持续建仓 ✅ 资金进场确认")
+            elif _oi1h < -0.5 and _oi4h < -1.0:
+                print(f"  → 多头持续减仓 ⚠️ 等OI止跌再入")
+            elif _oi1h > 0 and _oi4h < 0:
+                print(f"  → OI1H已转正 4H仍减仓 = 短期企稳")
+            else:
+                print(f"  → OI中性震荡")
 
             # S6 CVD/LSR/Taker聪明钱
             print(f"\n▌ S6 CVD/LSR/Taker聪明钱三维")
@@ -1127,6 +1145,13 @@ def mode_full(results: list, NOW: str):
                 _eql_pos = '上方' if _eql_lo > _px25 else '下方'
                 _eql_dist = abs(_eql_lo - _px25) / _px25 * 100
                 print(f"  EQL={_fmt(_eql_lo)}({_eql_pos}，距{_eql_dist:.1f}%) {'✅已扫=底部确认' if _eql_sw else '⬜未扫=猎杀目标'}")
+                # 解读
+                if _eql_sw:
+                    print(f"  → 下方流动性已被主力猎杀 = 底部结构确认 ✅ 多头安全")
+                else:
+                    _sweep_risk = "⚠️ 高风险" if _eql_dist < 1.0 else "风险可控" if _eql_dist > 3.0 else "⚠️ 注意"
+                    print(f"  → 下方EQL未扫 = 猎杀目标距{_eql_dist:.1f}% {_sweep_risk}")
+                    print(f"  → 若被扫至{_fmt(_eql_lo)}再反弹=更优入场路径B")
 
             print(f"\n▌ S25 VIP策略输出(铁律验证)")
             if _ev25 > 0 and _elo25 > 0:
