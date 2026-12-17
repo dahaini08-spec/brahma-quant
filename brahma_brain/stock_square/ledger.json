@@ -1,6 +1,6 @@
 {
   "date": "2026-12-16",
-  "daily_count": 23,
+  "daily_count": 24,
   "slots": {
     "eg_00:30": {
       "status": "published",
@@ -185,6 +185,14 @@
       "gate_result": "pass",
       "reason": "",
       "updated_at": "2026-12-16T22:00:08.448167+00:00"
+    },
+    "data_23:30": {
+      "status": "published",
+      "type": "data",
+      "post_id": "399657401393828",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-16T23:30:07.817065+00:00"
     }
   },
   "fallback_pool": {
