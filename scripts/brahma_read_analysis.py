@@ -965,6 +965,201 @@ def mode_full(results: list, NOW: str):
             pass  # 不输出缓存报告
 
 
+        # ══════════════════════════════════════════════════════════
+        # [25步骤永久固化 2026-12-17 苏摩111] 全SSOT实时字段唯一输出
+        # Layer0-S0: 宏观/FR/恐贪
+        # Layer1-S1~S4: 价格结构(RSI/EMA/MACD/SMC)
+        # Layer2-S5~S10: 主力行为(清算/L2/OI/CVD/LSR/OBvol)
+        # Layer3-S11~S14: 物理结构(FVG/OB/EQL/GEX)
+        # Layer4-S15~S18: 波动率(Hurst/κ/FR/MultiEx)
+        # Layer5-S19~S22: 量化裁决(共振/物理/EV/质量门)
+        # Layer6-S23~S25: 执行决策(GEX方向/EQL状态/VIP输出)
+        # ══════════════════════════════════════════════════════════
+        try:
+            from brahma_vip_ssot import read_ssot as _rss_25
+            _s25 = _rss_25(sym)
+            _fn25 = 0 if sym == 'BTC' else 2
+            _px25 = float(_s25.get('price', 0) or 0)
+            _cd25 = _s25.get('cycle_data', {}) or {}
+            _fmt = lambda v, d=_fn25: f'${v:,.{d}f}' if v else '—'
+
+            # ─── Layer0: S0 宏观/FR/恐贪 ───────────────────────────
+            _fear25 = int(_s25.get('fear_greed', 50) or 50)
+            _fear_z = _s25.get('fear_greed_zone', '')
+            _fr25 = float(_s25.get('fr_now', 0) or 0)
+            _fr_tr = _s25.get('fr_trend', '')
+            _regime25 = _s25.get('regime', '')
+            _hurst25 = float(_s25.get('hurst', 0) or 0)
+            print(f"\n▌ S0 宏观基础层")
+            print(f"  体制={_regime25} Hurst={_hurst25:.3f} fear={_fear25}({_fear_z})")
+            print(f"  FR={_fr25*100:.4f}% 趋势={_fr_tr}")
+            if _fear25 <= 10:
+                print(f"  🚨 极度恐慌({_fear25}) = 历史底部信号，大级别做多机会")
+            elif _fear25 >= 80:
+                print(f"  🚨 极度贪婪({_fear25}) = 高估区，警惕回调")
+
+            # ─── Layer1: S4-SMC 结构层 ─────────────────────────────
+            _bos_1h = _s25.get('smc_bos_1h', '')
+            _choch_1h = _s25.get('smc_choch_1h', '')
+            _bias_1h = _s25.get('smc_bias_1h', '')
+            _bos_4h = _s25.get('smc_bos_4h', '')
+            _choch_4h = _s25.get('smc_choch_4h', '')
+            _bias_4h = _s25.get('smc_bias_4h', '')
+            _sh25 = float(_s25.get('swing_high', 0) or 0)
+            _sl25 = float(_s25.get('swing_low', 0) or 0)
+            if _choch_1h or _choch_4h:
+                print(f"\n▌ S4-SMC 结构层(BOS/CHOCH/Swing)")
+                print(f"  1H: BOS={_bos_1h or 'NONE'} CHOCH={_choch_1h or 'NONE'} bias={_bias_1h}")
+                print(f"  4H: BOS={_bos_4h or 'NONE'} CHOCH={_choch_4h or 'NONE'} bias={_bias_4h}")
+                if _sh25 and _sl25:
+                    _sh_d = (_sh25 - _px25) / _px25 * 100
+                    _sl_d = (_sl25 - _px25) / _px25 * 100
+                    print(f"  Swing: H={_fmt(_sh25)}({_sh_d:+.1f}%) L={_fmt(_sl25)}({_sl_d:+.1f}%)")
+                if _choch_1h == 'BEAR_REVERSAL' and _choch_4h == 'BEAR_REVERSAL':
+                    print(f"  ⚔️ 1H+4H双周期CHOCH=BEAR → 熊市结构双确认，逆势做多需高SL保护")
+                elif _choch_1h == 'BULL_REVERSAL':
+                    print(f"  ⚔️ 1H CHOCH=BULL → 1H结构转多，关注4H确认")
+
+            # ─── Layer2: S6-L2 订单簿 ─────────────────────────────
+            _obi25 = float(_s25.get('l2_obi', 0) or 0)
+            _bid_w = float(_s25.get('l2_bid_wall', 0) or 0)
+            _ask_w = float(_s25.get('l2_ask_wall', 0) or 0)
+            _bid_q = float(_s25.get('l2_bid_wall_qty', 0) or 0)
+            _ask_q = float(_s25.get('l2_ask_wall_qty', 0) or 0)
+            _l2sig = _s25.get('l2_ob_signal', '')
+            if _bid_w or _ask_w:
+                print(f"\n▌ S6-L2 订单簿深度(OBI)")
+                _obi_d = '🟢买盘主导' if _obi25>10 else '🔴卖盘主导' if _obi25<-10 else '⚪均衡'
+                print(f"  OBI={_obi25:+.1f}({_obi_d})")
+                if _bid_w:
+                    print(f"  bid_wall={_fmt(_bid_w)}({(_bid_w-_px25)/_px25*100:+.2f}%) qty={_bid_q:.1f}")
+                if _ask_w:
+                    print(f"  ask_wall={_fmt(_ask_w)}({(_ask_w-_px25)/_px25*100:+.2f}%) qty={_ask_q:.1f}")
+                if _bid_q > 0 and _ask_q > 0:
+                    _wr25 = _ask_q / _bid_q
+                    print(f"  ask/bid墙比={_wr25:.2f}x {'🔴卖压更大' if _wr25>1.5 else '🟢买盘更厚' if _wr25<0.7 else '⚪均衡'}")
+                print(f"  L2信号={_l2sig}")
+
+            # ─── Layer2: S10-OBvol 成交量OB强度 ───────────────────
+            _ob_vs = _s25.get('ob_vol_strong', []) or []
+            _ob_cnt = int(_s25.get('ob_vol_count', 0) or 0)
+            if _ob_vs and isinstance(_ob_vs, list) and len(_ob_vs) > 0:
+                print(f"\n▌ S10-OBvol 成交量OB强度(共{_ob_cnt}个)")
+                for _ob in _ob_vs[:3]:
+                    if isinstance(_ob, dict):
+                        _ot = _ob.get('type','?'); _oint = _ob.get('interval','?')
+                        _olo = float(_ob.get('lo',0)); _ohi = float(_ob.get('hi',0))
+                        _ostr = float(_ob.get('strength',0)); _oq = _ob.get('quality','?')
+                        _od = (_olo - _px25) / _px25 * 100
+                        print(f"  {_ot}@{_oint} {_fmt(_olo)}~{_fmt(_ohi)} str={_ostr:.2f} {_oq} ({_od:+.1f}%)")
+
+            # ─── Layer4: S17-FR 历史序列 ───────────────────────────
+            _fr_now = float(_s25.get('fr_now', 0) or 0)
+            _fr_8h  = float(_s25.get('fr_8h_avg', 0) or 0)
+            _fr_24h = float(_s25.get('fr_24h_avg', 0) or 0)
+            _fr_tr2 = _s25.get('fr_trend', '')
+            _w_fr   = float(_s25.get('whale_fr_now', 0) or 0)
+            if _fr_now:
+                print(f"\n▌ S17-FR 资金费率历史序列")
+                print(f"  当前={_fr_now*100:.4f}% 8H均={_fr_8h*100:.4f}% 24H均={_fr_24h*100:.4f}% 趋势={_fr_tr2}")
+                if _w_fr:
+                    _fr_div = _w_fr - _fr_now
+                    _div_note = '🔴鲸鱼付更多多头费=看空' if _fr_div > 0.0001 else ''
+                    print(f"  鲸鱼FR={_w_fr*100:.4f}% 分歧={_fr_div*100:+.4f}% {_div_note}")
+
+            # ─── Layer4: S18-MultiEx 跨交易所 ─────────────────────
+            _mx_oi  = float(_s25.get('multiex_bybit_oi', 0) or 0)
+            _mx_chg = float(_s25.get('multiex_bybit_chg', 0) or 0)
+            _mx_con = _s25.get('multiex_consensus', '')
+            if _mx_oi:
+                print(f"\n▌ S18-MultiEx 跨交易所OI")
+                print(f"  Bybit OI=${_mx_oi/1e9:.2f}B 变化={_mx_chg:+.2f}%")
+                _con_note = '🔴多头减仓共识' if _mx_con=='UNWIND' else '🟢多头建仓共识' if _mx_con=='BUILD' else ''
+                print(f"  共识={_mx_con} {_con_note}")
+                _oi_1h = float(_s25.get('oi_1h_chg', 0) or 0)
+                if _oi_1h * _mx_chg < 0:
+                    print(f"  ⚠️ Binance({_oi_1h:+.2f}%) vs Bybit({_mx_chg:+.2f}%) 方向背离!")
+                elif _oi_1h * _mx_chg > 0:
+                    print(f"  ✅ Binance({_oi_1h:+.2f}%) + Bybit({_mx_chg:+.2f}%) 方向一致")
+
+            # ─── Layer5-6: S19-S25 量化裁决+执行决策 ─────────────
+            _res_sc  = float(_s25.get('resonance_score', 0) or 0)
+            _res_sig = _s25.get('resonance_signal', '')
+            _res_b   = int(_s25.get('resonance_bull', 0) or 0)
+            _res_br  = int(_s25.get('resonance_bear', 0) or 0)
+            _ev25    = float(_s25.get('ev_pct', 0) or 0)
+            _sig25   = _s25.get('signal_dir', '')
+            _elo25   = float(_s25.get('entry_lo', 0) or 0)
+            _ehi25   = float(_s25.get('entry_hi', 0) or 0)
+            _slv25   = float(_s25.get('sl', 0) or 0)
+            _tp25    = float(_s25.get('tp1', 0) or 0)
+            _rr25    = float(_s25.get('rr', 0) or 0)
+            _atr25   = float(_s25.get('atr_1h', 0) or 0)
+            _whale25 = _s25.get('whale_signal', '')
+            _zf25    = float(_s25.get('zero_flip', 0) or 0)
+            _gex_dir = '▲正Gamma' if _px25 > _zf25 else '▼负Gamma'
+            _eql_lo  = float(_s25.get('eql_lo', 0) or 0)
+            _eql_sw  = bool(_s25.get('eql_lo_swept', False))
+            _critic25 = int(_s25.get('critic_score', 0) or 0)
+
+            print(f"\n▌ S19 跨周期共振")
+            if _res_sig:
+                _res_det = _s25.get('resonance_detail', {}) or {}
+                _det_str = '/'.join([_res_det.get(tf, {}).get('dir', '?')[0].upper()
+                                     for tf in ['5M','15M','1H','4H','1D','1W'] if _res_det.get(tf)])
+                print(f"  共振={_res_sig}({_res_sc:+.0f}) [{_det_str}]")
+                print(f"  多{_res_b}/空{_res_br}/6")
+
+            print(f"\n▌ S20 物理信号优先裁决")
+            _gex_ok = _px25 > _zf25
+            _eql_ok = _eql_sw
+            _fear_ok = _fear25 <= 20
+            _phys = sum([_gex_ok, _eql_ok, _fear_ok])
+            print(f"  GEX正Gamma={'✅' if _gex_ok else '❌'} EQL已扫={'✅' if _eql_ok else '⬜'} fear极值={'✅' if _fear_ok else '—'}")
+            print(f"  物理信号={_phys}/3 {'→物理>技术(逆势做多合理)' if _phys>=2 and _res_sc<-50 else ''}")
+
+            print(f"\n▌ S21 达摩院EV裁决")
+            print(f"  EV={_ev25:+.3f}% sig={_sig25} Critic={_critic25}/10")
+            print(f"  {'✅ EV正可操作' if _ev25>0 else '❌ EV负等待'}")
+
+            print(f"\n▌ S22 质量门/底部豁免")
+            _rsi_1w = float(_cd25.get('1W', {}).get('rsi', 50) or 50)
+            _ema_1w = _cd25.get('1W', {}).get('ema_trend', '') == 'bull'
+            _tb25 = sum(1 for t in [_s25.get('taker_15m',0), _s25.get('taker_1h',0), _s25.get('taker_4h',0)]
+                       if float(t or 0) > 1.0)
+            _bottom = _fear25 <= 20 or _rsi_1w <= 32
+            _exempt = _bottom and _ema_1w and _tb25 >= 2 and _hurst25 >= 0.95
+            print(f"  bottom={_bottom} ema1W={_ema_1w} Taker={_tb25}/3 Hurst={_hurst25:.3f}")
+            print(f"  质量门: {'✅豁免入场' if _exempt else '⚠️拦截(等Taker≥2/3)'}")
+
+            print(f"\n▌ S23 GEX方向裁决")
+            print(f"  ZeroFlip={_fmt(_zf25)} 现价={_fmt(_px25)}({(_px25-_zf25)/_zf25*100 if _zf25 else 0:+.2f}%)")
+            print(f"  {_gex_dir} → {'做市商托底买入✅' if _gex_ok else '做市商助跌⚠️'}")
+
+            print(f"\n▌ S24 EQL状态裁决")
+            if _eql_lo:
+                _eql_pos = '上方' if _eql_lo > _px25 else '下方'
+                _eql_dist = abs(_eql_lo - _px25) / _px25 * 100
+                print(f"  EQL={_fmt(_eql_lo)}({_eql_pos}，距{_eql_dist:.1f}%) {'✅已扫=底部确认' if _eql_sw else '⬜未扫=猎杀目标'}")
+
+            print(f"\n▌ S25 VIP策略输出(铁律验证)")
+            if _ev25 > 0 and _elo25 > 0:
+                _sl_dist25 = abs(_px25 - _slv25)
+                _sl_ratio25 = _sl_dist25 / _atr25 if _atr25 > 0 else 0
+                _sl_ok = _sl_ratio25 >= 1.5
+                print(f"  SL铁律: dist={_sl_dist25:.0f} ATR1H={_atr25:.0f} 比率={_sl_ratio25:.2f}×{'✅' if _sl_ok else '❌'}")
+                _tp_ok = (_tp25 > _px25 and _sig25=='LONG') or (_tp25 < _px25 and _sig25=='SHORT')
+                print(f"  TP铁律: {'✅TP在现价上方' if _tp_ok and _sig25=='LONG' else '✅TP在现价下方' if _tp_ok else '❌TP方向错误'}")
+                print(f"  RR={_rr25:.2f} {'✅≥1.5' if _rr25>=1.5 else '❌<1.5'}")
+                print(f"  最终: {'🟢 VIP可发出' if _sl_ok and _tp_ok and _rr25>=1.5 and _ev25>0 else '⚠️ 铁律未全过'}")
+                print(f"  挂单区: {_fmt(_elo25)}~{_fmt(_ehi25)}")
+                print(f"  SL: {_fmt(_slv25)} TP: {_fmt(_tp25)}")
+            else:
+                print(f"  EV={_ev25:+.3f}% ≤0 → VIP不发出，等待")
+
+        except Exception as _e25:
+            print(f"[25步骤输出失败: {_e25}]")
+
         pass  # [永久删除 旧S1-S12 steps缓存块 2026-12-16 苏摩111]
 
 # ══ 模式4: 深度审核 ══════════════════════════════════════
