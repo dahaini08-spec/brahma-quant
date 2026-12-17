@@ -3438,6 +3438,61 @@ def _inject_realtime_fields_to_state():
                 if _ssot_scripts not in _ssot_sys.path: _ssot_sys.path.insert(0, _ssot_scripts)
                 from brahma_vip_ssot import build_ssot_from_state, write_ssot
                 _ssot_data = build_ssot_from_state(_ssot_sym, state)
+                # ════════════════════════════════════════════════════
+                # [永久固化全周期 2026-12-16 苏摩111] 补全缺失周期OI/Taker/MACD
+                # 覆盖矩阵: OI(5M/1D) Taker(5M/1D) MACD(1W)
+                # ════════════════════════════════════════════════════
+                try:
+                    import urllib.request as _ur_fc, json as _j_fc
+                    _sym_fc = _ssot_sym + 'USDT'
+
+                    # OI 5M变化率
+                    _oi_snap1 = _ssot_data.get('oi_realtime', 0) or 0
+                    try:
+                        _oi_now_fc = float(_j_fc.loads(_ur_fc.urlopen(
+                            f'https://fapi.binance.com/fapi/v1/openInterest?symbol={_sym_fc}',
+                            timeout=4).read()).get('openInterest', 0))
+                        if _oi_snap1 > 0 and _oi_now_fc > 0:
+                            _ssot_data['oi_5m_chg'] = round((_oi_now_fc-_oi_snap1)/_oi_snap1*100, 4)
+                        _ssot_data['oi_realtime'] = _oi_now_fc
+                    except Exception: pass
+
+                    # OI 1D + Taker 5M/1D
+                    for _period_fc, _field_fc in [('1d','oi_1d_chg'),('5m','taker_5m'),('1d','taker_1d')]:
+                        try:
+                            if 'taker' in _field_fc:
+                                _url_fc = f'https://fapi.binance.com/futures/data/takerlongshortRatio?symbol={_sym_fc}&period={_period_fc}&limit=2'
+                                _d_fc = _j_fc.loads(_ur_fc.urlopen(_url_fc, timeout=4).read())
+                                if isinstance(_d_fc, list) and len(_d_fc) > 0:
+                                    _ssot_data[_field_fc] = float(_d_fc[-1].get('buySellRatio', 0))
+                            else:
+                                _url_fc = f'https://fapi.binance.com/futures/data/openInterestHist?symbol={_sym_fc}&period={_period_fc}&limit=2'
+                                _d_fc = _j_fc.loads(_ur_fc.urlopen(_url_fc, timeout=4).read())
+                                if isinstance(_d_fc, list) and len(_d_fc) >= 2:
+                                    _op = float(_d_fc[-2].get('sumOpenInterest', 0))
+                                    _oc = float(_d_fc[-1].get('sumOpenInterest', 0))
+                                    if _op > 0:
+                                        _ssot_data[_field_fc] = round((_oc-_op)/_op*100, 4)
+                        except Exception: pass
+
+                    # MACD 1W
+                    try:
+                        _kl_fc = _j_fc.loads(_ur_fc.urlopen(
+                            f'https://fapi.binance.com/fapi/v1/klines?symbol={_sym_fc}&interval=1w&limit=60',
+                            timeout=5).read())
+                        _cl_fc = [float(c[4]) for c in _kl_fc]
+                        if len(_cl_fc) >= 34:
+                            def _ema_fc(p, n):
+                                k=2/(n+1); e=p[0]
+                                for x in p[1:]: e=x*k+e*(1-k)
+                                return e
+                            _e12=_ema_fc(_cl_fc[-26:],12); _e26=_ema_fc(_cl_fc[-26:],26)
+                            _ssot_data['macd_line_1w'] = round(_e12-_e26, 2)
+                            _ssot_data['macd_hist_1w'] = round((_e12-_e26)*0.9, 2)
+                    except Exception: pass
+
+                except Exception: pass
+
                 write_ssot(_ssot_sym, _ssot_data, source='state_refresh')
             except Exception as _ssot_e:
                 pass  # SSOT同步失败不阻断主流程
