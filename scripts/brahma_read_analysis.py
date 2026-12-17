@@ -826,20 +826,46 @@ def mode_full(results: list, NOW: str):
             else:
                 print(f"  → OI中性震荡")
 
-            # S6 CVD/LSR/Taker聪明钱
-            print(f"\n▌ S6 CVD/LSR/Taker聪明钱三维")
+            # S6 CVD/LSR/Taker/鲸鱼/大户/散户 全维度聪明钱分析
+            print(f"\n▌ S6 聪明钱全维度(CVD/Taker/LSR/大户/散户/鲸鱼)")
             _cvd=float(_s16.get('cvd_1h',0) or 0); _cvdsig=_s16.get('cvd_signal','')
+            _cvd4h=float(_s16.get('cvd_4h',0) or 0)
             _t15=float(_s16.get('taker_15m',0)); _t1h=float(_s16.get('taker_1h',0)); _t4h=float(_s16.get('taker_4h',0))
             _tb=sum(1 for t in [_t15,_t1h,_t4h] if t>1.0)
-            _lsr=float(_s16.get('lsr_divergence',0)); _whale=_s16.get('whale_signal','')
+            _lsr=float(_s16.get('lsr_divergence',0))
+            _lsr_retail=float(_s16.get('lsr_retail',0) or 0)
+            _lsr_top_acct=float(_s16.get('lsr_top_account',0) or 0)
+            _lsr_top_pos=float(_s16.get('lsr_top_position',0) or 0)
+            _whale=_s16.get('whale_signal','')
+            _whale_oi=float(_s16.get('whale_oi_chg',0) or 0)
+            _whale_sc=int(_s16.get('whale_score',0) or 0)
+            _whale_fr=float(_s16.get('whale_fr_now',0) or 0)
             _fear=int(_s16.get('fear_greed',50) or 50)
-            print(f"  CVD={_cvd:+.0f}({_cvdsig}) | Taker:{_t15:.2f}/{_t1h:.2f}/{_t4h:.2f}({'🟢' if _tb>=2 else '🔴'}{_tb}/3)")
-            print(f"  LSR={_lsr:+.1f}pt | whale={_whale} | fear={_fear}({'极恐=底部机会' if _fear<=10 else ''})")
-            _cvd4h=float(_s16.get('cvd_4h',0) or 0)
-            if _cvd4h: print(f"  CVD4H={_cvd4h:+.0f} {'🟢买主导' if _cvd4h>0 else '🔴卖主导'}")
-            if _tb>=2: print(f"  ✅ Taker{_tb}/3 聪明钱买盘确认")
-            elif _tb==1: print(f"  ⚠️ Taker{_tb}/3 弱确认 等第2个周期")
-            else: print(f"  🔴 Taker0/3 无买盘确认")
+            # CVD多周期
+            print(f"  【CVD大单方向】")
+            print(f"    1H={_cvd:+.0f}({_cvdsig}) 4H={_cvd4h:+.0f}({'🟢买主导' if _cvd4h>0 else '🔴卖主导'})")
+            # Taker
+            print(f"  【Taker主动买卖】")
+            print(f"    15M={_t15:.2f} 1H={_t1h:.2f} 4H={_t4h:.2f} → {_tb}/3 {'🟢买盘确认' if _tb>=2 else '⚠️弱确认' if _tb==1 else '🔴无买盘'}")
+            # LSR三层
+            print(f"  【LSR多空比 三层拆解】")
+            if _lsr_retail:
+                _retail_bull = _lsr_retail > 50
+                print(f"    散户: {_lsr_retail:.1f}% 多头 {'🔴散户贪婪=反向信号' if _lsr_retail>70 else '🟢散户恐慌=底部信号' if _lsr_retail<40 else '中性'}")
+            if _lsr_top_acct:
+                print(f"    大户账户: {_lsr_top_acct:.1f}% 多头 {'🟢大户看多' if _lsr_top_acct>55 else '🔴大户看空' if _lsr_top_acct<45 else '中性'}")
+            if _lsr_top_pos:
+                print(f"    大户持仓: {_lsr_top_pos:.1f}% 多头 {'🟢大户重仓多' if _lsr_top_pos>55 else '🔴大户重仓空' if _lsr_top_pos<45 else '中性'}")
+            if _lsr: print(f"    分歧度={_lsr:+.1f}pt {'🟢大户vs散户分歧大=聪明钱方向可信' if abs(_lsr)>5 else '中性'}")
+            # 鲸鱼
+            print(f"  【鲸鱼信号】")
+            print(f"    信号={_whale} OI变化={_whale_oi:+.3f}% 评分={_whale_sc}/10")
+            if _whale_fr: print(f"    鲸鱼FR={_whale_fr:.4f}%")
+            # 综合解读
+            print(f"  【聪明钱综合判断】")
+            if _tb>=2 and _cvd>0: print(f"    🟢 Taker{_tb}/3+CVD正 = 聪明钱做多确认")
+            elif _tb==0 and _cvd<-500: print(f"    🔴 Taker0/3+CVD大量卖出 = 聪明钱做空")
+            else: print(f"    ⚠️ Taker{_tb}/3 CVD={_cvd:+.0f} 多空博弈中")
 
             # S7 FVG/OB/EQL结构锚点 全周期全方位
             print(f"\n▌ S7 FVG/OB/EQL全周期结构锚点")
@@ -1129,17 +1155,26 @@ def mode_full(results: list, NOW: str):
             _ask_q = float(_s25.get('l2_ask_wall_qty', 0) or 0)
             _l2sig = _s25.get('l2_ob_signal', '')
             if _bid_w or _ask_w:
-                print(f"\n▌ S6-L2 订单簿深度(OBI)")
+                print(f"\n▌ S6-L2 订单簿深度(OBI 全量)")
                 _obi_d = '🟢买盘主导' if _obi25>10 else '🔴卖盘主导' if _obi25<-10 else '⚪均衡'
-                print(f"  OBI={_obi25:+.1f}({_obi_d})")
+                _l2_buy_walls=int(_s25.get('l2_n_buy_walls',0) or 0)
+                _l2_sell_walls=int(_s25.get('l2_n_sell_walls',0) or 0)
+                _l2_depth=float(_s25.get('l2_depth_ratio_1',0) or 0)
+                _l2_age=float(_s25.get('l2_age_min',0) or 0)
+                print(f"  OBI={_obi25:+.1f}({_obi_d}) 数据age={_l2_age:.1f}min")
+                print(f"  买墙数={_l2_buy_walls} 卖墙数={_l2_sell_walls} 深度比={_l2_depth:.2f}x")
                 if _bid_w:
-                    print(f"  bid_wall={_fmt(_bid_w)}({(_bid_w-_px25)/_px25*100:+.2f}%) qty={_bid_q:.1f}")
+                    print(f"  买墙: {_fmt(_bid_w)}({(_bid_w-_px25)/_px25*100:+.2f}%) qty={_bid_q:.1f}BTC")
                 if _ask_w:
-                    print(f"  ask_wall={_fmt(_ask_w)}({(_ask_w-_px25)/_px25*100:+.2f}%) qty={_ask_q:.1f}")
+                    print(f"  卖墙: {_fmt(_ask_w)}({(_ask_w-_px25)/_px25*100:+.2f}%) qty={_ask_q:.1f}BTC")
                 if _bid_q > 0 and _ask_q > 0:
                     _wr25 = _ask_q / _bid_q
-                    print(f"  ask/bid墙比={_wr25:.2f}x {'🔴卖压更大' if _wr25>1.5 else '🟢买盘更厚' if _wr25<0.7 else '⚪均衡'}")
+                    print(f"  ask/bid={_wr25:.2f}x {'🔴卖压更大' if _wr25>1.5 else '🟢买盘更厚' if _wr25<0.7 else '⚪均衡'}")
                 print(f"  L2信号={_l2sig}")
+                # 解读
+                if _obi25 > 5: print(f"  → 买盘厚度>卖盘 价格支撑较强")
+                elif _obi25 < -5: print(f"  → 卖盘厚度>买盘 价格承压较大")
+                else: print(f"  → 买卖盘均衡 等方向选择")
 
             # ─── Layer2: S10-OBvol 成交量OB强度 ───────────────────
             _ob_vs = _s25.get('ob_vol_strong', []) or []
