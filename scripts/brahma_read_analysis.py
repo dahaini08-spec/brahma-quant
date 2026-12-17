@@ -882,20 +882,6 @@ def mode_full(results: list, NOW: str):
             print(f"  S15 共振: {_res16}({_res_sc16:+.0f}) 物理信号{_phys_bull}多/0空{'→物理>技术' if _phys_bull>=2 else ''}")
             _can16 = (_qg16 is not False or _exempt16) and _ev16>0
             print(f"  S16 执行: sig={_sig16} EV={_ev16:+.3f}% → {'✅可入场' if _can16 else '❌等待'}")
-
-            # VIP输出
-            if _can16:
-                _dir_icon='🟢' if _sig16=='LONG' else '🔴'
-                _elo16=float(_s16.get('entry_lo',0)); _ehi16=float(_s16.get('entry_hi',0))
-                _sl16=float(_s16.get('sl',0)); _tp16=float(_s16.get('tp1',0))
-                print(f"\n🌿 {sym} VIP")
-                print(f"——— {sym} ${_px16:,.{_fmt16}f} ———")
-                print(f"{_dir_icon} {_sig16}｜挂单 ${_elo16:,.{_fmt16}f}~${_ehi16:,.{_fmt16}f}")
-                print(f"止损 ${_sl16:,.{_fmt16}f}｜目标 ${_tp16:,.{_fmt16}f} RR={_rr16:.2f}")
-                if _regime16 in ('BEAR_EARLY','BEAR_TREND') and _sig16=='LONG':
-                    print(f"⚠️ 逆势抄底 仓位≤5%")
-            else:
-                print(f"\n  → 系统拒绝入场 等待EV转正或结构确认")
         except Exception as _e16:
             print(f"[16步骤主链失败: {_e16}]")
             import traceback; traceback.print_exc()
@@ -1161,6 +1147,22 @@ def mode_full(results: list, NOW: str):
             print(f"[25步骤输出失败: {_e25}]")
 
         pass  # [永久删除 旧S1-S12 steps缓存块 2026-12-16 苏摩111]
+
+
+
+# VIP输出
+        if _can16:
+            _dir_icon='🟢' if _sig16=='LONG' else '🔴'
+            _elo16=float(_s16.get('entry_lo',0)); _ehi16=float(_s16.get('entry_hi',0))
+            _sl16=float(_s16.get('sl',0)); _tp16=float(_s16.get('tp1',0))
+            print(f"\n🌿 {sym} VIP")
+            print(f"——— {sym} ${_px16:,.{_fmt16}f} ———")
+            print(f"{_dir_icon} {_sig16}｜挂单 ${_elo16:,.{_fmt16}f}~${_ehi16:,.{_fmt16}f}")
+            print(f"止损 ${_sl16:,.{_fmt16}f}｜目标 ${_tp16:,.{_fmt16}f} RR={_rr16:.2f}")
+            if _regime16 in ('BEAR_EARLY','BEAR_TREND') and _sig16=='LONG':
+                print(f"⚠️ 逆势抄底 仓位≤5%")
+        else:
+            print(f"\n  → 系统拒绝入场 等待EV转正或结构确认")
 
 # ══ 模式4: 深度审核 ══════════════════════════════════════
 def mode_audit(results: list, NOW: str, aa: dict):
