@@ -787,6 +787,10 @@ def mode_full(results: list, NOW: str):
             _ema1w = (_cd16.get('1W',{}) or {}).get('ema_trend','')
             print(f"  短周期EMA: {_ema_bear}/3周期bear | 1W EMA={'bull✅' if _ema1w=='bull' else 'bear'}")
             print(f"  体制: {'短空长多(回调机会)' if _ema1w=='bull' and _ema_bear>=2 else '全面空头' if _ema1w=='bear' else '结构分化'}")
+            # EMA全周期表格
+            _ema_all = [(tf,((_cd16.get(tf,{}) or {}).get('ema_trend','?'))) for tf in ['5M','15M','1H','4H','1D','1W']]
+            _ema_line = ' | '.join([f"{tf}={'🟢' if v=='bull' else '🔴' if v=='bear' else '?'}{v}" for tf,v in _ema_all])
+            print(f"  全周期: {_ema_line}")
 
             # S4 MACD实时
             print(f"\n▌ S4 MACD实时动能")
@@ -810,6 +814,8 @@ def mode_full(results: list, NOW: str):
             _oisq=_s16.get('oi_squeeze','')
             print(f"  15M={_oi15:+.2f}% 1H={_oi1h:+.2f}% 4H={_oi4h:+.2f}%")
             if _oisq and _oisq!='NORMAL': print(f"  OI状态: {_oisq}🔥 能量蓄势")
+            _oi5m=float(_s16.get('oi_5m_chg',0) or 0); _oi1d=float(_s16.get('oi_1d_chg',0) or 0)
+            if _oi5m or _oi1d: print(f"  5M={_oi5m:+.2f}% 1D={_oi1d:+.2f}%")
             # 解读
             if _oi1h > 0.5 and _oi4h > 0.5:
                 print(f"  → 多头持续建仓 ✅ 资金进场确认")
@@ -829,6 +835,11 @@ def mode_full(results: list, NOW: str):
             _fear=int(_s16.get('fear_greed',50) or 50)
             print(f"  CVD={_cvd:+.0f}({_cvdsig}) | Taker:{_t15:.2f}/{_t1h:.2f}/{_t4h:.2f}({'🟢' if _tb>=2 else '🔴'}{_tb}/3)")
             print(f"  LSR={_lsr:+.1f}pt | whale={_whale} | fear={_fear}({'极恐=底部机会' if _fear<=10 else ''})")
+            _cvd4h=float(_s16.get('cvd_4h',0) or 0)
+            if _cvd4h: print(f"  CVD4H={_cvd4h:+.0f} {'🟢买主导' if _cvd4h>0 else '🔴卖主导'}")
+            if _tb>=2: print(f"  ✅ Taker{_tb}/3 聪明钱买盘确认")
+            elif _tb==1: print(f"  ⚠️ Taker{_tb}/3 弱确认 等第2个周期")
+            else: print(f"  🔴 Taker0/3 无买盘确认")
 
             # S7 FVG/OB/EQL结构锚点 全周期全方位
             print(f"\n▌ S7 FVG/OB/EQL全周期结构锚点")
@@ -932,6 +943,11 @@ def mode_full(results: list, NOW: str):
             _fr=float(_s16.get('fr',0) or 0); _fr8h=float(_s16.get('fr_8h_avg',0)); _fr_tr=_s16.get('fr_trend','')
             print(f"  FR={_fr:.4%} FR8H={_fr8h*100:.4f}% {_fr_tr}{'🟢空头减仓' if _fr_tr=='FALLING' else '⚠️多头付费增加' if _fr_tr=='RISING' else ''}")
             print(f"  恐贪={_fear} {'极恐=历史底部机会' if _fear<=10 else ''}")
+            _fr_whale=float(_s16.get('fr_whale',0) or 0)
+            _fr_div=float(_s16.get('fr_whale_div',0) or 0)
+            if _fr_whale: print(f"  鲸鱼FR={_fr_whale:.4f}% 分歧={_fr_div:+.4f}%")
+            if _fr_tr=='FALLING': print(f"  → FR下降=空头主动平仓✅ 多头成本降低")
+            elif _fr_tr=='RISING': print(f"  → FR上升=多头付费⚠️ 过热风险")
 
             # S10 GEX做市商结构
             print(f"\n▌ S10 GEX做市商结构")
@@ -940,6 +956,10 @@ def mode_full(results: list, NOW: str):
             _gex_pct=(_px16-_zf)/_px16*100
             print(f"  ZF=${_zf:,.{_fmt16}f} 现价{'上方' if _px16>_zf else '下方'}{abs(_gex_pct):.3f}%")
             print(f"  {_gex_dir} → {'做市商买入模式✅' if _px16>_zf else '做市商卖出模式⚠️'}")
+            if _px16>_zf:
+                print(f"  → 价格在ZF上方: 下跌→做市商买入对冲 = 天然托底")
+            else:
+                print(f"  → 价格在ZF下方: 下跌→做市商卖出对冲 = 助跌区 ⚠️")
 
             # S11 达摩院/系统裁决
             print(f"\n▌ S11 达摩院系统裁决")
@@ -1183,13 +1203,17 @@ def mode_full(results: list, NOW: str):
             _eql_sw  = bool(_s25.get('eql_lo_swept', False))
             _critic25 = int(_s25.get('critic_score', 0) or 0)
 
-            print(f"\n▌ S19 跨周期共振")
+            print(f"\n▌ S19 跨周期共振(全周期明细)")
             if _res_sig:
                 _res_det = _s25.get('resonance_detail', {}) or {}
                 _det_str = '/'.join([_res_det.get(tf, {}).get('dir', '?')[0].upper()
                                      for tf in ['5M','15M','1H','4H','1D','1W'] if _res_det.get(tf)])
                 print(f"  共振={_res_sig}({_res_sc:+.0f}) [{_det_str}]")
                 print(f"  多{_res_b}/空{_res_br}/6")
+                # 解读
+                if _res_sc <= -80: print(f"  ⚠️ 技术面极度看空 但物理信号优先裁决")
+                elif _res_sc >= 80: print(f"  ✅ 技术面极度看多 共振支撑入场")
+                elif abs(_res_sc)<30: print(f"  ⚪ 共振中性 参考物理信号")
 
             print(f"\n▌ S20 物理信号优先裁决")
             _gex_ok = _px25 > _zf25
@@ -1198,6 +1222,11 @@ def mode_full(results: list, NOW: str):
             _phys = sum([_gex_ok, _eql_ok, _fear_ok])
             print(f"  GEX正Gamma={'✅' if _gex_ok else '❌'} EQL已扫={'✅' if _eql_ok else '⬜'} fear极值={'✅' if _fear_ok else '—'}")
             print(f"  物理信号={_phys}/3 {'→物理>技术(逆势做多合理)' if _phys>=2 and _res_sc<-50 else ''}")
+            _phys_items=[]
+            if _gex_ok: _phys_items.append(f"GEX正Gamma+{(_px25-_zf25)/_zf25*100:.1f}%")
+            if _eql_ok: _phys_items.append("EQL已扫底部确认")
+            if _fear_ok: _phys_items.append(f"极恐fear={_fear25}")
+            if _phys_items: print(f"  物理满足: {' | '.join(_phys_items)}")
 
             print(f"\n▌ S21 达摩院EV裁决")
             print(f"  EV={_ev25:+.3f}% sig={_sig25} Critic={_critic25}/10")
@@ -1212,10 +1241,20 @@ def mode_full(results: list, NOW: str):
             _exempt = _bottom and _ema_1w and _tb25 >= 2 and _hurst25 >= 0.95
             print(f"  bottom={_bottom} ema1W={_ema_1w} Taker={_tb25}/3 Hurst={_hurst25:.3f}")
             print(f"  质量门: {'✅豁免入场' if _exempt else '⚠️拦截(等Taker≥2/3)'}")
+            if not _exempt:
+                _miss=[]
+                if not _bottom: _miss.append(f"fear={_fear25}>20且RSI1W={_rsi_1w:.0f}>32")
+                if not _ema_1w: _miss.append("1W EMA非bull")
+                if _tb25<2: _miss.append(f"Taker={_tb25}/3→需2/3")
+                if _miss: print(f"  缺: {' | '.join(_miss)}")
+            else:
+                print(f"  ✅ 全部豁免条件满足 可入场")
 
             print(f"\n▌ S23 GEX方向裁决")
             print(f"  ZeroFlip={_fmt(_zf25)} 现价={_fmt(_px25)}({(_px25-_zf25)/_zf25*100 if _zf25 else 0:+.2f}%)")
             print(f"  {_gex_dir} → {'做市商托底买入✅' if _gex_ok else '做市商助跌⚠️'}")
+            _zf_dist=abs(_px25-_zf25)/_px25*100 if _zf25 else 0
+            print(f"  距ZF={_zf_dist:.2f}% {'✅远离安全' if _zf_dist>2 else '⚠️接近翻转' if _zf_dist<1 else '中性距离'}")
 
             print(f"\n▌ S24 EQL状态裁决")
             if _eql_lo:
