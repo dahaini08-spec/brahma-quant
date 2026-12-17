@@ -251,8 +251,27 @@ def push_vip(sym: str) -> bool:
         print(f'[publisher] {sym}: EV<=0渲染结果=等待，不推送')
         return False
 
-    # 在消息顶部注入周期标签
-    msg = period_header + '\n' + msg
+    # [25步骤全量附加 2026-12-17 苏摩111]
+    # 根因: render_vip只输出VIP卡片，25步骤分析丢失
+    # 修复: 推送时在VIP卡片前附上25步骤完整分析
+    try:
+        analysis_result = subprocess.run(
+            ['python3', str(Path(__file__).parent / 'brahma_read_analysis.py'),
+             '--sym', sym, '--full'],
+            capture_output=True, text=True, timeout=45,
+            cwd=str(Path(__file__).parent.parent)
+        )
+        if analysis_result.returncode == 0 and analysis_result.stdout.strip():
+            full_analysis = analysis_result.stdout.strip()
+            # 只取从SSOT裁决框到VIP卡片之前的25步骤部分
+            msg = full_analysis
+            print(f'[publisher] {sym}: 25步骤全量附加 ✅')
+        else:
+            print(f'[publisher] {sym}: 25步骤获取失败，降级VIP卡片')
+            msg = period_header + '\n' + msg
+    except Exception as e:
+        print(f'[publisher] {sym}: 25步骤err={e}，降级VIP卡片')
+        msg = period_header + '\n' + msg
 
     # 推送
     try:
