@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """
+ANALYSIS_VERSION = "v3.0-25steps-2026-12-17"  # 防退化版本号
+STEPS_MIN = 20  # 低于此数量视为退化
 brahma_read_analysis.py — 梵天唯一分析读取路径 v2.0
 [设计院封印 2026-11-21 苏摩111]
 
@@ -998,7 +1000,7 @@ def mode_full(results: list, NOW: str):
             else:
                 print(f"  → 价格在ZF下方: 下跌→做市商卖出对冲 = 助跌区 ⚠️")
 
-            # S11 达摩院/系统裁决
+            # S11 达摩院/系统裁决 (P0-C补全 2026-12-17 苏摩111)
             print(f"\n▌ S11 达摩院系统裁决")
             _sig16=_s16.get('signal_dir',''); _ev16=float(_s16.get('ev_pct',0))
             _rr16=float(_s16.get('rr',0)); _crit16=_s16.get('critic_score',0)
@@ -1009,7 +1011,23 @@ def mode_full(results: list, NOW: str):
             _bottom16=_fear<=20 or _rsi1w16<=32
             _hurst_ok16=_hurst>0.6 or (_bottom16 and _hurst>=0.95)
             _exempt16=_bottom16 and _ema1w16 and _tb16>=2 and _hurst_ok16
+            # P0-C新增字段
+            _council_v16=_s16.get('council_verdict','')
+            _council_n16=int(_s16.get('council_n_approve',0) or 0)
+            _bb_sq16=_s16.get('bb_squeeze','')
+            _btc_eth16=bool(_s16.get('btc_eth_regime_aligned',False))
+            _ev_val16=float(_s16.get('ev_val',0) or 0)
+            _entry_src16=_s16.get('entry_src','')
             print(f"  体制={_regime16} Critic={_crit16}/10")
+            if _council_v16:
+                _cv_icon='✅' if _council_v16=='PASS' else '❌'
+                print(f"  议会裁决={_council_v16}{_cv_icon} ({_council_n16}/3赞成)")
+            if _bb_sq16:
+                print(f"  BB挤压={_bb_sq16}{'🔥能量蓄积' if _bb_sq16=='SQUEEZE' else ''}")
+            if _btc_eth16:
+                print(f"  BTC+ETH体制对齐✅ 双标的共振增强")
+            if _ev_val16:
+                print(f"  EV绝对值={_ev_val16:.2f}%{' src='+_entry_src16 if _entry_src16 else ''}")
             print(f"  质量门: {'✅底部豁免' if _exempt16 else '⚠️拦截(Hurst='+str(_hurst)+')'}")
             print(f"  EV={_ev16:+.3f}% → {'✅正EV可推送' if _ev16>0 else '❌负EV拦截'}")
 
@@ -1531,3 +1549,25 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+# ── publisher直接import入口 (P0-A修复 2026-12-17 苏摩111) ──────────────────
+def _run_full_analysis(sym: str) -> str:
+    """
+    供brahma_publisher.py直接import调用，返回25步骤完整输出字符串
+    消灭subprocess超时问题
+    """
+    import io, contextlib
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            # 直接调用主链分析逻辑
+            import sys as _sys_ra
+            _sys_ra.argv = ['brahma_read_analysis.py', '--sym', sym, '--full']
+            # 读取SSOT并输出完整分析
+            main()
+    except SystemExit:
+        pass
+    except Exception as e:
+        return f'[_run_full_analysis] err: {e}'
+    return buf.getvalue()

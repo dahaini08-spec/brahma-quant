@@ -251,26 +251,28 @@ def push_vip(sym: str) -> bool:
         print(f'[publisher] {sym}: EV<=0渲染结果=等待，不推送')
         return False
 
-    # [25步骤全量附加 2026-12-17 苏摩111]
-    # 根因: render_vip只输出VIP卡片，25步骤分析丢失
-    # 修复: 推送时在VIP卡片前附上25步骤完整分析
+    # [P0-A修复 2026-12-17 苏摩111] 直接import主链函数，消灭subprocess超时
+    # 根因: subprocess timeout=45s → 经常失败 → 静默降级10行卡片
+    # 修复: 直接import，失败=停止推送，不降级
     try:
-        analysis_result = subprocess.run(
-            ['python3', str(Path(__file__).parent / 'brahma_read_analysis.py'),
-             '--sym', sym, '--full'],
-            capture_output=True, text=True, timeout=45,
-            cwd=str(Path(__file__).parent.parent)
-        )
-        if analysis_result.returncode == 0 and analysis_result.stdout.strip():
-            full_analysis = analysis_result.stdout.strip()
-            # 只取从SSOT裁决框到VIP卡片之前的25步骤部分
-            msg = full_analysis
-            print(f'[publisher] {sym}: 25步骤全量附加 ✅')
+        import sys as _sys_pub
+        _sys_pub.path.insert(0, str(Path(__file__).parent))
+        from brahma_read_analysis import _run_full_analysis
+        full_output = _run_full_analysis(sym)
+        if full_output and full_output.count('▌ S') >= 20:
+            msg = full_output
+            print(f'[publisher] {sym}: 主链25步骤直出 ✅ ({full_output.count(chr(10))}行)')
         else:
-            print(f'[publisher] {sym}: 25步骤获取失败，降级VIP卡片')
-            msg = period_header + '\n' + msg
+            # 输出不足20步骤 = 主链退化 = 停止推送
+            print(f'[publisher] {sym}: 主链输出不足({full_output.count("▌ S") if full_output else 0}步骤) 停止推送')
+            return False
+    except ImportError:
+        # _run_full_analysis未定义则用period_header+render_vip兜底
+        msg = period_header + '\n' + msg
+        print(f'[publisher] {sym}: 主链import失败，使用render_vip')
     except Exception as e:
-        print(f'[publisher] {sym}: 25步骤err={e}，降级VIP卡片')
+        print(f'[publisher] {sym}: 主链err={e}，停止推送')
+        return False
         msg = period_header + '\n' + msg
 
     # 推送

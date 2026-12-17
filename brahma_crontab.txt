@@ -316,16 +316,20 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [封印修复③ 2026-10-05 苏摩111] 梵天定时分析 UTC01/09/17 超时240s防exit124
 # [P1-D 2026-12-03 苏摩111] 分时段分析频率：亚盘2H/欧盘1H/美盘1.5H，AI调用≤20次/天
 # 亚盘 00~08 UTC: 每2H（4次）
-15 0,2,4,6 * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_manual_analysis.py --symbols BTC ETH >> logs/auto_analysis.log 2>&1
+# [P0-X修复 2026-12-17 苏摩111 主链替换旧脚本] 亚盘 每2H
+15 0,2,4,6 * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_read_analysis.py --sym BTC ETH --full >> logs/auto_analysis.log 2>&1
 # 欧盘 08~16 UTC: 每1H（8次）
-15 8,9,10,11,12,13,14,15 * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_manual_analysis.py --symbols BTC ETH >> logs/auto_analysis.log 2>&1
+# [P0-X修复 2026-12-17 苏摩111 主链替换旧脚本] 欧盘 每1H
+15 8,9,10,11,12,13,14,15 * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_read_analysis.py --sym BTC ETH --full >> logs/auto_analysis.log 2>&1
 # [Fix-VIPValidator 2026-12-08 苏摩111] 主链运行后自主核查VIP策略逻辑
 20 8,9,10,11,12,13,14,15 * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_vip_validator.py >> logs/vip_validator.log 2>&1
 20 0,2,4,6,16,18,20,22 * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_vip_validator.py >> logs/vip_validator.log 2>&1
 # 美盘 16~24 UTC: 每1.5H（6次）
-15 16,18,20,22 * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_manual_analysis.py --symbols BTC ETH >> logs/auto_analysis.log 2>&1
+# [P0-X修复 2026-12-17 苏摩111 主链替换旧脚本] 美盘 每1.5H
+15 16,18,20,22 * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_read_analysis.py --sym BTC ETH --full >> logs/auto_analysis.log 2>&1
 # [Fix-NightCoverage 2026-12-08 苏摩111] 深夜空档补全（BRAHMA_NO_LLM=1节省积分）
-15 1,3,5,7,17,19,21,23 * * * cd /root/.openclaw/workspace/trading-system && BRAHMA_NO_LLM=1 timeout 55 python3 scripts/brahma_manual_analysis.py --symbols BTC ETH >> logs/auto_analysis_light.log 2>&1
+# [P0-X修复 2026-12-17 苏摩111 主链替换旧脚本] 深夜补全
+15 1,3,5,7,17,19,21,23 * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_read_analysis.py --sym BTC ETH --full >> logs/auto_analysis_light.log 2>&1
 # 总计: 4+8+4=16次/天 ✅ < 33次限制  # [原 15 */2 FIX 2026-11-18 苏摩111 4h→2h]
 # [TRIM 2026-11-15 苏摩111 精简至35任务] 20 1,9,17 * * * cd /root/.openclaw/workspace/trading-system && timeout 180 python3 scripts/brahma_full_analysis.py --symbols BTC ETH >> logs/full_analysis.log 2>&1  # [顶层全量分析 2026-11-10 苏摩111] 每天三次,manual_analysis后5分钟运行
 

@@ -1,4 +1,6 @@
 # [seal 2026-10-18 soma111] DATA SOURCE CONSTITUTION
+# [DEPRECATED 2026-12-17 苏摩111] 请使用 brahma_read_analysis.py --sym BTC ETH --full
+# 此脚本已被主链取代，保留仅供紧急回滚，禁止在新逻辑中调用
 # All contract analysis data: U-margined perpetual API (fapi.binance.com)
 # Forbidden: api.binance.com for contract OI/LSR/FR/Taker data
 FAPI_BASE = "https://fapi.binance.com"  # U-margined perpetual <- primary source

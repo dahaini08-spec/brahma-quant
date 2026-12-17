@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# [DEPRECATED 2026-12-17 苏摩111] 请使用 brahma_read_analysis.py --sym BTC ETH --full
+# 此脚本已被主链取代，保留仅供紧急回滚，禁止在新逻辑中调用
 """
 brahma_deep_analysis.py — 梵天2.0强制深度分析引擎
 [封印 2026-10-19 苏摩111]

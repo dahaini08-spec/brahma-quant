@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# [DEPRECATED 2026-12-17 苏摩111] 请使用 brahma_read_analysis.py --sym BTC ETH --full
+# 此脚本已被主链取代，保留仅供紧急回滚，禁止在新逻辑中调用
 """
 brahma_daily_report.py — P0-H 日报Bot
 借鉴 Polymarket Bot "诚实回测+闭环验证" 工程精神
