@@ -22,6 +22,7 @@ import json, time, sys, argparse
 from pathlib import Path
 
 WORKDIR  = Path(__file__).parent.parent
+_BASE_ra = Path(__file__).parent.parent
 MAX_AGE_H = 3.0
 
 # ══ 数据加载 ══════════════════════════════════════════════
@@ -723,6 +724,16 @@ def mode_full(results: list, NOW: str):
             _hurst_ok_u = _hurst_u > 0.6 or (_bottom_u and _hurst_u >= 0.95)
             _exempt_u = _bottom_u and _ema1w_u and _tb_u >= 2 and _hurst_ok_u
             _can_publish_u = (_qg_u is not False or _exempt_u) and _ev_u > 0
+
+            # ── 双模型数据层校验（主链集成）──
+            try:
+                import sys as _sys2
+                _sys2.path.insert(0, str(_BASE_ra / 'scripts'))
+                from brahma_data_validator import full_data_audit as _dv_audit
+                _dv_report = _dv_audit(sym)
+                print(_dv_report)
+            except Exception as _dve:
+                print(f"  [DV] 数据校验跳过: {_dve}")
 
             print(f"\n{'╔'+'═'*54+'╗'}")
             print(f"║  SSOT唯一裁决 · {sym} ${_px_u:,.{_fmt_u}f}  ║")
