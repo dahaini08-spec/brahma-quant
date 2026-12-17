@@ -830,23 +830,92 @@ def mode_full(results: list, NOW: str):
             print(f"  CVD={_cvd:+.0f}({_cvdsig}) | Taker:{_t15:.2f}/{_t1h:.2f}/{_t4h:.2f}({'🟢' if _tb>=2 else '🔴'}{_tb}/3)")
             print(f"  LSR={_lsr:+.1f}pt | whale={_whale} | fear={_fear}({'极恐=底部机会' if _fear<=10 else ''})")
 
-            # S7 FVG/OB/EQL结构锚点
-            print(f"\n▌ S7 FVG/OB/EQL结构锚点")
-            _fvg5=float(_s16.get('fvg_5m_lo',0)); _fvg15=float(_s16.get('fvg_15m_lo',0)); _fvg1h=float(_s16.get('fvg_1h_lo',0))
-            _fvg1w_lo=float(_s16.get('fvg_1w_lo',0)); _fvg1w_hi=float(_s16.get('fvg_1w_hi',0))
+            # S7 FVG/OB/EQL结构锚点 全周期全方位
+            print(f"\n▌ S7 FVG/OB/EQL全周期结构锚点")
+            # FVG字段全量
+            _fvg5lo=float(_s16.get('fvg_5m_lo',0)); _fvg5hi=float(_s16.get('fvg_5m_hi',0))
+            _fvg15lo=float(_s16.get('fvg_15m_lo',0)); _fvg15hi=float(_s16.get('fvg_15m_hi',0))
+            _fvg1hlo=float(_s16.get('fvg_1h_lo',0)); _fvg1hhi=float(_s16.get('fvg_1h_hi',0))
+            _fvg4hlo=float(_s16.get('fvg_4h_lo',0)); _fvg4hhi=float(_s16.get('fvg_4h_hi',0))
+            _fvg4hdir=_s16.get('fvg_4h','')
+            _fvg1dlo=float(_s16.get('fvg_1d_lo',0)); _fvg1dhi=float(_s16.get('fvg_1d_hi',0))
+            _fvg1ddir=_s16.get('fvg_1d','')
+            _fvg1wlo=float(_s16.get('fvg_1w_lo',0)); _fvg1whi=float(_s16.get('fvg_1w_hi',0))
+            _fvg1wdir=_s16.get('fvg_1w_dir',''); _fvg1wage=int(_s16.get('fvg_1w_age',0) or 0)
             _bl15lo=float(_s16.get('fvg_15m_bull_lo',0)); _bl15hi=float(_s16.get('fvg_15m_bull_hi',0))
-            _ob5bl=float(_s16.get('ob_5m_bull_lo',0)); _ob5el=float(_s16.get('ob_5m_bear_lo',0)); _ob5bh=float(_s16.get('ob_5m_bear_hi',0))
+            # OB字段全量
+            _ob5blo=float(_s16.get('ob_5m_bull_lo',0)); _ob5bhi=float(_s16.get('ob_5m_bull_hi',0) or 0)
+            _ob5elo=float(_s16.get('ob_5m_bear_lo',0)); _ob5ehi=float(_s16.get('ob_5m_bear_hi',0))
+            _ob15blo=float(_s16.get('ob_15m_bear_lo',0) or 0); _ob15bhi=float(_s16.get('ob_15m_bear_hi',0) or 0)
+            # EQL/EQH
             _eql_lo=float(_s16.get('eql_lo',0)); _eql_hi=float(_s16.get('eql_hi',0))
             _eql_lo_sw=bool(_s16.get('eql_lo_swept',False)); _eql_hi_sw=bool(_s16.get('eql_hi_swept',False))
-            if _fvg5: print(f"  FVG磁铁: 5M=${_fvg5:,.{_fmt16}f} 15M=${_fvg15:,.{_fmt16}f} 1H=${_fvg1h:,.{_fmt16}f}")
-            if _fvg1w_lo: print(f"  FVG1W: ${_fvg1w_lo:,.{_fmt16}f}~${_fvg1w_hi:,.{_fmt16}f}")
-            if _bl15lo: print(f"  BULL_FVG15M: ${_bl15lo:,.{_fmt16}f}~${_bl15hi:,.{_fmt16}f} ← 当前支撑区")
-            if _ob5el: print(f"  OB5M BEAR: ${_ob5el:,.{_fmt16}f}~${_ob5bh:,.{_fmt16}f} ← 阻力")
-            if _ob5bl: print(f"  OB5M BULL: ${_ob5bl:,.{_fmt16}f} ← 支撑")
+            _eql_lo_dist=float(_s16.get('eql_lo_dist',0) or 0); _eql_hi_dist=float(_s16.get('eql_hi_dist',0) or 0)
+            # --- FVG上方(阻力) / 下方(支撑) ---
+            print(f"  【FVG 上方阻力区】")
+            _fvg_above = [(tf,lo,hi,d) for tf,lo,hi,d in [
+                ('5M',_fvg5lo,_fvg5hi,'BEAR'),('15M',_fvg15lo,_fvg15hi,'BEAR'),
+                ('1H',_fvg1hlo,_fvg1hhi,'BEAR'),('4H',_fvg4hlo,_fvg4hhi,_fvg4hdir),
+                ('1D',_fvg1dlo,_fvg1dhi,_fvg1ddir),('1W',_fvg1wlo,_fvg1whi,_fvg1wdir)
+            ] if lo and lo > _px16]
+            _fvg_below = [(tf,lo,hi,d) for tf,lo,hi,d in [
+                ('5M',_fvg5lo,_fvg5hi,'BEAR'),('15M',_fvg15lo,_fvg15hi,'BEAR'),
+                ('1H',_fvg1hlo,_fvg1hhi,'BEAR'),('4H',_fvg4hlo,_fvg4hhi,_fvg4hdir),
+                ('1D',_fvg1dlo,_fvg1dhi,_fvg1ddir)
+            ] if lo and lo < _px16]
+            if _fvg_above:
+                for tf,lo,hi,d in sorted(_fvg_above, key=lambda x: x[1]):
+                    dist=(lo-_px16)/_px16*100
+                    print(f"    {tf} {d} ${lo:,.{_fmt16}f}~${hi:,.{_fmt16}f} (+{dist:.2f}%)")
+            else:
+                print(f"    无上方FVG")
+            print(f"  【FVG 下方支撑区】")
+            if _bl15lo: print(f"    15M BULL ${_bl15lo:,.{_fmt16}f}~${_bl15hi:,.{_fmt16}f} (当前支撑)")
+            if _fvg_below:
+                for tf,lo,hi,d in sorted(_fvg_below, key=lambda x: -x[1]):
+                    dist=(_px16-hi)/_px16*100
+                    print(f"    {tf} {d} ${lo:,.{_fmt16}f}~${hi:,.{_fmt16}f} (-{dist:.2f}%)")
+            # --- OB全量 ---
+            print(f"  【OB 上方阻力区】")
+            _obs_above = []
+            if _ob15blo and _ob15blo > _px16: _obs_above.append(('15M','BEAR',_ob15blo,_ob15bhi))
+            if _ob5elo and _ob5elo > _px16: _obs_above.append(('5M','BEAR',_ob5elo,_ob5ehi))
+            # OBvol强阻力
+            for _ob in (_s16.get('ob_vol_strong') or []):
+                if isinstance(_ob,dict) and float(_ob.get('lo',0))>_px16:
+                    _obs_above.append((_ob.get('interval','4H').upper(), _ob.get('type','').replace('_OB',''),
+                                      float(_ob.get('lo',0)),float(_ob.get('hi',0)),float(_ob.get('strength',0))))
+            if _obs_above:
+                for ob in sorted(_obs_above, key=lambda x: x[2]):
+                    dist=(ob[2]-_px16)/_px16*100
+                    st=f" str={ob[4]:.2f}" if len(ob)>4 else ""
+                    print(f"    {ob[0]} {ob[1]} OB ${ob[2]:,.{_fmt16}f}~${ob[3]:,.{_fmt16}f} (+{dist:.2f}%){st}")
+            else:
+                print(f"    无上方OB")
+            print(f"  【OB 下方支撑区】")
+            _obs_below = []
+            if _ob5blo and _ob5blo < _px16: _obs_below.append(('5M','BULL',_ob5blo,_ob5bhi))
+            if _ob15blo and _ob15blo < _px16: _obs_below.append(('15M','BEAR',_ob15blo,_ob15bhi))
+            if _ob5elo and _ob5elo < _px16: _obs_below.append(('5M','BEAR',_ob5elo,_ob5ehi))
+            for _ob in (_s16.get('ob_vol_strong') or []):
+                if isinstance(_ob,dict) and float(_ob.get('lo',0))<_px16:
+                    _obs_below.append((_ob.get('interval','4H').upper(), _ob.get('type','').replace('_OB',''),
+                                      float(_ob.get('lo',0)),float(_ob.get('hi',0)),float(_ob.get('strength',0))))
+            if _obs_below:
+                for ob in sorted(_obs_below, key=lambda x: -x[2]):
+                    dist=(_px16-ob[3])/_px16*100
+                    st=f" str={ob[4]:.2f}" if len(ob)>4 else ""
+                    print(f"    {ob[0]} {ob[1]} OB ${ob[2]:,.{_fmt16}f}~${ob[3]:,.{_fmt16}f} (-{dist:.2f}%){st}")
+            else:
+                print(f"    无下方OB")
+            # --- EQL/EQH ---
             _pos_lo='上方' if _eql_lo>_px16 else '下方'
             _pos_hi='上方' if _eql_hi>_px16 else '下方'
-            print(f"  EQL={_pos_lo}${_eql_lo:,.{_fmt16}f}({'✅已扫=底部确认' if _eql_lo_sw else '⬜未扫=猎杀目标'})")
-            print(f"  EQH={_pos_hi}${_eql_hi:,.{_fmt16}f}({'✅已扫' if _eql_hi_sw else '⬜未扫'})")
+            print(f"  【流动性猎杀目标】")
+            print(f"    EQL {_pos_lo} ${_eql_lo:,.{_fmt16}f}({_eql_lo_dist:+.1f}%) {'✅已扫=底部确认' if _eql_lo_sw else '⬜未扫=主力目标'}")
+            print(f"    EQH {_pos_hi} ${_eql_hi:,.{_fmt16}f}({_eql_hi_dist:+.1f}%) {'✅已扫' if _eql_hi_sw else '⬜未扫'}")
+            # 1W FVG远期磁铁
+            if _fvg1wlo: print(f"  【1W大级别FVG磁铁】BEAR ${_fvg1wlo:,.{_fmt16}f}~${_fvg1whi:,.{_fmt16}f} age={_fvg1wage}bars")
 
             # S8 波动率/期权物理边界
             print(f"\n▌ S8 波动率/期权物理边界")
@@ -1002,7 +1071,7 @@ def mode_full(results: list, NOW: str):
             elif _fear25 >= 80:
                 print(f"  🚨 极度贪婪({_fear25}) = 高估区，警惕回调")
 
-            # ─── Layer1: S4-SMC 结构层 ─────────────────────────────
+            # ─── Layer1: S4-SMC 结构层 全周期全方位 ─────────────────────────────
             _bos_1h = _s25.get('smc_bos_1h', '')
             _choch_1h = _s25.get('smc_choch_1h', '')
             _bias_1h = _s25.get('smc_bias_1h', '')
@@ -1011,18 +1080,26 @@ def mode_full(results: list, NOW: str):
             _bias_4h = _s25.get('smc_bias_4h', '')
             _sh25 = float(_s25.get('swing_high', 0) or 0)
             _sl25 = float(_s25.get('swing_low', 0) or 0)
-            if _choch_1h or _choch_4h:
-                print(f"\n▌ S4-SMC 结构层(BOS/CHOCH/Swing)")
-                print(f"  1H: BOS={_bos_1h or 'NONE'} CHOCH={_choch_1h or 'NONE'} bias={_bias_1h}")
-                print(f"  4H: BOS={_bos_4h or 'NONE'} CHOCH={_choch_4h or 'NONE'} bias={_bias_4h}")
-                if _sh25 and _sl25:
-                    _sh_d = (_sh25 - _px25) / _px25 * 100
-                    _sl_d = (_sl25 - _px25) / _px25 * 100
-                    print(f"  Swing: H={_fmt(_sh25)}({_sh_d:+.1f}%) L={_fmt(_sl25)}({_sl_d:+.1f}%)")
-                if _choch_1h == 'BEAR_REVERSAL' and _choch_4h == 'BEAR_REVERSAL':
-                    print(f"  ⚔️ 1H+4H双周期CHOCH=BEAR → 熊市结构双确认，逆势做多需高SL保护")
-                elif _choch_1h == 'BULL_REVERSAL':
-                    print(f"  ⚔️ 1H CHOCH=BULL → 1H结构转多，关注4H确认")
+            _smc_sh = float(_s25.get('smc_last_sh', 0) or 0)
+            _smc_sl_v = float(_s25.get('smc_last_sl', 0) or 0)
+            _hh_cnt = int(_s25.get('smc_hh_count', 0) or 0)
+            _ll_cnt = int(_s25.get('smc_ll_count', 0) or 0)
+            print(f"\n▌ S4-SMC 结构层(全周期BOS/CHOCH/Swing)")
+            print(f"  {'TF':<6} {'BOS':<8} {'CHOCH':<18} {'bias'}")
+            print(f"  {'1H':<6} {(_bos_1h or 'NONE'):<8} {(_choch_1h or 'NONE'):<18} {_bias_1h}")
+            print(f"  {'4H':<6} {(_bos_4h or 'NONE'):<8} {(_choch_4h or 'NONE'):<18} {_bias_4h}")
+            if _sh25 and _sl25:
+                _sh_d = (_sh25 - _px25) / _px25 * 100
+                _sl_d = (_sl25 - _px25) / _px25 * 100
+                print(f"  Swing高: {_fmt(_sh25)}({_sh_d:+.1f}%) | Swing低: {_fmt(_sl25)}({_sl_d:+.1f}%)")
+            if _smc_sh: print(f"  最新SH: {_fmt(_smc_sh)}({(_smc_sh-_px25)/_px25*100:+.1f}%) | 最新SL: {_fmt(_smc_sl_v)}({(_smc_sl_v-_px25)/_px25*100:+.1f}%)")
+            print(f"  HH次数={_hh_cnt} LL次数={_ll_cnt}")
+            if _bos_1h == 'UP' and _bos_4h == 'UP':
+                print(f"  🔥 1H+4H双BOS=UP = 大级别结构突破 多头强确认✅")
+            elif _bos_1h == 'UP' and _bos_4h == 'NONE':
+                print(f"  ⚠️ 1H BOS=UP已突破 4H待确认 = 短线多头，迎接局面")
+            if _choch_1h == 'BEAR_REVERSAL' and _choch_4h == 'BEAR_REVERSAL':
+                print(f"  ⚔️ 双周期CHoCH=BEAR 旧结构残留，BOS更新为最新信号")
 
             # ─── Layer2: S6-L2 订单簿 ─────────────────────────────
             _obi25 = float(_s25.get('l2_obi', 0) or 0)
