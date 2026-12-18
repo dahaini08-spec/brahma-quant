@@ -1183,6 +1183,63 @@ def mode_full(results: list, NOW: str):
             _bid_q = float(_s25.get('l2_bid_wall_qty', 0) or 0)
             _ask_q = float(_s25.get('l2_ask_wall_qty', 0) or 0)
             _l2sig = _s25.get('l2_ob_signal', '')
+            # ── S4c 形态引擎 (旧脚本精华融合 2026-12-18 苏摩111) ─────────
+            try:
+                import sys as _sys_pe
+                _bb_path_s4c = str(_BASE_ra / 'brahma_brain')
+                _proj_path_s4c = str(_BASE_ra)
+                if _bb_path_s4c not in _sys_pe.path: _sys_pe.path.insert(0, _bb_path_s4c)
+                if _proj_path_s4c not in _sys_pe.path: _sys_pe.path.insert(0, _proj_path_s4c)
+                from brahma_brain.pattern_engine import pattern_score as _ps_fn
+                _k1h_ra = []
+                try:
+                    import urllib.request as _ur_pe, json as _json_pe
+                    _kd = _json_pe.loads(_ur_pe.urlopen(
+                        f'https://fapi.binance.com/fapi/v1/klines?symbol={sym}USDT&interval=1h&limit=60',
+                        timeout=5).read())
+                    _k1h_ra = [[float(x[1]),float(x[2]),float(x[3]),float(x[4])] for x in _kd]
+                except Exception: pass
+                if len(_k1h_ra) >= 20:
+                    _highs_ra = [x[1] for x in _k1h_ra]; _lows_ra=[x[2] for x in _k1h_ra]; _closes_ra=[x[3] for x in _k1h_ra]
+                    _sig_dir_ra = _sig_u if _sig_u in ('LONG','SHORT') else 'LONG'
+                    _pat_r = _ps_fn(_highs_ra, _lows_ra, _closes_ra, _sig_dir_ra)
+                    _pat_sc = int(_pat_r.get('score',0)); _pats = _pat_r.get('patterns',[])
+                    if _pats or _pat_sc>0:
+                        print(f"\n▌ S4c 形态引擎(K线形态识别)")
+                        print(f"  形态得分={_pat_sc} {'🔥强信号' if _pat_sc>=30 else '🟡中等' if _pat_sc>=10 else '中性'}")
+                        for _p in _pats[:3]:
+                            print(f"  形态: {_p}")
+                        if _pat_r.get('note'):
+                            print(f"  {_pat_r['note'][:60]}")
+            except Exception as _pe_err:
+                pass  # 形态引擎不影响主流程
+
+            # ── S6c 聪明钱6H微观结构 (旧脚本精华融合) ──────────────────────
+            try:
+                import urllib.request as _ur_s6c, json as _json_s6c
+                _top6h_d = _json_s6c.loads(_ur_s6c.urlopen(
+                    f'https://fapi.binance.com/futures/data/topLongShortAccountRatio?symbol={sym}USDT&period=1h&limit=6',
+                    timeout=5).read())
+                if _top6h_d and len(_top6h_d)>=2:
+                    _tl6h = [float(x.get('longAccount',0.5)) for x in _top6h_d]
+                    _top_delta = (_tl6h[-1]-_tl6h[0])*100
+                    _big_tr = 'INCREASING' if _tl6h[-1]>_tl6h[0] else 'DECREASING'
+                    _ret6h = float(_s16.get('lsr_retail',0) or 0)/100
+                    _div6h = abs(_tl6h[-1]-_ret6h)*100
+                    if _tl6h[-1]>0.60 and _ret6h<0.52:
+                        _sm6h_sig='STRONG_BULL🟢'; _sm6h_note=f'大户{_tl6h[-1]*100:.0f}%多 vs 散户{_ret6h*100:.0f}%多 大散分歧强'
+                    elif _tl6h[-1]>0.55:
+                        _sm6h_sig='MILD_BULL🟡'; _sm6h_note=f'大户{_tl6h[-1]*100:.0f}%多 偏多'
+                    elif _tl6h[-1]<0.45:
+                        _sm6h_sig='BEAR🔴'; _sm6h_note=f'大户{_tl6h[-1]*100:.0f}%多 空头主导'
+                    else:
+                        _sm6h_sig='NEUTRAL'; _sm6h_note=f'大户{_tl6h[-1]*100:.0f}%多 均衡'
+                    print(f"\n▌ S6c 聪明钱6H微观结构")
+                    print(f"  信号={_sm6h_sig} delta={_top_delta:+.1f}% 趋势={_big_tr}")
+                    print(f"  {_sm6h_note}")
+                    print(f"  6H大户占比: {[str(round(x*100,0))+'%' for x in _tl6h]}")
+            except Exception: pass
+
             if _bid_w or _ask_w:
                 print(f"\n▌ S6-L2 订单簿深度(OBI 全量)")
                 _obi_d = '🟢买盘主导' if _obi25>10 else '🔴卖盘主导' if _obi25<-10 else '⚪均衡'
@@ -1418,6 +1475,35 @@ def mode_full(results: list, NOW: str):
             _dir_icon='🟢' if _sig16=='LONG' else '🔴'
             _elo16=float(_s16.get('entry_lo',0)); _ehi16=float(_s16.get('entry_hi',0))
             _sl16=float(_s16.get('sl',0)); _tp16=float(_s16.get('tp1',0))
+            # ── S26 梵天大脑·交易员叙事 ──
+            print(f"\n▌ S26 梵天大脑·交易员叙事")
+            _narr_26 = []
+            if _regime_c in ['BULL_TREND','BULL_EARLY']:
+                _narr_26.append(f"宏观: {_regime_c} 趋势做多背景 等回调入场")
+            elif _regime_c == 'BEAR_EARLY':
+                _narr_26.append(f"宏观: BEAR_EARLY 价格承压下行 底部博弈")
+            else:
+                _narr_26.append(f"宏观: {_regime_c} 震荡体制 方向待选择")
+            if _fear_c<=20:
+                _narr_26.append(f"情绪: fear={_fear_c}极恐+RSI1W={_rsi1w_c:.0f}超卖 历史底部区 大资金建仓窗口")
+            if not _gex_c and _zf_c:
+                _narr_26.append(f"GEX: 负Gamma ZF${_zf_c:,.{_fmt_u}f} 助跌区 差{abs(_px_c-_zf_c)/_px_c*100:.2f}%翻正")
+            elif _gex_c:
+                _narr_26.append(f"GEX: 正Gamma ZF${_zf_c:,.{_fmt_u}f} 托底区 做市商天然买入")
+            if _cvd_c>300:
+                _narr_26.append(f"资金: CVD={_cvd_c:+.0f} 大单净买入 机构建仓中")
+            elif _cvd_c<-300:
+                _narr_26.append(f"资金: CVD={_cvd_c:+.0f} 大单净卖出 机构在出货")
+            if _bos1h_c=='UP' or _bos4h_c=='UP':
+                _narr_26.append(f"结构: 1H BOS={_bos1h_c} 4H BOS={_bos4h_c} 结构突破确认")
+            _eqh_26 = float(_s25.get('eql_hi',0) or 0); _eql_sw_26=bool(_s25.get('eql_lo_swept',False))
+            if _eqh_26 and _eqh_26>_px_c:
+                _narr_26.append(f"猎杀: EQH${_eqh_26:,.{_fmt_u}f}未扫 主力轧空目标 差{(_eqh_26-_px_c)/_px_c*100:.1f}%")
+            if _eql_sw_26:
+                _narr_26.append(f"流动性: EQL已扫 下方清除 多头底部更安全")
+            for _n26 in _narr_26:
+                print(f"  {_n26}")
+
             print(f"\n🌿 {sym} VIP")
             print(f"——— {sym} ${_px16:,.{_fmt16}f} ———")
             print(f"{_dir_icon} {_sig16}｜挂单 ${_elo16:,.{_fmt16}f}~${_ehi16:,.{_fmt16}f}")
