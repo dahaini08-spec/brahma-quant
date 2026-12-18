@@ -1016,6 +1016,31 @@ def mode_full(results: list, NOW: str):
             # --- EQL/EQH ---
             _pos_lo='上方' if _eql_lo>_px16 else '下方'
             _pos_hi='上方' if _eql_hi>_px16 else '下方'
+            # ── 实时1H/4H OB全周期补全 (2026-12-18 苏摩111) ─────────────
+            try:
+                import urllib.request as _ur_ob, json as _json_ob
+                for _tf_ob, _iv_ob, _lim_ob in [('1H','1h',48),('4H','4h',20)]:
+                    _kd_ob = _json_ob.loads(_ur_ob.urlopen(
+                        f'https://fapi.binance.com/fapi/v1/klines?symbol={sym}USDT&interval={_iv_ob}&limit={_lim_ob}',
+                        timeout=5).read())
+                    if not _kd_ob: continue
+                    _ohcv_ob=[(float(x[1]),float(x[2]),float(x[3]),float(x[4])) for x in _kd_ob]
+                    _bodies_ob=[abs(c[3]-c[0]) for c in _ohcv_ob]; _avg_b_ob=sum(_bodies_ob)/max(len(_bodies_ob),1)
+                    _valid_ob2=[]
+                    for _i_ob in range(2,len(_ohcv_ob)-1):
+                        _o2,_h2,_l2,_c2=_ohcv_ob[_i_ob]; _bd=abs(_c2-_o2); _ag=len(_ohcv_ob)-1-_i_ob
+                        if _ag>30: continue
+                        if _c2<_o2 and _bd>_avg_b_ob*1.5 and _px16<max(_o2,_c2):
+                            _valid_ob2.append(('BEAR',min(_o2,_c2),max(_o2,_c2),_ag,round(_bd/_avg_b_ob,2)))
+                        elif _c2>_o2 and _bd>_avg_b_ob*1.5 and _px16>min(_o2,_c2):
+                            _valid_ob2.append(('BULL',min(_o2,_c2),max(_o2,_c2),_ag,round(_bd/_avg_b_ob,2)))
+                    if _valid_ob2:
+                        print(f"  【{_tf_ob} 实时OB · 全周期补全】")
+                        for _sd,_lo3,_hi3,_ag3,_st3 in _valid_ob2[:3]:
+                            _in3='🎯在OB内' if _lo3<=_px16<=_hi3 else f'dist={((_lo3-_px16)/_px16*100 if _sd=="BEAR" else (_hi3-_px16)/_px16*100):+.1f}%'
+                            print(f"    {_sd} ${_lo3:,.{_fmt16}f}~${_hi3:,.{_fmt16}f} age={_ag3}bars str={_st3} {_in3}")
+            except Exception: pass
+
             print(f"  【流动性猎杀目标】")
             print(f"    EQL {_pos_lo} ${_eql_lo:,.{_fmt16}f}({_eql_lo_dist:+.1f}%) {'✅已扫=底部确认' if _eql_lo_sw else '⬜未扫=主力目标'}")
             print(f"    EQH {_pos_hi} ${_eql_hi:,.{_fmt16}f}({_eql_hi_dist:+.1f}%) {'✅已扫' if _eql_hi_sw else '⬜未扫'}")
