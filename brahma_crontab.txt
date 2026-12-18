@@ -454,3 +454,5 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [P0修复 2026-11-20 苏摩111] CVD/liq实时刷新 — 每20分钟，错峰:02/:22/:42
 2,22,42 * * * * cd /root/.openclaw/workspace/trading-system && timeout 25 python3 scripts/gex_cvd_refresh.py --symbols BTC ETH >> logs/gex_cvd_refresh.log 2>&1
 */15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_altcoin_scanner.py >> logs/altcoin_scanner.log 2>&1  # [P2-Alt 2026-12-04 苏摩111] SOL/BNB/XRP/DOGE多标的异动扫描
+
+* * * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_ws_trigger.py >> logs/ws_trigger.log 2>&1  # [P4-C WebSocket事件驱动 2026-12-18 苏摩111]
