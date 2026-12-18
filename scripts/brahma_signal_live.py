@@ -586,6 +586,18 @@ def run_all() -> dict:
         except Exception as e:
             import traceback; traceback.print_exc()
             print(f'[signal_live] {sym} err: {e}')
+            # DLQ死信队列 (RAG-DLQ D 2026-12-18 苏摩111)
+            try:
+                import json as _dj, time as _dt, pathlib as _dp, datetime as _dd
+                _dp2 = _dp.Path('data/dlq_signal_live.json')
+                _dl = json.loads(_dp2.read_text()) if _dp2.exists() else []
+                _dl.append({'ts': _dt.time(), 'sym': sym, 'err': str(e)[:200], 'utc': _dd.datetime.utcnow().isoformat()})
+                _dl = _dl[-20:]
+                _dp2.write_text(_dj.dumps(_dl, indent=2))
+                _recent_errs = [x for x in _dl if x.get('sym')==sym and _dt.time()-x.get('ts',0)<3600]
+                if len(_recent_errs) >= 3:
+                    print(f'[DLQ-ALERT] {sym} 1h内连续{len(_recent_errs)}次失败 请检查!')
+            except Exception: pass
 
     # 写回锁定状态
     try:

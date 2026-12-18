@@ -772,6 +772,22 @@ def mode_full(results: list, NOW: str):
             _fmt16 = 0 if sym=='BTC' else 2
 
             # S1 RSI全周期
+            # ── 新鲜度硬门控 (RAG-Gate B 2026-12-18 苏摩111) ──────────────
+            _ts_gate = float(_s16.get('ts', 0) or 0)
+            _age_gate = (__import__("time").time() - _ts_gate) / 60 if _ts_gate else 999
+            if _age_gate > 60:
+                print(f"\n🚨 STALE_CRITICAL: SSOT age={_age_gate:.0f}min > 60min")
+                print(f"  = 数据严重过期 分析结果不可信")
+                print(f"  = 策略输出已禁止 请等待state_refresh刷新")
+                print(f"  建议: 手动运行 python3 scripts/brahma_state_refresh.py")
+            elif _age_gate > 30:
+                print(f"\n⚠️ STALE_WARN: SSOT age={_age_gate:.0f}min > 30min")
+                print(f"  = 数据过期 策略参考价值降低")
+                print(f"  = VIP策略输出已标注 [数据过期警告]")
+            else:
+                print(f"\n✅ FRESH: SSOT age={_age_gate:.0f}min < 30min 数据新鲜")
+            # ────────────────────────────────────────────────────────────────
+
             print(f"\n▌ S1 RSI全周期神经矩阵")
             _rsi_map = {}
             for _tf16 in ['5M','15M','1H','4H','1D','1W']:
@@ -1422,6 +1438,20 @@ def mode_full(results: list, NOW: str):
             _ema1w_c= (_cd_u.get('1W',{}) or {}).get('ema_trend','')=='bull'
             _exempt_c=_bot_c and _ema1w_c and _tb_c>=2
             print(f"\n  梵天大脑: 议会={_n_app}/3 物理={_phys_c}/3")
+            # ── RRF融合评分 (RAG-Rerank A 2026-12-18 苏摩111) ─────────────
+            _rrf_sigs = [
+                (_gex_c,         0.30, 'GEX正Gamma'),
+                (min(_tb_c/3,1), 0.25, f'Taker={_tb_c}/3'),
+                (1 if _cvd_c>0 else 0, 0.20, f'CVD={_cvd_c:+.0f}'),
+                (1 if _fear_c<=20 else 0, 0.15, f'fear={_fear_c}'),
+                (1 if bool(_s25.get('eql_lo_swept',False)) else 0, 0.10, 'EQL已扫'),
+            ]
+            _rrf_score = sum(v*w for v,w,_ in _rrf_sigs)*100
+            _rrf_verdict = '🟢入场' if _rrf_score>=60 else '🟡等待' if _rrf_score>=40 else '⛔观望'
+            print(f"\n  RRF融合评分: {_rrf_score:.0f}/100 → {_rrf_verdict}")
+            for _rv,_rw,_rn in _rrf_sigs:
+                _rc=_rv*_rw*100
+                print(f"    {_rn}({_rw*100:.0f}%): {_rv:.2f}→+{_rc:.0f}分")
             if not _gex_c:
                 print(f"  ⛔ GEX负Gamma → 禁止入场 等价格站回ZF=${_zf_c:,.{_fmt_u}f}以上")
             elif _exempt_c:
