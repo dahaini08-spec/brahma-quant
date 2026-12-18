@@ -840,6 +840,45 @@ def mode_full(results: list, NOW: str):
                 print(f"  → OI中性震荡")
 
             # S6 CVD/LSR/Taker/鲸鱼/大户/散户 全维度聪明钱分析
+            # ── S5b Z-Score统计异常+OI信号分类 (旧脚本精华融合) ──────────
+            try:
+                import urllib.request as _ur_s5b, json as _json_s5b
+                _kd5b = _json_s5b.loads(_ur_s5b.urlopen(
+                    f'https://fapi.binance.com/fapi/v1/klines?symbol={sym}USDT&interval=1h&limit=25',
+                    timeout=5).read())
+                if _kd5b and len(_kd5b)>=5:
+                    _cls5b=[float(x[4]) for x in _kd5b]
+                    _ret5b=[((_cls5b[i]-_cls5b[i-1])/_cls5b[i-1]) for i in range(1,len(_cls5b))]
+                    _rl5b=_ret5b[-1]; _rh5b=_ret5b[:-1]
+                    _mu5b=sum(_rh5b)/len(_rh5b); _var5b=sum((r-_mu5b)**2 for r in _rh5b)/len(_rh5b)
+                    _sg5b=_var5b**0.5; _z5b=round((_rl5b-_mu5b)/_sg5b,3) if _sg5b>1e-9 else 0.0
+                    _az5b=abs(_z5b)
+                    if _az5b>=2.0:
+                        _zs5b='EXTREME_UP' if _z5b>0 else 'EXTREME_DOWN'; _zg5b='PASS🚨'
+                        _zn5b=f'统计异常|Z|={_az5b:.2f}≥2.0 → 放行信号'
+                    elif _az5b>=1.5:
+                        _zs5b='BORDERLINE'; _zg5b='WATCH⚠️'
+                        _zn5b=f'边界区|Z|={_az5b:.2f}'
+                    else:
+                        _zs5b='NORMAL'; _zg5b='SKIP'
+                        _zn5b=f'正常震荡|Z|={_az5b:.2f}<1.5'
+                    # OI信号分类
+                    _oi15b=float(_s16.get('oi_15m_chg',0)); _oi1hb=float(_s16.get('oi_1h_chg',0)); _oi4hb=float(_s16.get('oi_4h_chg',0))
+                    _tbk=sum(1 for _tt in ['taker_15m','taker_1h','taker_4h'] if float(_s16.get(_tt,0) or 0)>1.0)
+                    if _oi1hb>0.3 and _tbk>=2: _oi_cls5b='LONG_BUILD🔥'
+                    elif _oi1hb>0.3 and _tbk<1: _oi_cls5b='SHORT_BUILD🔴'
+                    elif _oi1hb<-0.3 and _tbk>=2: _oi_cls5b='SHORT_COVER🟢'
+                    elif _oi1hb<-0.3 and _tbk<1: _oi_cls5b='LONG_UNWIND🔴'
+                    else: _oi_cls5b='MIXED'
+                    if _oi4hb>1.0: _oi_cls5b+='+4H_SURGE'
+                    print(f"\n▌ S5b Z-Score门控+OI分类")
+                    print(f"  Z={_z5b:+.3f} 信号={_zs5b} 门控={_zg5b}")
+                    print(f"  {_zn5b}")
+                    print(f"  OI分类={_oi_cls5b} Taker={_tbk}/3")
+                    _oi_slope5b=(_oi4hb-_oi15b)/4
+                    print(f"  OI斜率={_oi_slope5b:+.3f}%/期 {'↗增速' if _oi_slope5b>0 else '↘减速'}")
+            except Exception: pass
+
             print(f"\n▌ S6 聪明钱全维度(CVD/Taker/LSR/大户/散户/鲸鱼)")
             _cvd=float(_s16.get('cvd_1h',0) or 0); _cvdsig=_s16.get('cvd_signal','')
             _cvd4h=float(_s16.get('cvd_4h',0) or 0)
