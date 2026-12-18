@@ -1279,6 +1279,64 @@ def mode_full(results: list, NOW: str):
                 elif _res_sc >= 80: print(f"  ✅ 技术面极度看多 共振支撑入场")
                 elif abs(_res_sc)<30: print(f"  ⚪ 共振中性 参考物理信号")
 
+            # ── 三院议会+梵天大脑推理 (P500 2026-12-18 苏摩111) ──────────
+            print(f"\n▌ S19b 三院议会裁决")
+            # 院1 量化院: 数据派
+            _ev_c   = float(_s25.get('ev_pct',0))
+            _rr_c   = float(_s25.get('rr',0))
+            _tb_c   = sum(1 for t in ['taker_15m','taker_1h','taker_4h'] if float(_s25.get(t,0) or 0)>1.0)
+            _cvd_c  = float(_s25.get('cvd_1h',0) or 0)
+            _oi4h_c = float(_s25.get('oi_4h_chg',0))
+            _bybit_c= float(_s25.get('multiex_bybit_chg',0) or 0)
+            _q_vote = 'APPROVE' if _ev_c>0 and _rr_c>=1.5 else 'WARN' if _ev_c>0 else 'VETO'
+            print(f"  院1 量化院: {'✅' if _q_vote=='APPROVE' else '⚠️' if _q_vote=='WARN' else '❌'}{_q_vote}")
+            print(f"    EV={_ev_c:+.3f}% RR={_rr_c:.2f} Taker={_tb_c}/3 CVD={_cvd_c:+.0f} Bybit={_bybit_c:+.2f}%")
+            # 院2 宏观院: 趋势派
+            _fear_c = int(_s25.get('fear_greed',50) or 50)
+            _fr_c   = float(_s25.get('fr_now',0) or 0)
+            _fr_tr_c= _s25.get('fr_trend','')
+            _whale_c= _s25.get('whale_signal','')
+            _h_c    = float(_s25.get('hurst',0))
+            _regime_c=_s25.get('regime','')
+            _rsi1w_c= float((_cd_u.get('1W',{}) or {}).get('rsi',50) or 50)
+            _bull_c = _regime_c in ['BULL_TREND','BULL_EARLY']
+            _bot_c  = _fear_c<=20 or _rsi1w_c<=32
+            _m_vote = 'APPROVE' if _bull_c and (_fr_tr_c=='FALLING' or _bot_c) else 'WARN' if _bull_c else 'VETO'
+            print(f"  院2 宏观院: {'✅' if _m_vote=='APPROVE' else '⚠️' if _m_vote=='WARN' else '❌'}{_m_vote}")
+            print(f"    {_regime_c} H={_h_c:.3f} fear={_fear_c} FR={_fr_c:.4f}%{_fr_tr_c} 鲸鱼={_whale_c}")
+            if _bot_c: print(f"    🚨底部信号: fear={_fear_c}+RSI1W={_rsi1w_c:.0f}")
+            # 院3 结构院(BAI): SMC派
+            _bos1h_c= _s25.get('smc_bos_1h','')
+            _bos4h_c= _s25.get('smc_bos_4h','')
+            _zf_c   = float(_s25.get('zero_flip',0))
+            _px_c   = float(_s25.get('price',0))
+            _gex_c  = _zf_c>0 and _zf_c<_px_c
+            _bos_up = _bos1h_c=='UP' or _bos4h_c=='UP'
+            _s_vote = 'APPROVE' if _bos_up and _gex_c else 'WARN'
+            print(f"  院3 结构院: {'✅' if _s_vote=='APPROVE' else '⚠️'}{_s_vote}")
+            print(f"    BOS 1H={_bos1h_c} 4H={_bos4h_c} GEX {'▲正Gamma✅' if _gex_c else '▼负Gamma⚠️'}")
+            if _zf_c: print(f"    ZF=${_zf_c:,.{_fmt_u}f} 距离={abs(_px_c-_zf_c)/_px_c*100:.2f}%")
+            # 梵天大脑裁决
+            _n_app = sum([1 if _q_vote=='APPROVE' else 0,
+                          1 if _m_vote=='APPROVE' else 0,
+                          1 if _s_vote=='APPROVE' else 0])
+            _phys_c= sum([1 if _gex_c else 0,
+                          1 if bool(_s25.get('eql_lo_swept',False)) else 0,
+                          1 if _fear_c<=20 else 0])
+            _ema1w_c= (_cd_u.get('1W',{}) or {}).get('ema_trend','')=='bull'
+            _exempt_c=_bot_c and _ema1w_c and _tb_c>=2
+            print(f"\n  梵天大脑: 议会={_n_app}/3 物理={_phys_c}/3")
+            if not _gex_c:
+                print(f"  ⛔ GEX负Gamma → 禁止入场 等价格站回ZF=${_zf_c:,.{_fmt_u}f}以上")
+            elif _exempt_c:
+                print(f"  🟢 底部豁免全满足 → 可立即入场")
+            elif _n_app>=2 and _tb_c>=1:
+                print(f"  🟡 准备入场 → 等Taker {_tb_c}/3→2/3")
+            elif _n_app>=2 and _cvd_c>0:
+                print(f"  🟡 密切关注 → CVD翻多 等Taker跟进")
+            else:
+                print(f"  ⏳ 等待 → 议会{_n_app}/3 信号未成熟")
+
             print(f"\n▌ S20 物理信号优先裁决")
             _gex_ok = _px25 > _zf25
             _eql_ok = _eql_sw
