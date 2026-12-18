@@ -444,7 +444,7 @@ def run_all() -> dict:
             # 修复: gap>5%时强制重算entry紧贴当前价，方向不变
             if dist_pct >= 5.0:
                 _atr_reset = float(d.get('atr_1h', px * 0.008) or px * 0.008)
-                sig_reset = d.get('signal_dir', direction)
+                sig_reset = d.get('signal_dir', 'LONG')  # [Fix-DirectionVar 2026-12-18 苏摩111] direction未定义→用d.signal_dir兜底
                 if sig_reset == 'SHORT':
                     # SHORT: 入场区挂在当前价上方1~3%（贴近，等短反弹入场）
                     d['entry_lo'] = round(px * 1.010, 1)
