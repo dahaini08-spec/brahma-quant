@@ -279,12 +279,21 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
 
     # [2026-12-02 苏摩111 P0] 方向守卫：从brahma_state直接读正确方向价位
     def _resist(sym):
-        """真实压力位（上方）"""
+        """真实压力位（上方）— [2026-12-20 苏摩111 P0] price=0时强制从state获取实时价"""
         price = _num(sym, 'price', 0) or float(analysis_by_sym.get(sym,{}).get('price',0) or 0)
+        # [P0修复] price=0时必须从brahma_state获取实时价，否则方向守卫完全失效
+        if price <= 0:
+            try:
+                import json as _jp; from pathlib import Path as _PPp
+                _sp0 = _PPp(__file__).parent.parent.parent / 'data' / f'brahma_state_{sym.lower()}.json'
+                price = float(_jp.loads(_sp0.read_text()).get('price',0) or 0)
+            except: pass
+        if price <= 0:
+            return 0.0  # 价格未知时拒绝输出任何价位
         # 先尝试analysis_by_sym里的字段
         for f in ('liq_short','liq_wall'):
             v = _num(sym, f, 0)
-            if v > 0 and (price <= 0 or v > price * 1.001):
+            if v > 0 and v > price * 1.005:  # [2026-12-20 P0] 至少0.5%以上才算有效压力
                 return v
         # 降级：brahma_state bb_upper
         try:
@@ -295,17 +304,26 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
                 _p = float(_st.get('price',0) or price)
                 for _k in ('liq_short','liq_wall','bb_upper_1h','bb_upper','swing_high','high_24h'):
                     _v = float(_st.get(_k,0) or 0)
-                    if _v > 0 and _v > _p * 1.001:
+                    if _v > 0 and _v > _p * 1.005:  # 0.5%门槛
                         return _v
         except Exception: pass
         return 0.0
 
     def _support(sym):
-        """真实支撑位（下方）"""
+        """真实支撑位（下方）— [2026-12-20 苏摩111 P0] price=0时强制从state获取实时价"""
         price = _num(sym, 'price', 0) or float(analysis_by_sym.get(sym,{}).get('price',0) or 0)
+        # [P0修复] 同_resist
+        if price <= 0:
+            try:
+                import json as _jp2; from pathlib import Path as _PPp2
+                _sp0 = _PPp2(__file__).parent.parent.parent / 'data' / f'brahma_state_{sym.lower()}.json'
+                price = float(_jp2.loads(_sp0.read_text()).get('price',0) or 0)
+            except: pass
+        if price <= 0:
+            return 0.0
         for f in ('liq_long','liq_pool'):
             v = _num(sym, f, 0)
-            if v > 0 and (price <= 0 or v < price * 0.999):
+            if v > 0 and v < price * 0.995:  # [2026-12-20 P0] 至少0.5%以下才算有效支撑
                 return v
         # 降级：brahma_state bb_lower
         try:
@@ -316,7 +334,7 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
                 _p = float(_st.get('price',0) or price)
                 for _k in ('liq_long','liq_pool','bb_lower_1h','bb_lower','bb_1h_lo','swing_low','low_24h'):
                     _v = float(_st.get(_k,0) or 0)
-                    if _v > 0 and _v < _p * 0.999:
+                    if _v > 0 and _v < _p * 0.995:  # 0.5%门槛
                         return _v
         except Exception: pass
         return 0.0
