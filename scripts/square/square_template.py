@@ -780,9 +780,11 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
     try:
         import urllib.request as _ureq, ssl as _ssl2, json as _json2
         _ctx2 = _ssl2.create_default_context(); _ctx2.check_hostname=False; _ctx2.verify_mode=_ssl2.CERT_NONE
-        _alt_syms = [('SOL', 70, 78), ('BNB', 540, 600)]  # (sym, 支撑参考, 压力参考)
+        # [2026-12-20 苏摩111 P0] 动态计算支撑/压力，不用硬编码历史价位
+        # 根因: 硬编码SOL=$70/BNB=$540在当前价上方，支撑/压力方向错误
+        _alt_syms = ['SOL', 'BNB']
         _alt_prices = {}
-        for _as, _sup, _res in _alt_syms:
+        for _as in _alt_syms:
             try:
                 _url2 = f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={_as}USDT'
                 _r2 = _json2.loads(_ureq.urlopen(_url2, timeout=4, context=_ctx2).read())
@@ -792,10 +794,13 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         if _alt_prices:
             _alt_lines.append('──────────────────')
             _alt_lines.append('📡 山寨速览')
-            for _as, _sup, _res in _alt_syms:
+            for _as in _alt_syms:
                 _ap = _alt_prices.get(_as, 0)
                 if _ap > 0:
-                    _alt_lines.append(f'{_as} ${_ap:,.2f}  🛡️ 守住${_sup} 目标${_res}')
+                    # 动态支撑/压力：±3%/±6%，确保方向正确
+                    _dyn_sup = _ap * 0.97
+                    _dyn_res = _ap * 1.06
+                    _alt_lines.append(f'{_as} ${_ap:,.2f}  🛡️ 守住${_dyn_sup:,.0f} 目标${_dyn_res:,.0f}')
             _alt_lines.append('')
     except Exception:
         pass
