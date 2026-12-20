@@ -377,6 +377,32 @@ def compute_signal(sym: str) -> dict:
     except Exception:
         pass
 
+    # [P0-EntryGap 2026-12-20 苏摩111] LONG时entry_lo>现价=追高=降级WAIT
+    # 根因: GapReset/FVG路径计算entry高于现价，导致"涨到区间再入场"
+    _gap_pct = (e_lo - px) / px * 100 if px > 0 else 0
+    if direction == 'LONG' and e_lo > px * 1.005:
+        print(f'[P0-EntryGap] {sym} LONG entry_lo=${e_lo:,.0f} > 现价${px:,.0f}(gap={_gap_pct:+.1f}%) → WAIT')
+        direction = 'WAIT'
+        e_lo = e_hi = sl = tp1 = tp2 = tp3 = 0.0
+        rr = ev_pct = 0.0
+    elif direction == 'SHORT' and e_hi < px * 0.995:
+        _gap_s = (e_hi - px) / px * 100
+        print(f'[P0-EntryGap] {sym} SHORT entry_hi=${e_hi:,.0f} < 现价${px:,.0f}(gap={_gap_s:+.1f}%) → WAIT')
+        direction = 'WAIT'
+        e_lo = e_hi = sl = tp1 = tp2 = tp3 = 0.0
+        rr = ev_pct = 0.0
+    # [P0-SL铁律 2026-12-20 苏摩111] LONG: SL<entry_lo / SHORT: SL>entry_hi
+    if direction == 'LONG' and sl > 0 and e_lo > 0 and sl >= e_lo:
+        print(f'[P0-SL铁律] {sym} LONG SL=${sl:,.0f} >= entry_lo=${e_lo:,.0f} 铁律违反→WAIT')
+        direction = 'WAIT'
+        e_lo = e_hi = sl = tp1 = tp2 = tp3 = 0.0
+        rr = ev_pct = 0.0
+    if direction == 'SHORT' and sl > 0 and e_hi > 0 and sl <= e_hi:
+        print(f'[P0-SL铁律] {sym} SHORT SL=${sl:,.0f} <= entry_hi=${e_hi:,.0f} 铁律违反→WAIT')
+        direction = 'WAIT'
+        e_lo = e_hi = sl = tp1 = tp2 = tp3 = 0.0
+        rr = ev_pct = 0.0
+
     result = {
         'sym':           sym,
         'signal_dir':    direction,

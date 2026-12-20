@@ -1551,8 +1551,11 @@ def mode_full(results: list, NOW: str):
                 _tp_ok = (_tp25 > _px25 and _sig25=='LONG') or (_tp25 < _px25 and _sig25=='SHORT')
                 print(f"  TP铁律: {'✅TP在现价上方' if _tp_ok and _sig25=='LONG' else '✅TP在现价下方' if _tp_ok else '❌TP方向错误'}")
                 print(f"  RR={_rr25:.2f} {'✅≥1.5' if _rr25>=1.5 else '❌<1.5'}")
-                print(f"  最终: {'🟢 VIP可发出' if _sl_ok and _tp_ok and _rr25>=1.5 and _ev25>0 else '⚠️ 铁律未全过'}")
-                print(f"  挂单区: {_fmt(_elo25)}~{_fmt(_ehi25)}")
+                _gap_pct25 = (_elo25 - _px25) / _px25 * 100 if _px25 > 0 else 0
+                _entry_ok25 = (_sig25=='LONG' and _elo25 <= _px25*1.005) or (_sig25=='SHORT' and _ehi25 >= _px25*0.995)
+                _gap_warn25 = f" ⚠️ entry高于现价{_gap_pct25:+.1f}% 需涨到区间才触发" if (_sig25=='LONG' and _elo25 > _px25*1.005) else ""
+                print(f"  最终: {'🟢 VIP可发出' if _sl_ok and _tp_ok and _rr25>=1.5 and _ev25>0 and _entry_ok25 else '⚠️ 铁律未全过' if not (_sl_ok and _tp_ok and _rr25>=1.5) else '⚠️ entry高于现价→等突破'}{_gap_warn25}")
+                print(f"  现价: {_fmt(_px25)} 挂单区: {_fmt(_elo25)}~{_fmt(_ehi25)}{' gap={:+.1f}%'.format(_gap_pct25) if abs(_gap_pct25)>0.5 else ''}")
                 print(f"  SL: {_fmt(_slv25)} TP: {_fmt(_tp25)}")
             else:
                 print(f"  EV={_ev25:+.3f}% ≤0 → VIP不发出，等待")
