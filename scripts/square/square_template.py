@@ -362,7 +362,7 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
             hook += f'  今天BTC方向偏空，ETH系统偏多。我的选择：只看空BTC。'
             hook += f'  （BTC市值权重更高，分歧时BTC方向为主导参考）'
         else:
-            hook += f'  今天ETH方向偏空，BTC系统偏多。我的选择：只看空ETH。'
+            hook += f'  今天ETH方向偏空，BTC偏多。我的选择：只看空ETH。'
             hook += f'  （BTC系统为多信号，优先跟随BTC方向为主）'
     elif n_bear == 2:
         # [2026-11-30 苏摩111] 升级hook：价格数字+情绪疑问公式
@@ -544,7 +544,7 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
     _TITLES_BEAR2 = [
         f'今天BTC要向下走——但有一个细节大多数人没注意',
         f'两个盘子都在发同一个信号，你读懂了吗？',
-        f'BTC+ETH同时判空，这种情况历史上接下来通常怎么走',
+        f'BTC+ETH同时偏空，散户74%做多——主力今天要去哪里？',
         f'空头主导的盘面，猎杀方向在哪？{date_str}',
         f'今天不给多信号——等的才是机会',
         f'空头进场的节奏你看到了吗？{date_str}',
@@ -608,7 +608,7 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         f'没有入场条件就是信号：今天为什么我不动',
         f'横盘的盘面比单边更难做——今天的逻辑在这里',
         f'市场在等，我也在等——{date_str}今日布局',
-        f'今天系统沉默，我的操作也沉默',
+        f'今天没有入场点，这个判断需要勇气。',
         f'震荡行情最贵的操作是：乱动',
         f'BTC压缩中——能量在积累，方向还没出来',
         f'今天最重要的决策是：什么都不做',
@@ -867,7 +867,7 @@ def _generate_viewpoint(sym, regime, score, fvg_dir, fvg_magnet, price,
 
     # === 交易员大脑=NONE/WATCH → 双向观察 ===
     if vip_status == 'WAIT':
-        return (f'{sym}在${price:,.0f}，系统判断为观察。'
+        return (f'{sym}在${price:,.0f}，判断为观察。'
                 f'上方止损墙${liq_wall:,.0f}，下方支撑池${liq_pool:,.0f}。'
                 f'没有明确方向，等走出来再跟——不赌方向。')
 

@@ -110,8 +110,8 @@ def build_frames(btc: dict, eth: dict) -> list:
     """构建视频帧序列，返回[(Image, duration_s, tts_text)]"""
     frames = []
     date_s = datetime.now(CST).strftime('%m/%d %H:%M')
-    reg_map = {'BEAR_TREND': 'BEAR', 'BULL_TREND': 'BULL',
-               'CHOP_MID': 'CHOP', 'BEAR_RECOVERY': 'RECOV'}
+    reg_map = {'下行': 'BEAR', 'BULL_TREND': 'BULL',
+               '震荡': 'CHOP', 'BEAR_RECOVERY': 'RECOV'}
 
     btc_reg = reg_map.get(btc.get('regime', ''), 'CHOP')
     eth_reg = reg_map.get(eth.get('regime', ''), 'CHOP')
@@ -364,10 +364,12 @@ def run(dry_run=False):
     btc_pool  = btc.get('pool', 0)
     eth_wall  = eth.get('wall', 0)
     eth_pool  = eth.get('pool', 0)
-    btc_regime = btc.get('regime', 'CHOP_MID')
-    eth_regime = eth.get('regime', 'CHOP_MID')
-    regime_cn = {'BULL_TREND':'牛市↑','BEAR_TREND':'熊市↓','CHOP_MID':'震荡→',
-                 'BEAR_RECOVERY':'反弹↗','BEAR_EARLY':'熊初↘'}.get
+    btc_regime = btc.get('regime', '震荡')
+    eth_regime = eth.get('regime', '震荡')
+    # [2026-12-20 苏摩111 P0] 体制标签人话化，禁止内部术语外漏
+    regime_cn = {'BULL_TREND':'上行结构','BEAR_TREND':'下行结构','BEAR_EARLY':'偏空',
+                 'BULL_EARLY':'偏多', 'CHOP_MID':'横盘', 'BEAR_RECOVERY':'反弹中',
+                 '下行':'下行结构','震荡':'横盘震荡','偏空':'方向偏空'}.get
     btc_bias = btc.get('bias','WATCH')
     eth_bias = eth.get('bias','WATCH')
     bias_cn = {'LONG':'看多🟢','SHORT':'看空🔴','WATCH':'观望⚪','WAIT':'等待⚪'}.get
@@ -377,13 +379,13 @@ def run(dry_run=False):
         f'📊 今日技术面全景 | {date_s}',
         '',
         f'▌BTC  ${btc_price:,.0f}',
-        f'  体制: {regime_cn(btc_regime, btc_regime)}  信号: {bias_cn(btc_bias, btc_bias)}',
+        f'  走势: {regime_cn(btc_regime, "横盘")}  方向: {bias_cn(btc_bias, btc_bias)}',
         # [2026-11-30 苏摩111 P1] 止损墙/支撑池距离<1%过滤，异常数据不显示
         f'  🚧 压力 ${btc_wall:,.0f}  (+{(btc_wall/btc_price-1)*100:.1f}%)' if btc_wall and (btc_wall/btc_price-1)*100 >= 1.0 else ('  止损墙: 数据更新中' if not btc_wall else f'  压力: 数据更新中'),
         f'  🛡️ 支撑 ${btc_pool:,.0f}  (-{(1-btc_pool/btc_price)*100:.1f}%)' if btc_pool and (1-btc_pool/btc_price)*100 >= 1.0 else ('  支撑池: 数据更新中' if not btc_pool else f'  支撑: 数据更新中'),
         '',
         f'▌ETH  ${eth_price:,.2f}',
-        f'  体制: {regime_cn(eth_regime, eth_regime)}  信号: {bias_cn(eth_bias, eth_bias)}',
+        f'  走势: {regime_cn(eth_regime, "横盘")}  方向: {bias_cn(eth_bias, eth_bias)}',
         f'  🚧 压力 ${eth_wall:,.2f}  (+{(eth_wall/eth_price-1)*100:.1f}%)' if eth_wall and (eth_wall/eth_price-1)*100 >= 1.0 else ('  止损墙: 数据更新中' if not eth_wall else f'  压力: 数据更新中'),
         f'  🛡️ 支撑 ${eth_pool:,.2f}  (-{(1-eth_pool/eth_price)*100:.1f}%)' if eth_pool and (1-eth_pool/eth_price)*100 >= 1.0 else ('  支撑池: 数据更新中' if not eth_pool else f'  支撑: 数据更新中'),
         '',

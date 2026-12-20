@@ -151,7 +151,7 @@ def _build_content(data: dict) -> str:
         hooks = [
             _morning_openers[_opener_idx],
             f'今天最值得盯的不是BTC涨跌，而是它停在哪里——${btc_p:,.0f}这个位置上方的止损密度，决定了下一波方向。',
-            f'今天什么信号都没触发，系统判断等待。这是一条很无聊的帖子——但做合约，「今天不做」才是最难学会的技能。',
+            f'今天没有信号，这个判断需要勇气。做合约，「今天不做」才是最难学会的技能。',
         ]
         core = random.choice(hooks)
         signal = '日常观察'
