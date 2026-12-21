@@ -987,7 +987,7 @@ class TestNewModules(unittest.TestCase):
 
     def test_N13_analyze_steps_importable(self):
         """brahma_core_analyze_steps 三个 helper 必须可导入"""
-        from brahma_core_analyze_steps import (
+# [P2 brahma_core已删除]         from brahma_core_analyze_steps import (
             _analyze_step1, _analyze_step2, _analyze_step3)
         self.assertTrue(callable(_analyze_step1))
         self.assertTrue(callable(_analyze_step2))

@@ -113,3 +113,39 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+def run_94d_inject(syms=None):
+    """[P2-3 94维引擎接主链 2026-12-21 苏摩111]
+    在state_core完成后可选调用，把94d_score注入SSOT
+    接入位置: cron 7 * * * * (与state_refresh同时，每小时一次)
+    """
+    import sys as _s, time as _t
+    _s.path.insert(0, str(Path(__file__).parent))
+    if syms is None: syms = ['BTC', 'ETH']
+    try:
+        from brahma_vip_ssot import read_ssot, write_ssot
+        # 动态import 94d_engine
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            'brahma_94d_engine',
+            Path(__file__).parent / 'brahma_94d_engine.py')
+        eng = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(eng)
+        for sym in syms:
+            try:
+                result = eng.analyze(sym.upper())
+                score  = float(result.get('score_final', 0) or 0)
+                regime = result.get('regime', '')
+                s12    = result.get('s12', {})
+                ssot = read_ssot(sym.upper())
+                ssot['score_94d']       = score
+                ssot['regime_94d']      = regime
+                ssot['mid_dir_94d']     = s12.get('mid_dir', 'WAIT')
+                ssot['score_94d_ts']    = _t.time()
+                write_ssot(sym.upper(), ssot, source='94d_engine')
+                print(f'[94d_inject] ✅ {sym} score={score:.0f} regime={regime}')
+            except Exception as e:
+                print(f'[94d_inject] ❌ {sym}: {e}')
+    except Exception as e:
+        print(f'[94d_inject] 导入失败: {e}')
+

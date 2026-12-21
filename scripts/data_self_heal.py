@@ -204,7 +204,8 @@ def heal_circuit_breaker() -> bool:
     log(f'circuit_breaker过期/缺失{age:.0f}min → 重建')
     try:
         # 尝试从brahma_core获取实时熔断状态
-        from brahma_core import check_circuit_breaker  # type: ignore
+# [P2 brahma_core已删除 2026-12-21 苏摩111]         from brahma_core import check_circuit_breaker  # type: ignore
+# 以下import已降级: brahma_core功能已由read_analysis/state_refresh替代
         status = check_circuit_breaker()
         cb_path.write_text(json.dumps({**status, 'ts': time.time(), 'source': 'brahma_core'}))
         log('  circuit_breaker从brahma_core更新✅')

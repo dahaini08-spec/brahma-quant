@@ -140,7 +140,7 @@ def check_l2_gate5_rsi():
         # Try alternate location
         try:
             sys.path.insert(0, str(BASE / 'brahma_brain'))
-            import brahma_core_block_d as bd
+# [P2 brahma_core已删除]             import brahma_core_block_d as bd
             # Function may have different name
             funcs = [f for f in dir(bd) if 'rsi' in f.lower() or 'gate5' in f.lower() or 'exempt' in f.lower()]
             return True, f"Gate5 module found, funcs: {funcs[:3]}"

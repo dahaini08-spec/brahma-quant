@@ -71,7 +71,7 @@ def test_brahma_360_autofixer_noop():
 # ══ Test 4: confluence_score grade_num 字段 ══
 def test_grade_num_in_confluence():
     """brahma_core.confluence_score() 必须返回 grade_num 字段"""
-    from brahma_core import confluence_score
+# [P2 brahma_core已删除]     from brahma_core import confluence_score
     # 用最小参数调用
     try:
         result = confluence_score('BTCUSDT', 'SHORT', {}, {})

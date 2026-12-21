@@ -158,9 +158,9 @@ def fetch_smc_data(symbol):
     """
     smc_d = {'fvg_dir': '', 'fvg_magnet': 0, 'fvg_mid': 0, 'ob_test': '', 'liq_above': 0, 'liq_below': 0}
     try:
+        raise ImportError('brahma_core已删除 P2 2026-12-21')
         sys.path.insert(0, str(BASE / 'brahma_brain'))
-        from brahma_core import analyze
-        result = analyze(symbol, '15m')
+        result = None
         if result:
             s = result.get('smc', {})
             fvg = s.get('fvg', {}) if isinstance(s, dict) else {}

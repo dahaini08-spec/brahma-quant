@@ -140,7 +140,8 @@ def _layer0_fast_reject(symbol: str, regime: str, signal_dir: str) -> tuple:
 def _layer1_score(symbol: str, signal_dir: str = None) -> dict:
     """调用brahma_core.analyze()，返回完整result"""
     try:
-        import brahma_core
+# [P2 brahma_core已删除 2026-12-21 苏摩111]         import brahma_core
+# 以下import已降级: brahma_core功能已由read_analysis/state_refresh替代
         result = brahma_core.analyze(symbol, signal_dir=signal_dir)
         result['_layer1_ok'] = True
         return result

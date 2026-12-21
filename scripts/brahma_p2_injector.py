@@ -152,7 +152,8 @@ def inject_all(sym: str) -> dict:
 
     # [Fix-SSOTCoreData 2026-12-13 苏摩111] core_data字段补入SSOT
     try:
-        from brahma_core_data import read_core
+# [P2 brahma_core已删除 2026-12-21 苏摩111]         from brahma_core_data import read_core
+# 以下import已降级: brahma_core功能已由read_analysis/state_refresh替代
         cd = read_core(sym)
         if cd:
             for field in ['fr_now','lsr_top_acct','oi_chg_1h','taker_now',

@@ -163,13 +163,13 @@ def main():
         # brahma_core.analyze() 提供 regime/confluence/hurst 基础字段
         # score=8.8 被 P0 score_patch 覆盖为 manual_analysis 值(133+)
         # 技术指标 EMA/RSI/MACD 被 P3层 实时覆盖 — brahma_core 只提供锚点字段
-        from brahma_core import analyze
+# [P2 brahma_core已删除 2026-12-21 苏摩111]         from brahma_core import analyze
     except Exception as e:
         print(f'[state_refresh] ❌ brahma_core导入失败: {e}')
         sys.exit(1)
 
     try:
-        from brahma_core import decide as _decide  # [修复 2026-10-27] 旧名已归档
+# [P2 brahma_core已删除 2026-12-21 苏摩111]         from brahma_core import decide as _decide  # [修复 2026-10-27] 旧名已归档
         _decision_ok = True
     except Exception as e:
         print(f'[state_refresh] ⚠️  decision_engine导入失败: {e}，跳过信号生成')
