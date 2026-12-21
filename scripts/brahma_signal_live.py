@@ -471,6 +471,7 @@ def compute_signal(sym: str) -> dict:
         'kelly_c_mkt':   round(_c_mkt_k, 4),
         'wr':            wr,
         'ev_pct':        ev_pct,
+        'ev_val':        round(ev_pct * rr / 100.0, 6) if ev_pct > 0 and rr > 0 else 0.0,  # [P1-B 2026-12-21] ev_val=EV×RR/100
         'atr_1h':        round(atr1h, 1),
         'atr_4h':        round(atr4h, 1),
         'fvg_magnet':    fvg_magnet,
@@ -600,6 +601,15 @@ def run_all() -> dict:
 
             fc_state[sym.upper()] = fc_sym
 
+            # [P1-A 2026-12-21 苏摩111] merge最新state文件hurst字段(hurst_refresh独立写入)
+            try:
+                _sp_state = BASE / 'data' / f'brahma_state_{sym.lower()}.json'
+                if _sp_state.exists():
+                    _fresh_st = json.loads(_sp_state.read_text())
+                    for _hk in ['hurst','hurst_1h','hurst_4h','hurst_1d','hurst_15m','hurst_regime']:
+                        if _hk in _fresh_st and _fresh_st[_hk] is not None:
+                            d[_hk] = _fresh_st[_hk]
+            except: pass
             write_ssot(sym, d, source='signal_live')
             # [Fix-QualityGate 2026-12-15 苏摩111]
             # 加入入场前置质量门控标记：Hurst/EMA共振/Taker

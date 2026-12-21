@@ -246,6 +246,8 @@ def build_ssot_from_state(sym: str, state: dict, vip_card: str = '') -> dict:
         'macro_warn':    _s('macro_warn'),
         'is_bottom_zone':state.get('is_bottom_zone', False),
         'hurst':         _f('hurst'),
+        'hurst_1h':      _f('hurst_1h') or _f('hurst'),   # [P1-A 2026-12-21] hurst_1h空洞修复
+        'hurst_4h':      _f('hurst_4h'),
         'score_final':   _f('score_final', _f('score')),
 
         # ── Layer11 Hurst/HAR-RV [Fix-SSOTMissing 2026-12-14 苏摩111] ──
