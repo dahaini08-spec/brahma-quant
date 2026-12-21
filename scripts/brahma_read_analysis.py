@@ -1462,7 +1462,19 @@ def mode_full(results: list, NOW: str):
                           1 if _fear_c<=20 else 0])
             _ema1w_c= (_cd_u.get('1W',{}) or {}).get('ema_trend','')=='bull'
             _exempt_c=_bot_c and _ema1w_c and _tb_c>=2
-            print(f"\n  梵天大脑: 议会={_n_app}/3 物理={_phys_c}/3")
+            # ── 概率院: 蒙特卡洛第四院 (P2 2026-12-21 苏摩111) ──────────────
+            _mc_p_c  = float(_s25.get('mc_p_up', 0) or 0)
+            _mc_n_c  = int(_s25.get('mc_n', 0) or 0)
+            _mc_edge = round(_mc_p_c - 0.48, 3) if _mc_p_c > 0 else 0
+            _mc_vote = '✅APPROVE' if _mc_p_c >= 0.52 else '❌VETO' if _mc_p_c > 0 and _mc_p_c < 0.48 else '⚠️NEUTRAL'
+            if _mc_p_c > 0:
+                print(f"  概率院(MC): {_mc_vote}")
+                print(f"    P(Up,4H)={_mc_p_c:.3f} edge={_mc_edge:+.3f} n={_mc_n_c}bars×5000路径")
+            # 梵天大脑综合计票（含概率院）
+            _mc_approve = 1 if _mc_p_c >= 0.52 else 0
+            _total_votes = _n_app + _mc_approve
+            _total_phys  = _phys_c
+            print(f"\n  梵天大脑: 议会={_n_app}/3 概率院={_mc_approve}/1 物理={_phys_c}/3")
             # ── RRF融合评分 (RAG-Rerank A 2026-12-18 苏摩111) ─────────────
             _rrf_sigs = [
                 (_gex_c,         0.30, 'GEX正Gamma'),
