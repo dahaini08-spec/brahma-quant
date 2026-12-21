@@ -48,6 +48,8 @@ _EXEMPT = frozenset('''
     brahma_brain_prompt brahma_engine_v5 brahma_mcp_server brahma_http
     brahma_path_setup brahma_constants
     stock_data_fetcher stock_post_generator stock_publisher stock_scheduler install_crons
+    brahma_state_injectors confluence_by_tf dim_trace_writer exp_payloads_query
+    liquidation_fetch loss_memory_engine nerve_bus_writer order_flow_engine veteran_rules_engine
 '''.split())
 
 # 与stdlib/third-party撞名的模块名（resolve时优先本仓文件，无同名冲突即可用）

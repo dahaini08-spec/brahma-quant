@@ -103,6 +103,17 @@ def _should_push(sym: str, ssot: dict) -> tuple:
                 q_gate = True  # 覆盖为True，继续推送
         except Exception:
             pass
+    # [P3-3 GEX翻转距离<0.5%专项预警 2026-12-21 苏摩111]
+    try:
+        _zf_p3 = float(ssot.get('zero_flip', 0) or 0)
+        _px_p3 = float(ssot.get('price', 0) or 0)
+        if _zf_p3 > 0 and _px_p3 > 0:
+            _dist_p3 = abs(_px_p3 - _zf_p3) / _px_p3 * 100
+            if _dist_p3 < 0.5:
+                push_gex_flip_warning(sym, _px_p3, _zf_p3, _dist_p3)
+    except Exception:
+        pass
+
     # [P1-GEX负Gamma门控 2026-12-21 苏摩111]
     # 根因: GEX负Gamma区做市商助跌，做多单胜率系统性压低
     # 豁免: fear<=20极恐 or 底部质量门豁免激活

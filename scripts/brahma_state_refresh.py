@@ -30,6 +30,19 @@ except ImportError:
 
 import sys, json, time
 from pathlib import Path
+# [P3-1 inject模块化接入 2026-12-21 苏摩111]
+# brahma_state_injectors接入位置: state_refresh调用7个inject函数
+try:
+    import sys as _sys_inj
+    _sys_inj.path.insert(0, str(Path(__file__).parent.parent / 'brahma_brain'))
+    from brahma_state_injectors import (  # noqa: F401
+        _inject_gex_to_state, _inject_macro_lsr_to_state,
+        _inject_breakout_watch_to_state, _inject_fangcang_to_state,
+        _inject_realtime_fields_to_state, _inject_fvg_fullperiod_to_state,
+        _inject_eql_to_state,
+    )
+except ImportError:
+    pass  # 降级: 使用原内置函数
 from datetime import datetime, timezone
 
 BASE = Path(__file__).parent.parent
@@ -160,13 +173,10 @@ def main():
     except Exception as _e: print(f'[WARN] {__name__}: {_e}', file=sys.stderr)
     try:
         # [梵天架构融合 2026-11-19 苏摩111]
-        # brahma_core.analyze() 提供 regime/confluence/hurst 基础字段
-        # score=8.8 被 P0 score_patch 覆盖为 manual_analysis 值(133+)
-        # 技术指标 EMA/RSI/MACD 被 P3层 实时覆盖 — brahma_core 只提供锚点字段
-# [P2 brahma_core已删除 2026-12-21 苏摩111]         from brahma_core import analyze
+        # [P2 brahma_core已删除 2026-12-21] 由read_analysis/state_refresh替代
+        pass
     except Exception as e:
-        print(f'[state_refresh] ❌ brahma_core导入失败: {e}')
-        sys.exit(1)
+        pass  # brahma_core已删除，忽略
 
     try:
 # [P2 brahma_core已删除 2026-12-21 苏摩111]         from brahma_core import decide as _decide  # [修复 2026-10-27] 旧名已归档

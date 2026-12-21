@@ -53,6 +53,36 @@ def read_ssot(sym: str) -> dict:
         return {}
 
 
+
+# [P3-2 字段别名统一 2026-12-21 苏摩111]
+# 根因: fr_rate/fr_now/fr等多个字段名指向同一数据
+# 修复: write_ssot前统一normalize，read时一律用主字段名
+_FIELD_ALIAS_MAP = {
+    # FR资金费率
+    'fr_rate': 'fr',       # fr_rate → 统一为fr
+    'fr_now_pct': 'fr_now',
+    # LSR多空比
+    'lsr_big_long': 'lsr_top_account',
+    'lsr_account_long': 'lsr_top_account',
+    'lsr_big': 'lsr_top_account',
+    # GEX
+    'gex_zf': 'zero_flip',
+    'gex_zeroflip': 'zero_flip',
+    # Hurst
+    'hurst_4h': 'hurst',
+    # Taker
+    'taker_ratio_1h': 'taker_1h',
+}
+
+def normalize_ssot_fields(data: dict) -> dict:
+    """把别名字段统一为主字段名"""
+    result = dict(data)
+    for alias, main in _FIELD_ALIAS_MAP.items():
+        if alias in result and result[alias] not in (None, 0, 0.0, '', 'None'):
+            if main not in result or result[main] in (None, 0, 0.0, '', 'None'):
+                result[main] = result[alias]
+    return result
+
 # [刀2-SSOT写入权重守卫 2026-12-21 苏摩111]
 # 根因: 44个写入者互相竞争，低权重source覆盖高权重数据
 # 修复: source权重分级，核心信号字段只允许主链写入
@@ -89,6 +119,8 @@ def write_ssot(sym: str, data: dict, source: str = 'analysis') -> bool:
         # 根因: build_ssot_from_state读取state里没有的字段时返回空字符串/0.0
         #   然后{**prev,**data}把之前 smc_structure/liq_map写入的有效字步覆盖成空
         # 修复: 新data中空字符串/0.0的字段，保留prev的有效字
+        # normalize字段别名
+        data = normalize_ssot_fields(data)
         EMPTY_VALS = ('', 'None', None, 0, 0.0, [], {})
         smart_merge = {**prev}
         _src_weight = _SOURCE_WEIGHT.get(source, 1)
