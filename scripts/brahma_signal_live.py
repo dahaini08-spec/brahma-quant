@@ -403,6 +403,25 @@ def compute_signal(sym: str) -> dict:
         e_lo = e_hi = sl = tp1 = tp2 = tp3 = 0.0
         rr = ev_pct = 0.0
 
+    # ── 四分之一凯利仓位公式 [2026-12-21 苏摩111 蒙特卡洛×凯利深度融合] ──────
+    # 公式: f = (p_win - c_market) / [4 × (1 - c_market)]
+    # p_win: RRF/100映射胜率估算 (RRF=100→0.60, RRF=75→0.55, RRF=50→0.50)
+    # c_market: 市场有效成本 = 0.48基础 - FR调整 (FR负值降低成本)
+    _rrf_k = float(_sv_sl.get('rrf_score', 0) or 0) if '_sv_sl' in dir() else 0.0
+    _fr_k  = float(_sv_sl.get('fr_rate', 0) or 0) * 100 if '_sv_sl' in dir() else 0.0  # 转百分比
+    _p_win_k = 0.45 + (_rrf_k / 100) * 0.20  # RRF线性映射到胜率
+    _c_mkt_k = max(0.35, min(0.65, 0.48 - _fr_k * 2.0))  # FR负=成本低
+    _edge_k  = _p_win_k - _c_mkt_k
+    if _edge_k > 0 and direction not in ['WAIT', '']:
+        _f_kelly = min(_edge_k / (4.0 * (1.0 - _c_mkt_k)), 0.10)
+        _kelly_pct = round(_f_kelly * 100, 1)
+        print(f'[Kelly] {sym} p={_p_win_k:.3f} c={_c_mkt_k:.3f} edge={_edge_k:+.3f} → f={_kelly_pct:.1f}%NAV')
+    else:
+        _f_kelly = 0.0
+        _kelly_pct = 0.0
+        if direction not in ['WAIT', '']:
+            print(f'[Kelly] {sym} edge={_edge_k:+.3f}≤0 → 不分配仓位')
+
     result = {
         'sym':           sym,
         'signal_dir':    direction,
@@ -416,6 +435,11 @@ def compute_signal(sym: str) -> dict:
         'tp2':           tp2,
         'tp3':           tp3,
         'rr':            rr,
+        'kelly_f':       round(_f_kelly, 4),
+        'kelly_pct':     _kelly_pct,
+        'kelly_edge':    round(_edge_k, 4),
+        'kelly_p_win':   round(_p_win_k, 4),
+        'kelly_c_mkt':   round(_c_mkt_k, 4),
         'wr':            wr,
         'ev_pct':        ev_pct,
         'atr_1h':        round(atr1h, 1),
@@ -594,7 +618,8 @@ def run_all() -> dict:
                 existing_state = json.loads(sp_write.read_text()) if sp_write.exists() else {}
                 sync_keys = ['signal_dir','entry_lo','entry_hi','sl','tp1','tp2','tp3',
                              'rr','ev_pct','ev_val','lock_src','regime','price',
-                             'atr_1h','fvg_magnet','macro_bias','rsi_1w','rsi_1d']
+                             'atr_1h','fvg_magnet','macro_bias','rsi_1w','rsi_1d',
+                             'kelly_f','kelly_pct','kelly_edge','kelly_p_win','kelly_c_mkt']
                 for k in sync_keys:
                     if k in d: existing_state[k] = d[k]
                 existing_state['ts'] = time.time()

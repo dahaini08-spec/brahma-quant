@@ -1557,6 +1557,19 @@ def mode_full(results: list, NOW: str):
                 print(f"  最终: {'🟢 VIP可发出' if _sl_ok and _tp_ok and _rr25>=1.5 and _ev25>0 and _entry_ok25 else '⚠️ 铁律未全过' if not (_sl_ok and _tp_ok and _rr25>=1.5) else '⚠️ entry高于现价→等突破'}{_gap_warn25}")
                 print(f"  现价: {_fmt(_px25)} 挂单区: {_fmt(_elo25)}~{_fmt(_ehi25)}{' gap={:+.1f}%'.format(_gap_pct25) if abs(_gap_pct25)>0.5 else ''}")
                 print(f"  SL: {_fmt(_slv25)} TP: {_fmt(_tp25)}")
+                # ── 四分之一凯利仓位展示 [2026-12-21 苏摩111] ──
+                _kelly_f25  = float(_s25.get('kelly_f', 0) or 0)
+                _kelly_pct25= float(_s25.get('kelly_pct', 0) or 0)
+                _kelly_e25  = float(_s25.get('kelly_edge', 0) or 0)
+                _kelly_p25  = float(_s25.get('kelly_p_win', 0) or 0)
+                _kelly_c25  = float(_s25.get('kelly_c_mkt', 0) or 0)
+                if _kelly_f25 > 0:
+                    print(f"  ── 四分之一凯利仓位 ──")
+                    print(f"  p_win={_kelly_p25:.3f} c_market={_kelly_c25:.3f} edge={_kelly_e25:+.3f}")
+                    print(f"  f = ({_kelly_p25:.3f}-{_kelly_c25:.3f}) / [4×(1-{_kelly_c25:.3f})] = {_kelly_f25:.3f}")
+                    print(f"  🎯 凯利仓位: {_kelly_pct25:.1f}%NAV {'✅入场' if _kelly_pct25>0 else '⛔等待'}")
+                else:
+                    print(f"  凯利仓位: 0% (edge≤0 无优势边际)")
             else:
                 print(f"  EV={_ev25:+.3f}% ≤0 → VIP不发出，等待")
 
