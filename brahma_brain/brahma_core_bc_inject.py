@@ -1,3 +1,4 @@
+# [ARCHIVED 2026-12-21 苏摩111 已废弃由主链read_analysis替代 保留仅供参考]
 """
 brahma_core_bc_inject.py
 [B类模块接入 2026-08-09] + [C类孤岛模块接入 2026-08-09] + [cross_asset_gate 2026-08-12]

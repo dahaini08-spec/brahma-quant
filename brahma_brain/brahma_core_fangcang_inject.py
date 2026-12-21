@@ -1,3 +1,4 @@
+# [ARCHIVED 2026-12-21 苏摩111 已废弃由主链read_analysis替代 保留仅供参考]
 """
 brahma_core_fangcang_inject.py
 [设计院 2026-08-09 苏摩111封印] 方仓向量WR + 40年经验引擎 + RSI分层 + HTF锚定 + 三周期RSI共振

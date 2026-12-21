@@ -446,7 +446,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [Fix-NoiseKill 2026-12-01 苏摩111 噪音清理] */5 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_vip_auto_open.py >> logs/vip_auto_open.log 2>&1  # [封印 2026-11-10 苏摩111] VIP策略自动开纸面单
 
 # [P0-H 日报Bot 2026-11-11 苏摩111] 每日09:00 UTC闭环验证
-12 9 * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/brahma_daily_report.py >> logs/daily_report.log 2>&1
+# [清理-新旧交替 2026-12-21 苏摩111 daily_report已DEPRECATED→read_analysis替代] 12 9 * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/brahma_daily_report.py >> logs/daily_report.log 2>&1
 
 # [2026-11-16 苏摩111] fcc-server 自动守护（Free Claude Code LLM代理）
 */5 * * * * pgrep -x fcc-server > /dev/null || (export PATH="$PATH:/root/.local/bin" && fcc-server >> /tmp/fcc-server.log 2>&1 &)

@@ -1,3 +1,4 @@
+# [ARCHIVED 2026-12-21 苏摩111 已废弃由主链read_analysis替代 保留仅供参考]
 """
 brahma_core_factors.py
 [设计院 2026-06-30] CVD/HAR-RV/Hurst/VolumeProfile/清算流 因子层

@@ -1,3 +1,4 @@
+# [ARCHIVED 2026-12-21 苏摩111 已废弃由主链read_analysis替代 保留仅供参考]
 #!/usr/bin/env python3
 # ponytail: brahma_core_block_b 343行，核心计算，94维共享_result状态，拆分条件: 状态隔离方案成熟后
 """

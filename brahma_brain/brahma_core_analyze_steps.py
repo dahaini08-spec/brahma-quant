@@ -1,3 +1,4 @@
+# [ARCHIVED 2026-12-21 苏摩111 已废弃由主链read_analysis替代 保留仅供参考]
 #!/usr/bin/env python3
 """
 brahma_core_analyze_steps.py — analyze() Step1-3 helper函数

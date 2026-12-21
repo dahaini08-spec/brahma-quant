@@ -1,3 +1,4 @@
+# [ARCHIVED 2026-12-21 苏摩111 已废弃由主链read_analysis替代 保留仅供参考]
 """
 brahma_core_tradfi_inject.py
 [P0 设计院封印 2026-08-11] TRADFI交易时段门控 + sector_corr + macro_link + TradFi三类路由器

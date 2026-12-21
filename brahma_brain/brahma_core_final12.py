@@ -1,3 +1,4 @@
+# [ARCHIVED 2026-12-21 苏摩111 已废弃由主链read_analysis替代 保留仅供参考]
 #!/usr/bin/env python3
 """
 brahma_core_final12.py — 梵天2.0 W2：12维终选打分层 [苏摩111 2026-09-28]

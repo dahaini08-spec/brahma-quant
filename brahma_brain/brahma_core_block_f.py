@@ -1,3 +1,4 @@
+# [ARCHIVED 2026-12-21 苏摩111 已废弃由主链read_analysis替代 保留仅供参考]
 #!/usr/bin/env python3
 # ponytail: brahma_core_block_f 达摩因子引擎+15m信号层，纯移动自brahma_core.analyze L2364-L2488
 # [P4封印 2026-10-01 苏摩111] 接入位置：brahma_brain/brahma_core.py analyze
