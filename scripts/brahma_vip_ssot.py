@@ -53,8 +53,23 @@ def read_ssot(sym: str) -> dict:
         return {}
 
 
+# [刀2-SSOT写入权重守卫 2026-12-21 苏摩111]
+# 根因: 44个写入者互相竞争，低权重source覆盖高权重数据
+# 修复: source权重分级，核心信号字段只允许主链写入
+_SOURCE_WEIGHT = {
+    'signal_live': 10, 'state_refresh': 9, 'state_sync': 9,
+    'council': 8, 'critic_agent': 7, 'p2_injector': 6,
+    'cycle_data': 5, 'liq_map': 5, 'forecast': 5,
+    'threeline': 4, 'analysis': 3,
+}
+# 核心信号字段：只有weight>=8的source可覆盖
+_CORE_SIGNAL_FIELDS = {
+    'signal_dir','entry_lo','entry_hi','sl','tp1','tp2','tp3',
+    'rr','ev_pct','ev_val','regime','price','kelly_f','mc_p_up',
+}
+
 def write_ssot(sym: str, data: dict, source: str = 'analysis') -> bool:
-    """写入SSOT（原子写）"""
+    """写入SSOT（原子写）+ source权重守卫"""
     try:
         # 读现有
         existing = {}
@@ -76,7 +91,13 @@ def write_ssot(sym: str, data: dict, source: str = 'analysis') -> bool:
         # 修复: 新data中空字符串/0.0的字段，保留prev的有效字
         EMPTY_VALS = ('', 'None', None, 0, 0.0, [], {})
         smart_merge = {**prev}
+        _src_weight = _SOURCE_WEIGHT.get(source, 1)
+        _prev_weight = _SOURCE_WEIGHT.get(str(prev.get('source','')), 1)
         for k, v in data.items():
+            # 核心信号字段：低权重source不能覆盖高权重写入的值
+            if k in _CORE_SIGNAL_FIELDS and _src_weight < 8:
+                if k in prev and prev[k] not in EMPTY_VALS and _prev_weight >= 8:
+                    continue  # 保护高权重写入的核心字段
             if v not in EMPTY_VALS:
                 smart_merge[k] = v  # 新有效字，覆盖
             elif k not in prev or prev[k] in EMPTY_VALS:
