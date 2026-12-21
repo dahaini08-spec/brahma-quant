@@ -103,6 +103,20 @@ def _should_push(sym: str, ssot: dict) -> tuple:
                 q_gate = True  # 覆盖为True，继续推送
         except Exception:
             pass
+    # [P1-GEX负Gamma门控 2026-12-21 苏摩111]
+    # 根因: GEX负Gamma区做市商助跌，做多单胜率系统性压低
+    # 豁免: fear<=20极恐 or 底部质量门豁免激活
+    try:
+        _zf_g = float(ssot.get('zero_flip', 0) or 0)
+        _px_g = float(ssot.get('price', 0) or 0)
+        _sig_g = ssot.get('signal_dir', '')
+        _fear_g = int(ssot.get('fear_greed', 50) or 50)
+        _gex_neg = _zf_g > 0 and _px_g > 0 and _px_g < _zf_g  # 价格在ZF下方=负Gamma
+        if _gex_neg and _sig_g == 'LONG' and _fear_g > 20:
+            return False, f'GEX负Gamma: 价格${_px_g:,.0f}<ZF${_zf_g:,.0f} fear={_fear_g}>20 拒绝LONG推送'
+    except Exception:
+        pass
+
     # [P1-时效硬阻断 2026-12-21 苏摩111] SSOT age>60min=严禁推送
     # 根因: gateway重启后旧state被用于推送，导致方向矛盾
     import time as _time_p1

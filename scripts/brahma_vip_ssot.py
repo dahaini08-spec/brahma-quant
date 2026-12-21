@@ -104,6 +104,10 @@ def write_ssot(sym: str, data: dict, source: str = 'analysis') -> bool:
                 smart_merge[k] = v  # prev也没有，配置新值
             # 否则: 新字段是空并且prev有有效字 → 保留prev
         merged = smart_merge
+        # [P1-fr_whale别名同步 2026-12-21 苏摩111]
+        # whale_fr_now → fr_whale 字段别名对齐（read_analysis读fr_whale）
+        if 'whale_fr_now' in merged and merged.get('fr_whale') in (None, 0, 0.0, ''):
+            merged['fr_whale'] = merged['whale_fr_now']
         merged['source'] = source
         merged['written_at'] = now
         existing[sym.upper()] = merged
@@ -253,6 +257,8 @@ def build_ssot_from_state(sym: str, state: dict, vip_card: str = '') -> dict:
         # ── Layer8 GEX ───────────────────────────────
         'gex_magnet_dist_pct': _f('gex_magnet_dist_pct'),
         'zero_flip':           _f('zero_flip', _f('gex_zero_flip')),
+        'fr_whale':            _f('fr_whale', _f('whale_fr_now')),
+        'fr_whale_div':        _f('fr_whale_div', 0.0),
         'gex_top_strikes':     state.get('gex_top_strikes', []),
 
         # ── Layer9 多交所 ────────────────────────────
