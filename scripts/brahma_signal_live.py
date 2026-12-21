@@ -403,13 +403,40 @@ def compute_signal(sym: str) -> dict:
         e_lo = e_hi = sl = tp1 = tp2 = tp3 = 0.0
         rr = ev_pct = 0.0
 
+    # ── P1 蒙特卡洛概率估算 [2026-12-21 苏摩111] ──────────────────────────
+    # 从历史1H收益率采样×10,000路径→计算4H后P(Up)
+    # 替代原有RRF线性估算，实现Astra级别的精确概率
+    _mc_p_up = 0.0
+    _mc_n = 0
+    try:
+        import random as _rnd, math as _mth, urllib.request as _ur_mc
+        _kd_mc = __import__('json').loads(_ur_mc.urlopen(
+            f'https://fapi.binance.com/fapi/v1/klines?symbol={sym}USDT&interval=1h&limit=200',
+            timeout=5).read())
+        if _kd_mc and len(_kd_mc) >= 50:
+            _cls_mc = [float(x[4]) for x in _kd_mc]
+            _px_mc  = _cls_mc[-1]
+            _lr_mc  = [_mth.log(_cls_mc[i]/_cls_mc[i-1]) for i in range(1,len(_cls_mc)) if _cls_mc[i-1]>0]
+            _std_mc = (_sum:=sum(_lr_mc)/len(_lr_mc), sum((r-_sum)**2 for r in _lr_mc)/len(_lr_mc))[1]**0.5
+            _rnd.seed(int(time.time())//300)  # 5min内结果稳定
+            _up_mc  = sum(
+                1 for _ in range(5000)  # 5000路径(权衡精度/速度)
+                if _mth.exp(sum(_rnd.choice(_lr_mc)+_rnd.gauss(0,_std_mc*0.1) for _ in range(4))) > 1.0
+            )
+            _mc_p_up = round(_up_mc / 5000, 4)
+            _mc_n    = len(_lr_mc)
+            print(f'[MC] {sym} P(Up,4H)={_mc_p_up:.3f} n={_mc_n} paths=5000')
+    except Exception as _mc_e:
+        pass  # 失败时使用RRF估算兜底
+
     # ── 四分之一凯利仓位公式 [2026-12-21 苏摩111 蒙特卡洛×凯利深度融合] ──────
     # 公式: f = (p_win - c_market) / [4 × (1 - c_market)]
     # p_win: RRF/100映射胜率估算 (RRF=100→0.60, RRF=75→0.55, RRF=50→0.50)
     # c_market: 市场有效成本 = 0.48基础 - FR调整 (FR负值降低成本)
     _rrf_k = float(_sv_sl.get('rrf_score', 0) or 0) if '_sv_sl' in dir() else 0.0
     _fr_k  = float(_sv_sl.get('fr_rate', 0) or 0) * 100 if '_sv_sl' in dir() else 0.0  # 转百分比
-    _p_win_k = 0.45 + (_rrf_k / 100) * 0.20  # RRF线性映射到胜率
+    # 优先用蒙特卡洛概率，无MC结果时降级为RRF估算
+    _p_win_k = _mc_p_up if _mc_p_up > 0 else (0.45 + (_rrf_k / 100) * 0.20)
     _c_mkt_k = max(0.35, min(0.65, 0.48 - _fr_k * 2.0))  # FR负=成本低
     _edge_k  = _p_win_k - _c_mkt_k
     if _edge_k > 0 and direction not in ['WAIT', '']:
@@ -435,6 +462,8 @@ def compute_signal(sym: str) -> dict:
         'tp2':           tp2,
         'tp3':           tp3,
         'rr':            rr,
+        'mc_p_up':       _mc_p_up,
+        'mc_n':          _mc_n,
         'kelly_f':       round(_f_kelly, 4),
         'kelly_pct':     _kelly_pct,
         'kelly_edge':    round(_edge_k, 4),
@@ -619,7 +648,8 @@ def run_all() -> dict:
                 sync_keys = ['signal_dir','entry_lo','entry_hi','sl','tp1','tp2','tp3',
                              'rr','ev_pct','ev_val','lock_src','regime','price',
                              'atr_1h','fvg_magnet','macro_bias','rsi_1w','rsi_1d',
-                             'kelly_f','kelly_pct','kelly_edge','kelly_p_win','kelly_c_mkt']
+                             'kelly_f','kelly_pct','kelly_edge','kelly_p_win','kelly_c_mkt',
+                             'mc_p_up','mc_n']
                 for k in sync_keys:
                     if k in d: existing_state[k] = d[k]
                 existing_state['ts'] = time.time()

@@ -1563,13 +1563,18 @@ def mode_full(results: list, NOW: str):
                 _kelly_e25  = float(_s25.get('kelly_edge', 0) or 0)
                 _kelly_p25  = float(_s25.get('kelly_p_win', 0) or 0)
                 _kelly_c25  = float(_s25.get('kelly_c_mkt', 0) or 0)
+                _mc_p25 = float(_s25.get('mc_p_up', 0) or 0)
+                _mc_n25 = int(_s25.get('mc_n', 0) or 0)
                 if _kelly_f25 > 0:
-                    print(f"  ── 四分之一凯利仓位 ──")
+                    print(f"  ── 蒙特卡洛×四分之一凯利 ──")
+                    if _mc_p25 > 0:
+                        print(f"  MC P(Up,4H)={_mc_p25:.3f} n={_mc_n25}路径×5000仿真")
                     print(f"  p_win={_kelly_p25:.3f} c_market={_kelly_c25:.3f} edge={_kelly_e25:+.3f}")
                     print(f"  f = ({_kelly_p25:.3f}-{_kelly_c25:.3f}) / [4×(1-{_kelly_c25:.3f})] = {_kelly_f25:.3f}")
-                    print(f"  🎯 凯利仓位: {_kelly_pct25:.1f}%NAV {'✅入场' if _kelly_pct25>0 else '⛔等待'}")
+                    print(f"  🎯 凯利仓位: {_kelly_pct25:.1f}%NAV ✅入场")
                 else:
-                    print(f"  凯利仓位: 0% (edge≤0 无优势边际)")
+                    _mc_str = f" MC={_mc_p25:.3f}" if _mc_p25 > 0 else ""
+                    print(f"  凯利仓位: 0%{_mc_str} (edge≤0 无优势边际)")
             else:
                 print(f"  EV={_ev25:+.3f}% ≤0 → VIP不发出，等待")
 
