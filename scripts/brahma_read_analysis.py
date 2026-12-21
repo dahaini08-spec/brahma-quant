@@ -937,6 +937,22 @@ def mode_full(results: list, NOW: str):
 
             # S7 FVG/OB/EQL结构锚点 全周期全方位
             print(f"\n▌ S7 FVG/OB/EQL全周期结构锚点")
+            # ── P3-A S7b smc_engine接入 [2026-12-21 苏摩111] ──────────
+            try:
+                import sys as _sys7b, os as _os7b
+                _bb_abs = '/root/.openclaw/workspace/trading-system/brahma_brain'
+                if _bb_abs not in _sys7b.path: _sys7b.path.insert(0, _bb_abs)
+                from smc_engine import analyze_smc as _smc7b
+                _smc7b_r  = _smc7b(sym, 'LONG', '1h', 100)
+                _smc7b_sc = _smc7b_r.get('score',{}) or {}
+                _smc7b_st = _smc7b_r.get('structure',{}) or {}
+                _smc7b_obs= _smc7b_r.get('order_blocks',{}) or {}
+                print(f"  SMC: {_smc7b_sc.get('score',0)}/{_smc7b_sc.get('max',20)} {_smc7b_sc.get('grade','?')}"
+                      f" BOS:{len(_smc7b_st.get('bos',[]))} CHOCH:{len(_smc7b_st.get('choch',[]))}"
+                      f" OB多:{len(_smc7b_obs.get('bull',[]))} 空:{len(_smc7b_obs.get('bear',[]))}")
+                for _d7b in _smc7b_sc.get('details',[])[:3]:
+                    print(f"  · {_d7b}")
+            except Exception as _e7b: pass
             # FVG字段全量
             _fvg5lo=float(_s16.get('fvg_5m_lo',0)); _fvg5hi=float(_s16.get('fvg_5m_hi',0))
             _fvg15lo=float(_s16.get('fvg_15m_lo',0)); _fvg15hi=float(_s16.get('fvg_15m_hi',0))
@@ -1516,9 +1532,12 @@ def mode_full(results: list, NOW: str):
             _stoch_1h = float(_s25.get('stoch_rsi_1h', 0) or 0)
             _stoch_4h = float(_s25.get('stoch_rsi_4h', 0) or 0)
             _toxic    = float(_s25.get('toxic_score', 0) or 0)
-            _liq_up   = float(_s25.get('nearest_liq_up', 0) or 0)
-            _liq_dn   = float(_s25.get('nearest_liq_dn', 0) or 0)
-            _liq_up_pct = float(_s25.get('liq_nearest_up_pct', 0) or 0)
+            _liq_up_raw = _s25.get('nearest_liq_up', 0) or 0
+            _liq_up = float(_liq_up_raw.get('price',0) if isinstance(_liq_up_raw,dict) else _liq_up_raw)
+            _liq_dn_raw = _s25.get('nearest_liq_dn', 0) or 0
+            _liq_dn = float(_liq_dn_raw.get('price',0) if isinstance(_liq_dn_raw,dict) else _liq_dn_raw)
+            _liq_up_pct_raw = _s25.get('liq_nearest_up_pct', 0) or 0
+            _liq_up_pct = float(_liq_up_pct_raw.get('dist_pct',0) if isinstance(_liq_up_pct_raw,dict) else _liq_up_pct_raw)
             _extra = []
             if _stoch_1h > 0:
                 _stoch_zone = '超买' if _stoch_1h > 80 else '超卖' if _stoch_1h < 20 else '中性'
