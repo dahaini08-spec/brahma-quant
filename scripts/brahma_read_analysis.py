@@ -1512,6 +1512,26 @@ def mode_full(results: list, NOW: str):
             if _eql_ok: _phys_items.append("EQL已扫底部确认")
             if _fear_ok: _phys_items.append(f"极恐fear={_fear25}")
             if _phys_items: print(f"  物理满足: {' | '.join(_phys_items)}")
+            # ── P2-B SSOT扩展维度 [2026-12-21 苏摩111] ──────────────────────
+            _stoch_1h = float(_s25.get('stoch_rsi_1h', 0) or 0)
+            _stoch_4h = float(_s25.get('stoch_rsi_4h', 0) or 0)
+            _toxic    = float(_s25.get('toxic_score', 0) or 0)
+            _liq_up   = float(_s25.get('nearest_liq_up', 0) or 0)
+            _liq_dn   = float(_s25.get('nearest_liq_dn', 0) or 0)
+            _liq_up_pct = float(_s25.get('liq_nearest_up_pct', 0) or 0)
+            _extra = []
+            if _stoch_1h > 0:
+                _stoch_zone = '超买' if _stoch_1h > 80 else '超卖' if _stoch_1h < 20 else '中性'
+                _extra.append(f"StochRSI1H={_stoch_1h:.0f}({_stoch_zone})")
+            if _stoch_4h > 0:
+                _stoch4_zone = '超买' if _stoch_4h > 80 else '超卖' if _stoch_4h < 20 else '中性'
+                _extra.append(f"StochRSI4H={_stoch_4h:.0f}({_stoch4_zone})")
+            if _toxic > 0:
+                _extra.append(f"毒性分={_toxic:.1f}{'🚨高' if _toxic>70 else '✅低'}")
+            if _liq_up_pct > 0:
+                _extra.append(f"上方清算+{_liq_up_pct:.1f}%")
+            if _extra:
+                print(f"  扩展维度: {' | '.join(_extra)}")
 
             print(f"\n▌ S21 达摩院EV裁决")
             print(f"  EV={_ev25:+.3f}% sig={_sig25} Critic={_critic25}/10")
