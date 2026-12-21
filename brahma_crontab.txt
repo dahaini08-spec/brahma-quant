@@ -397,7 +397,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # 每5min心跳：自检+信号监控+prediction结算+相关性预警
 # [宿主优化 2026-10-27 苏摩111] 从*/5→*/10：robot内部自适应时段调频
 # ASIA(00-07): 仅健康+信号(4H冷却) / EU(07-13): 核心模块 / US(13-22): 全模块
-*/10 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_robot.lock timeout 60 python3 scripts/brahma_robot.py --mode heartbeat >> logs/robot.log 2>&1
+*/20 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_robot.lock timeout 60 python3 scripts/brahma_robot.py --mode heartbeat >> logs/robot.log 2>&1
 # 定时播报：UTC01/07/13:30（亚盘/欧盘/美盘开盘布局）
 30 1,7,13 * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_robot.lock timeout 120 python3 scripts/brahma_robot.py --mode broadcast >> logs/robot_broadcast.log 2>&1
 
@@ -422,7 +422,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [TRIM 2026-11-15 苏摩111 精简至35任务] */30 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/regime_transition_detector.py --no-push --quiet >> logs/regime_transition.log 2>&1
 
 # [TRIM 2026-11-15 苏摩111 精简至35任务] 0 9 * * * cd /root/.openclaw/workspace/trading-system && timeout 120 python3 scripts/signal_govern_report.py >> logs/signal_govern_report.log 2>&1  # [封印 2026-10-29 苏摩111] v3.0日报 每天09:00 UTC
-*/5 * * * * cd /root/.openclaw/workspace/trading-system && timeout 20 python3 scripts/vip_entry_monitor.py >> logs/vip_entry_monitor.log 2>&1
+*/10 * * * * cd /root/.openclaw/workspace/trading-system && timeout 20 python3 scripts/vip_entry_monitor.py >> logs/vip_entry_monitor.log 2>&1
 # [TRIM 2026-11-15 苏摩111 精简至35任务] */15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/m7_vip_monitor.py >> logs/m7_vip_monitor.log 2>&1
 # [Fix-NoiseKill 2026-12-01 苏摩111 噪音清理] */15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 25 python3 scripts/rsi_structure_watcher.py >> logs/rsi_structure_watcher.log 2>&1
 
@@ -456,7 +456,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 
 # [P0修复 2026-11-20 苏摩111] CVD/liq实时刷新 — 每20分钟，错峰:02/:22/:42
 2,22,42 * * * * cd /root/.openclaw/workspace/trading-system && timeout 25 python3 scripts/gex_cvd_refresh.py --symbols BTC ETH >> logs/gex_cvd_refresh.log 2>&1
-*/15 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_altcoin_scanner.py >> logs/altcoin_scanner.log 2>&1  # [P2-Alt 2026-12-04 苏摩111] SOL/BNB/XRP/DOGE多标的异动扫描
+*/30 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_altcoin_scanner.py >> logs/altcoin_scanner.log 2>&1  # [P2-Alt 2026-12-04 苏摩111] SOL/BNB/XRP/DOGE多标的异动扫描
 
 * * * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_ws_trigger.py >> logs/ws_trigger.log 2>&1  # [P4-C WebSocket事件驱动 2026-12-18 苏摩111]
 

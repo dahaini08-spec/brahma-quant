@@ -103,6 +103,14 @@ def _should_push(sym: str, ssot: dict) -> tuple:
                 q_gate = True  # 覆盖为True，继续推送
         except Exception:
             pass
+    # [P1-时效硬阻断 2026-12-21 苏摩111] SSOT age>60min=严禁推送
+    # 根因: gateway重启后旧state被用于推送，导致方向矛盾
+    import time as _time_p1
+    _ts_p1 = float(ssot.get('ts', 0) or 0)
+    _age_p1 = (_time_p1.time() - _ts_p1) / 60 if _ts_p1 else 999
+    if _age_p1 > 60:
+        return False, f'STALE_CRITICAL: SSOT age={_age_p1:.0f}min>60min 拒绝推送旧信号'
+
     if q_gate is False:
         q_note = ssot.get('quality_note', 'quality_gate=False')
         return False, f'quality_gate拦截: {q_note}'

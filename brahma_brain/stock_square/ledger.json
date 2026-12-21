@@ -1,6 +1,6 @@
 {
   "date": "2026-12-21",
-  "daily_count": 3,
+  "daily_count": 9,
   "slots": {
     "eg_00:30": {
       "status": "published",
@@ -25,6 +25,54 @@
       "gate_result": "pass",
       "reason": "",
       "updated_at": "2026-12-21T02:00:08.829122+00:00"
+    },
+    "eg_04:00": {
+      "status": "published",
+      "type": "evergreen",
+      "post_id": "401139697322750",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-21T04:01:36.455658+00:00"
+    },
+    "eg_06:00": {
+      "status": "published",
+      "type": "evergreen",
+      "post_id": "401168828627439",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-21T06:00:08.603617+00:00"
+    },
+    "eg_08:00": {
+      "status": "published",
+      "type": "evergreen",
+      "post_id": "401198349276069",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-21T08:00:15.780205+00:00"
+    },
+    "eg_10:00": {
+      "status": "published",
+      "type": "evergreen",
+      "post_id": "401227847165455",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-21T10:00:17.427702+00:00"
+    },
+    "eg_11:30": {
+      "status": "published",
+      "type": "evergreen",
+      "post_id": "401249960501142",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-21T11:30:16.191678+00:00"
+    },
+    "eg_12:00": {
+      "status": "published",
+      "type": "evergreen",
+      "post_id": "401257360669255",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-21T12:00:22.866518+00:00"
     }
   },
   "fallback_pool": {
