@@ -594,6 +594,12 @@ def run_all() -> dict:
                         new_e_lo = round(px * 0.9985 - _atr1h_now, 1)  # 宽度=1×ATR1H
                         d['entry_hi'] = new_e_hi
                         d['entry_lo'] = new_e_lo
+                        # [P0-SLSync 2026-12-22 苏摩111] entry重算时同步重算SL
+                        # 根因: B层解锁后entry重算但SL保留旧swing_high路径值 → SL/entry不同步
+                        if d.get('signal_dir') == 'SHORT':
+                            d['sl'] = round(new_e_hi + max(_atr1h_now * 1.5, new_e_hi * 0.02), 1)
+                        elif d.get('signal_dir') == 'LONG':
+                            d['sl'] = round(new_e_lo - max(_atr1h_now * 1.5, new_e_lo * 0.02), 1)
                         d['lock_src'] = f'自动更新entry({reason})'
                     fc_sym['B_dir'] = d['signal_dir']
                     fc_sym['B_lock_until'] = now + 4 * 3600
