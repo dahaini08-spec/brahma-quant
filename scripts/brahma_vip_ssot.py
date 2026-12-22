@@ -58,20 +58,40 @@ def read_ssot(sym: str) -> dict:
 # 根因: fr_rate/fr_now/fr等多个字段名指向同一数据
 # 修复: write_ssot前统一normalize，read时一律用主字段名
 _FIELD_ALIAS_MAP = {
-    # FR资金费率
-    'fr_rate': 'fr',       # fr_rate → 统一为fr
+    # ━━━ FR资金费率 ━━━
+    'fr_rate': 'fr',
     'fr_now_pct': 'fr_now',
-    # LSR多空比
+    'fr_pct': 'fr',
+    # ━━━ OI持仓量 (顺序不同的别名) ━━━
+    'oi_chg_1h': 'oi_1h_chg',      # oi_chg_1h → oi_1h_chg
+    'oi_chg_4h': 'oi_4h_chg',
+    'oi_chg_15m': 'oi_15m_chg',
+    # ━━━ LSR多空比 ━━━
     'lsr_big_long': 'lsr_top_account',
     'lsr_account_long': 'lsr_top_account',
     'lsr_big': 'lsr_top_account',
-    # GEX
+    'lsr_big_acct': 'lsr_top_account',
+    # ━━━ GEX ━━━
     'gex_zf': 'zero_flip',
     'gex_zeroflip': 'zero_flip',
-    # Hurst
+    'zf': 'zero_flip',
+    # ━━━ Bybit ━━━
+    'bybit_oi': 'multiex_bybit_oi',
+    'bybit_oi_chg': 'multiex_bybit_chg',
+    # ━━━ Hurst ━━━
     'hurst_4h': 'hurst',
-    # Taker
+    # ━━━ Taker ━━━
     'taker_ratio_1h': 'taker_1h',
+    # ━━━ BB布林带 (顶级别名→cycle_data中实际存储) ━━━
+    # 注: BB实际存储在cycle_data.{tf}.bb_width，不在顶级字段
+    # 顶级bb_pct_1h = cycle_data读取的快捷访问
+    # ━━━ 议会/达摩院字段 ━━━
+    'dharma_verdict': 'council_verdict',
+    'dharma_score': 'critic_score',
+    'council_vote': 'council_verdict',
+    'council_ev': 'ev_pct',
+    # ━━━ 金字塔 ━━━
+    'gex_flipped': 'pyramid_gex_flipped',
 }
 
 def normalize_ssot_fields(data: dict) -> dict:

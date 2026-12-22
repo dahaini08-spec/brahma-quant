@@ -20,7 +20,31 @@ brahma_read_analysis.py — 梵天唯一分析读取路径 v2.0
   × 多路径即兴输出
   × 直接调fapi绕过主链缓存
 """
-import json, time, sys, argparse
+import json
+
+# [字段图谱固化 2026-12-22 苏摩111] cycle_data统一读取辅助
+# EMA/BB存储在cycle_data嵌套结构，使用此函数读取避免散落代码
+def _cd_get(state: dict, tf: str, field: str, default=None):
+    """从cycle_data嵌套结构读取字段
+    Args: tf='1H'/'4H'/'1D'/'1W'/'15M'/'5M', field='ema_trend'/'bb_width'/'rsi'
+    """
+    cd = state.get('cycle_data', {}) or {}
+    if isinstance(cd, str):
+        import json as _j
+        try: cd = _j.loads(cd)
+        except: return default
+    return (cd.get(tf, {}) or {}).get(field, default)
+
+def _all_tf_ema(state: dict) -> dict:
+    """获取所有周期EMA趋势: {'5M':'bull','15M':'bull','1H':'bear',...}"""
+    cd = state.get('cycle_data', {}) or {}
+    if isinstance(cd, str):
+        import json as _j
+        try: cd = _j.loads(cd)
+        except: return {}
+    return {tf: (cd.get(tf,{}) or {}).get('ema_trend','?') for tf in ['5M','15M','1H','4H','1D','1W']}
+
+import time, sys, argparse
 from pathlib import Path
 
 WORKDIR  = Path(__file__).parent.parent
