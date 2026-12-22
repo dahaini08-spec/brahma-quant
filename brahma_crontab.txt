@@ -470,3 +470,6 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 
 # [P4-2 WR追踪结算 2026-12-22 苏摩111]
 */30 * * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/brahma_signal_settler.py >> logs/settler.log 2>&1
+
+# [P1 7日数据注入 2026-12-22 苏摩111]
+0 */4 * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_7d_injector.py >> /tmp/7d_inject.log 2>&1

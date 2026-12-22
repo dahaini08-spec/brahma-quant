@@ -840,10 +840,26 @@ def mode_full(results: list, NOW: str):
             _ema1w = (_cd16.get('1W',{}) or {}).get('ema_trend','')
             print(f"  短周期EMA: {_ema_bear}/3周期bear | 1W EMA={'bull✅' if _ema1w=='bull' else 'bear'}")
             print(f"  体制: {'短空长多(回调机会)' if _ema1w=='bull' and _ema_bear>=2 else '全面空头' if _ema1w=='bear' else '结构分化'}")
-            # EMA全周期表格
+            # [P2 多周期决策树 2026-12-22 苏摩111]
             _ema_all = [(tf,((_cd16.get(tf,{}) or {}).get('ema_trend','?'))) for tf in ['5M','15M','1H','4H','1D','1W']]
-            _ema_line = ' | '.join([f"{tf}={'🟢' if v=='bull' else '🔴' if v=='bear' else '?'}{v}" for tf,v in _ema_all])
-            print(f"  全周期: {_ema_line}")
+            _ema_rsi = [(tf, (_cd16.get(tf,{}) or {}).get('rsi',0)) for tf in ['5M','15M','1H','4H','1D','1W']]
+            _ema_parts = [f"{tf}={'🟢' if v=='bull' else '🔴' if v=='bear' else '?'}{v}" for tf,v in _ema_all]
+            print(f"  全周期: {' | '.join(_ema_parts)}")
+            # 决策树层级标注
+            _d1h = (_cd16.get('1H',{}) or {}).get('ema_trend','?')
+            _d4h = (_cd16.get('4H',{}) or {}).get('ema_trend','?')
+            _d5m = (_cd16.get('5M',{}) or {}).get('ema_trend','?')
+            _d15m= (_cd16.get('15M',{}) or {}).get('ema_trend','?')
+            _d1d = (_cd16.get('1D',{}) or {}).get('ema_trend','?')
+            print(f"  ★主决策(1H/4H): 1H={'🔴bear' if _d1h=='bear' else '🟢bull'} 4H={'🔴bear' if _d4h=='bear' else '🟢bull'}")
+            print(f"  ⚡触发(5M/15M): 5M={'🟢' if _d5m=='bull' else '🔴'}{_d5m} 15M={'🟢' if _d15m=='bull' else '🔴'}{_d15m}")
+            print(f"  📊背景(1D/1W): 1D={'🔴bear' if _d1d=='bear' else '🟢bull'} 1W={'🟢bull✅' if _ema1w=='bull' else '🔴bear'}")
+            # 7日数据摘要(若已注入)
+            _oi7d = _s16.get('oi_7d_chg_pct'); _fr7d = _s16.get('fr_7d_cum')
+            _lsr_top7d = _s16.get('lsr_top_acct_7d_trend'); _lsr_ret7d = _s16.get('lsr_retail_7d_trend')
+            if _oi7d is not None:
+                print(f"  7日OI: {float(_oi7d):+.1f}% {_s16.get('oi_7d_trend','?')} | FR累计: {float(_fr7d or 0):+.4f}% {_s16.get('fr_7d_trend','?')}")
+                print(f"  7日大户账户: {_lsr_top7d or '?'} | 散户: {_lsr_ret7d or '?'}")
 
             # S4 MACD实时
             print(f"\n▌ S4 MACD实时动能")
