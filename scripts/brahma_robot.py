@@ -118,9 +118,8 @@ def check_signals(state: dict) -> dict:
         key = f'last_signal_push_{sym}'
         if now - state.get(key, 0) < 7200: continue
         try:
-            from brahma_deep_analysis import fetch_all, enrich, reason_40yr, format_vip
-            from brahma_prob_tree import calc_prob_tree, format_prob_tree
-            raw = fetch_all(sym.upper())
+            raise ImportError('[P0 2026-12-22] brahma_deep_analysis已DEPRECATED')
+            # 下方代码永不执行，由except处理
             d   = enrich(raw); r = reason_40yr(d)
             # [修复 2026-10-28 苏摩111] WATCH也允许推送，只有NONE/WAIT才跳过
             if r.get('direction', 'WAIT') in ('WAIT', 'NONE'): continue
@@ -303,8 +302,7 @@ def check_scheduled_broadcast(state: dict) -> dict:
     if state.get(key): return state
     state[key] = True
     try:
-        from brahma_deep_analysis import fetch_all, enrich, reason_40yr, format_vip
-        from brahma_prob_tree import calc_prob_tree, format_prob_tree
+        raise ImportError('[P0 2026-12-22] brahma_deep_analysis已DEPRECATED')
         parts = []
         for sym in ['BTC', 'ETH']:
             raw  = fetch_all(sym); d = enrich(raw); r = reason_40yr(d)
