@@ -391,6 +391,19 @@ def compute_signal(sym: str) -> dict:
         direction = 'WAIT'
         e_lo = e_hi = sl = tp1 = tp2 = tp3 = 0.0
         rr = ev_pct = 0.0
+    # [P0-SLFinal 2026-12-22 苏摩111] 写入前强制以最终entry重算SL，消灭路径不同步
+    # 根因: B层/锁定/路径切换后entry_hi/entry_lo被重算，但SL可能是另一条路径的旧值
+    if direction == 'SHORT' and e_hi > 0:
+        sl_expected = round(e_hi + max(atr1h * 1.5, e_hi * 0.02), 1)
+        if sl < e_hi or sl < sl_expected * 0.9:  # SL在entry_hi下方 或 明显偏小
+            sl = sl_expected
+            print(f'[P0-SLFinal] {sym} SHORT SL强制修正: ${sl:,.0f} (entry_hi${e_hi:,.0f}+ATR×1.5)')
+    elif direction == 'LONG' and e_lo > 0:
+        sl_expected = round(e_lo - max(atr1h * 1.5, e_lo * 0.02), 1)
+        if sl > e_lo or sl > sl_expected * 1.1:  # SL在entry_lo上方 或 明显偏大
+            sl = sl_expected
+            print(f'[P0-SLFinal] {sym} LONG SL强制修正: ${sl:,.0f} (entry_lo${e_lo:,.0f}-ATR×1.5)')
+
     # [P0-SL铁律 2026-12-20 苏摩111] LONG: SL<entry_lo / SHORT: SL>entry_hi
     if direction == 'LONG' and sl > 0 and e_lo > 0 and sl >= e_lo:
         print(f'[P0-SL铁律] {sym} LONG SL=${sl:,.0f} >= entry_lo=${e_lo:,.0f} 铁律违反→WAIT')
