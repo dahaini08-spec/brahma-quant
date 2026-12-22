@@ -487,7 +487,7 @@ def sense_btc_eth() -> list[dict]:
                         f'1H Taker序列: {_tk1h_vals}'
                         f' | 连续偏空均值={_avg2} + OI同向下降'
                         f' = 机构持续1H主动卖出，非短暂噪音'
-                        f' = 运行brahma_full_analysis确认方向'
+                        f' = 读取SSOT.signal_dir确认方向'
                     ),
                     'priority': 'HIGH',
                 })

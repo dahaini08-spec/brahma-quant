@@ -71,7 +71,7 @@ results['L2'] = 'PASS' if n3_ok else 'PARTIAL'
 # ══ Layer3: council三刀 ══
 print("\n【L3】council三刀 · 代码验证")
 fcc = Path('brahma_brain/free_llm_client.py').read_text()
-ma  = Path('scripts/brahma_manual_analysis.py').read_text()
+ma  = Path('scripts/brahma_read_analysis.py').read_text()  # [P0 2026-12-22] 改验主链
 c3 = {
     'judge=advanced':   "'judge':  'litellm/advanced'" in fcc,
     'quant=standard':   "'quant':  'litellm/standard'" in fcc,

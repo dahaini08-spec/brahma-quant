@@ -3,9 +3,9 @@
 liq_data_keeper.py — 清算结构独立维护
 [封印 2026-11-06 苏摩111] 工程化改造P0
 
-问题根因：liq_wall/liq_pool频繁=0，靠brahma_full_analysis的fallback不稳定
+问题根因：liq_wall/liq_pool频繁=0，靠SSOT实时数据补全(brahma_full_analysis已废弃)
 解决方案：独立脚本每30min维护 data/liq_structure.json
-          brahma_full_analysis优先读此文件，而非state.json里的字段
+          SSOT唯一数据源(brahma_full_analysis已废弃2026-12-22)
 
 清算结构定义：
   liq_wall = 上方最大空头止损聚集位（价格涨到此被压制/轧空目标）
