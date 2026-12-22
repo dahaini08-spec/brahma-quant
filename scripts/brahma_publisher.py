@@ -244,6 +244,46 @@ def _build_period_header(sym: str, ssot: dict, px: float) -> str:
     return header
 
 
+
+def _push_full_in_segments(sym: str, full_output: str, max_chars: int = 3200) -> bool:
+    """把完整30步骤分段推送，每段<max_chars字符，确保全量到达
+    [P0 2026-12-22 苏摩111] 修复: 单条消息超长被Jarvis截断问题
+    """
+    import re as _re
+    # 按步骤标记切割
+    parts = _re.split(r'(?=\n▌ S)', full_output)
+    
+    # 分组打包
+    groups = []
+    curr = ""
+    for part in parts:
+        if len(curr) + len(part) > max_chars and curr:
+            groups.append(curr)
+            curr = part
+        else:
+            curr += part
+    if curr:
+        groups.append(curr)
+    
+    total = len(groups)
+    success = 0
+    for idx, grp in enumerate(groups, 1):
+        label = f"[{sym} {idx}/{total}]\n"
+        msg = label + grp.strip()
+        try:
+            cmd = PUSH_CMD_BASE + ['-m', msg]
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
+            if r.returncode == 0:
+                success += 1
+            else:
+                print(f'[publisher] {sym} 分段{idx}/{total} 推送失败: {r.stderr[:60]}')
+        except Exception as e:
+            print(f'[publisher] {sym} 分段{idx}/{total} err: {e}')
+    
+    print(f'[publisher] {sym}: 分段推送 {success}/{total} ✅')
+    return success == total
+
+
 def push_vip(sym: str) -> bool:
     """读SSOT→renderer→推送（带周期标签）"""
     from brahma_vip_ssot  import read_ssot
@@ -308,13 +348,12 @@ def push_vip(sym: str) -> bool:
         return False
         msg = period_header + '\n' + msg
 
-    # 推送
+    # 推送 — 分段推送确保30步骤全量到达 [P0 2026-12-22 苏摩111]
     try:
-        cmd = PUSH_CMD_BASE + ['-m', msg]
-        r   = subprocess.run(cmd, capture_output=True, text=True, timeout=15)
-        if r.returncode == 0:
+        ok = _push_full_in_segments(sym, msg)
+        if ok:
             _update_dedup(sym, ssot)
-            print(f'[publisher] {sym}: ✅推送成功 EV={ssot.get("ev_pct",0):+.3f}% {period_header[:30]}')
+            print(f'[publisher] {sym}: ✅分段推送成功 EV={ssot.get("ev_pct",0):+.3f}% {period_header[:30]}')
             # [Fix-SignalTracker 2026-12-13 苏摩111] 推送成功后记录信号供正答率跟踪
             try:
                 from brahma_signal_tracker import record_signal
