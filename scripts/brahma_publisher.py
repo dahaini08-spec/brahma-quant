@@ -24,9 +24,11 @@ sys.path.insert(0, str(BASE / 'scripts'))
 PUSH_CMD_BASE = [
     'openclaw', 'message', 'send',
     '-t', '73295708',
-    '--thread-id', '01a1ed80-5524-7065-b797-de90aba136ab',
     '--channel', 'jarvis'
 ]
+# [P0 2026-12-22 苏摩111] 移除--thread-id: 推送到主对话，直接可见
+# 旧: 推到线程→主界面看不到→误以为没输出
+# 新: 推主对话→苏摩直接看到30步骤完整分析
 
 # 去重：同信号+entry_lo变化<0.5% 跳过
 DEDUP_THRESHOLD_PCT = 0.5
