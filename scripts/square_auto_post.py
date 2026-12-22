@@ -1,3 +1,7 @@
+try:
+    from square.square_base import post_to_square as _sb_post, BRAND_SUFFIX as _sb_brand  # [P4-1 2026-12-22]
+except ImportError:
+    _SQUARE_BASE_OK = False
 #!/usr/bin/env python3
 """
 square_auto_post.py — VIP策略→Binance Square全自动发帖 v2.0

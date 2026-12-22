@@ -3,6 +3,10 @@
 square_controversy_post.py — 争议性立场帖
 [2026-12-20 苏摩111] IP运营核心武器：「我今天的操作」驱动最高评论率
 """
+try:
+    from square_base import post_to_square as _sb_post, BRAND_SUFFIX as _sb_brand  # [P4-1]
+except ImportError:
+    _SQUARE_BASE_OK = False
 import json, time, sys, urllib.request, ssl
 from pathlib import Path
 

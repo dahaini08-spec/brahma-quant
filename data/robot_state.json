@@ -1,5 +1,5 @@
 {
-  "last_health_check": 1797901200.3649788,
+  "last_health_check": 1797902400.2532444,
   "last_health_alerts": [
     "❌ 缺失: fangcang_cases_tradfi.json",
     "❌ 缺失: fangcang_merged_v2.json",
@@ -24,13 +24,13 @@
   "last_self_heal": 1797901200.3649788,
   "last_signal_push_btc": 1794300000.5790179,
   "last_pred_check": 1797901200.4432764,
-  "_heartbeat_count": 85,
+  "_heartbeat_count": 86,
   "last_heatmap": 1797888007.9219966,
   "last_deep_health": 1797880800.1619775,
   "last_signal_push_eth": 1794300000.5790179,
   "daily_report_20261029": true,
   "daily_report_20261030": true,
-  "_last_event_bus_ts": 1797901201.553522,
+  "_last_event_bus_ts": 1797902400.319304,
   "daily_report_20261110": true,
   "daily_report_20261120": true,
   "daily_report_20261121": true,

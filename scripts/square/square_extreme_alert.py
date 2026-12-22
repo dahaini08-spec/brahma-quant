@@ -31,6 +31,10 @@ sys.path.insert(0, str(BASE / 'scripts' / 'square'))
 CST = timezone(timedelta(hours=8))
 
 from square_key_router import get_square_key as _get_sq_key
+try:
+    from square_base import post_to_square as _sb_post, BRAND_SUFFIX as _sb_brand  # [P4-1 2026-12-22]
+except ImportError:
+    pass  # square_base降级
 SQUARE_KEY = _get_sq_key('extreme_alert')
 API_URL = 'https://www.binance.com/bapi/composite/v1/public/pgc/openApi/content/add'
 FAPI = 'https://fapi.binance.com/fapi/v1'
