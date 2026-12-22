@@ -185,10 +185,12 @@ def run(dry_run=False, edu_id=None):
     live_fvg = fetch_live_fvg('BTCUSDT')
     _btc_price = 0; _btc_wall = 0; _btc_pool = 0; _btc_lsr = 0; _btc_oi = ''
     try:
-        import json as _j; from pathlib import Path as _P
-        _bs = _j.loads((_P(__file__).parent.parent.parent / 'data' / 'brahma_state_btc.json').read_text())
+        # [刀B 2026-12-22] 改走SSOT
+        import sys as _se; _se.path.insert(0, str(__import__('pathlib').Path(__file__).parent.parent))
+        from brahma_vip_ssot import read_ssot as _rs_edu
+        _bs = _rs_edu('BTC')
         _btc_price = float(_bs.get('price',0) or 0)
-        _btc_wall  = float(_bs.get('liq_short',0) or 0)
+        _btc_wall  = float(_bs.get('nearest_above',0) or _bs.get('liq_wall',0) or 0)
         _btc_pool  = float(_bs.get('liq_long',0) or 0)
         _btc_lsr   = float(_bs.get('lsr_retail',0) or 0)
         _btc_oi    = str(_bs.get('oi_signal','') or '')

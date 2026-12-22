@@ -34,8 +34,11 @@ def load(p): return json.loads(p.read_text()) if p.exists() else {}
 
 def build_ctx_full() -> dict:
     ctx   = load(DATA / 'brahma_ctx.json')
-    btc   = load(DATA / 'brahma_state_btc.json')
-    eth   = load(DATA / 'brahma_state_eth.json')
+    # [刀B 2026-12-22] 改走SSOT
+    import sys as _sn; _sn.path.insert(0, str(BASE/'scripts'))
+    from brahma_vip_ssot import read_ssot as _rs_nar
+    btc = _rs_nar('BTC')
+    eth = _rs_nar('ETH')
     aa    = load(DATA / 'auto_analysis_latest.json')
     plog  = load(DATA / 'push_history.json')  # 推送历史（本文件自写）
 
