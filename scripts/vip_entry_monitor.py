@@ -119,8 +119,10 @@ def run():
         # [优化 2026-11-20 苏摩111] 时效过期警示 + GEX状态
         try:
             import json as _jj3
-            _sf3 = BASE / 'data' / f'brahma_state_{sym.lower()}.json'
-            _st3 = _jj3.loads(_sf3.read_text()) if _sf3 and Path(_sf3).exists() else {}
+            # [刀B 2026-12-22] 旧state→SSOT统一
+            import sys as _sv3; _sv3.path.insert(0, str(BASE/'scripts'))
+            from brahma_vip_ssot import read_ssot as _rsv3
+            _st3 = _rsv3(sym)
             _gx3 = float(_st3.get('gex_magnet_dist_pct', 0) or 0)
             _gex_note = "GEX✅ 可入场" if _gx3 >= 0.5 else f"GEX⚠️ dist={_gx3:.2f}% 参考"
         except Exception:

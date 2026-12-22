@@ -24,7 +24,10 @@ def get_market_data():
             result[sym] = float(p['price'])
         except: result[sym] = 0
     try:
-        st = json.loads((Path(__file__).parent.parent / 'data' / 'brahma_state_btc.json').read_text())
+        # [刀B 2026-12-22] brahma_state_btc.json → SSOT统一
+        import sys as _scc; _scc.path.insert(0, str(Path(__file__).parent))
+        from brahma_vip_ssot import read_ssot as _rs_cc
+        st = _rs_cc('BTC')
         result['regime'] = st.get('regime','?')
         result['signal'] = st.get('signal_dir','?')
         result['lsr'] = float(st.get('lsr_retail',65) or 65)

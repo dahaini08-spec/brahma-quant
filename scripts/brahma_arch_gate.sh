@@ -11,6 +11,38 @@ BASELINE_FILE=".arch_baseline.json"
 TARGET_DIR="brahma_brain"
 GREEN='\033[0;32m'; RED='\033[0;31m'; YELLOW='\033[1;33m'; NC='\033[0m'
 
+
+deprecated_check() {
+    # [防护升级 2026-12-22 苏摩111] DEPRECATED模块黑名单 — commit时自动阻断残留引用
+    local DEPRECATED_MODULES="brahma_deep_analysis brahma_manual_analysis brahma_daily_report brahma_core brahma_full_analysis"
+    local found=0
+    local report=""
+    
+    # 只扫描活跃脚本（非archive/非注释行）
+    while IFS= read -r -d '' pyf; do
+        if [[ "$pyf" == *"/archive/"* ]] || [[ "$pyf" == *"/.git/"* ]] || [[ "$pyf" == *"/analysis/"* ]]; then continue; fi
+        for dep in $DEPRECATED_MODULES; do
+            # 找未注释的import行
+            live=$(grep -n "\(^\|[^#]\)\(from $dep\|import $dep\)" "$pyf" 2>/dev/null | grep -v "^[^:]*:#" || true)
+            if [ -n "$live" ]; then
+                report+="  🔴 $pyf: $live\n"
+                found=$((found+1))
+            fi
+        done
+    done < <(find scripts/ brahma_brain/ -name "*.py" -print0 2>/dev/null)
+    
+    if [ $found -gt 0 ]; then
+        echo ""
+        echo "❌ DEPRECATED模块残留引用 ($found处) — 旧脚本渗透风险:"
+        echo -e "$report"
+        echo "   修复: 改走SSOT主链 或 注释掉引用"
+        echo "   跳过: git commit --no-verify (不推荐)"
+        return 1
+    fi
+    echo "[deprecated_check] ✅ 0个DEPRECATED引用"
+    return 0
+}
+
 compute_metrics() {
     python3 - << 'PYEOF'
 import os, json, ast
@@ -78,6 +110,8 @@ print(f'  大模块: {d[\"large_modules\"]}')
     ;;
 
   check)
+    # [防护升级 2026-12-22] DEPRECATED黑名单检查
+    deprecated_check || exit 1
     if [ ! -f "$BASELINE_FILE" ]; then
         echo -e "${YELLOW}⚠️ 无基线，先运行: bash scripts/brahma_arch_gate.sh save${NC}"
         exit 0

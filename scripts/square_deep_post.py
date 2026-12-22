@@ -145,7 +145,19 @@ def load_custom_prompt() -> str:
 def build_data_pack(syms) -> dict:
     """并行拉取梵天10步分析+补充叙事素材，输出LLM可读的结构化数据包"""
     from square.square_template import parse_analysis_output
-    from brahma_manual_analysis import run_analysis
+    # [P0 2026-12-22 苏摩111] manual_analysis已DEPRECATED → 改走SSOT主链
+    import sys as _sys_dp; _sys_dp.path.insert(0, str(__import__('pathlib').Path(__file__).parent))
+    from brahma_vip_ssot import read_ssot as _rs_dp
+    def run_analysis(sym, push_jarvis=False):
+        s = _rs_dp(sym)
+        return {
+            'signal_dir': s.get('signal_dir'), 'price': s.get('price'),
+            'entry_lo': s.get('entry_lo'), 'entry_hi': s.get('entry_hi'),
+            'sl': s.get('sl'), 'tp1': s.get('tp1'), 'rr': s.get('rr'),
+            'ev_pct': s.get('ev_pct'), 'regime': s.get('regime'),
+            'hurst': s.get('hurst'), 'fear_greed': s.get('fear_greed'),
+            'kelly_pct': s.get('kelly_pct'), 'mc_p_up': s.get('mc_p_up'),
+        }
 
     pack = {'syms': syms, 'ts': time.strftime('%Y-%m-%d %H:%M UTC'), 'symbols': {}}
     for sym in syms:

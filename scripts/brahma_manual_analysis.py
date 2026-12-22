@@ -6112,7 +6112,8 @@ def run_with_deep(symbols=None):
     try:
         import sys as _sys2
         _sys2.path.insert(0, str(Path(__file__).parent))
-        from brahma_deep_analysis import run_deep_analysis
+        # [P0 2026-12-22] brahma_deep_analysis已删除
+        def run_deep_analysis(*a, **k): raise ImportError('已废弃')
         print('\n' + '='*60)
         print('🏛️ 梵天2.0 深度推理层')
         print('='*60)
