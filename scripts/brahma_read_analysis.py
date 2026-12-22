@@ -1749,15 +1749,50 @@ def mode_full(results: list, NOW: str):
                 print(f"  层5背书(S4): MACD1D={_macd1d26:+.0f}底背驰转正 → 中线方向确认")
             if _rsi1d26 < 30:
                 print(f"  层5背书(S1): RSI1D={_rsi1d26:.0f}超卖 历史大底区域")
-            # 矛盾点说明
+            # 矛盾点说明 [升级 2026-12-22 苏摩111]
             if _res_sc < -50 and _sig25 == 'LONG':
                 print(f"  ⚡矛盾说明: 技术面极度看空({_res_sc:+.0f})vs物理LONG → 物理优先铁律: GEX正Gamma+fear极恐 > 滞后技术指标")
             if _mc_p25 < 0.48 and _sig25 == 'LONG':
                 print(f"  ⚠️MC警示: P(Up,4H)={_mc_p25:.3f}<0.48 短线胜率偏低 → 控仓0.4%NAV")
-            # 操作路径
-            _path_a = f"等回踩${_elo25:,.{_fmt_u}f}~${_ehi25:,.{_fmt_u}f}入场"
-            _path_b = f"等EQL${_eql_lo26:,.{_fmt_u}f}扫出反弹入场(更优)" if (_eql_lo26 > 0 and not _eql_sw26 and abs(_eql_lo26-_px25)/_px25<0.03) else ''
-            print(f"  操作: 路径A={_path_a}" + (f" | 路径B={_path_b}" if _path_b else ''))
+
+            # [新増] 体制vs共振时间框架说明 [2026-12-22 苏摩111]
+            if _res_sc < -50 and _regime_c in ('BULL_TREND','BULL_EARLY') and _sig25=='LONG':
+                print(f"  ⏰时间框架: 体制(4H+Hurst)=中长期趋势 vs 共振(5M~1W RSI/EMA)=短期动能")
+                print(f"  » 长多短空=回调布局期 不是追涨期 等回踩支撇入场")
+
+            # [新増] 路径B完整参数 [2026-12-22 苏摩111]
+            _path_a_time = ''
+            _path_b_full = ''
+            if _eql_lo26 > 0 and not _eql_sw26 and _sig25=='LONG':
+                _eql_dist_pct = abs(_eql_lo26 - _px25) / _px25 * 100
+                _eql_atr_mult = abs(_eql_lo26 - _px25) / _atr25 if _atr25 > 0 else 0
+                # 路径A时效
+                _path_a_dist_pct = abs(_elo25 - _px25) / _px25 * 100
+                _path_a_atr = abs(_elo25 - _px25) / _atr25 if _atr25 > 0 else 0
+                if _path_a_atr < 1.5:
+                    _path_a_time = f"预期1H触达({_path_a_dist_pct:.1f}%={_path_a_atr:.1f}×ATR)"
+                else:
+                    _path_a_time = f"预期2~4H触达({_path_a_dist_pct:.1f}%={_path_a_atr:.1f}×ATR)"
+                # 路径B完整参数: 目标RR=2.5反算SL
+                _tp_b = _tp25
+                _profit_b = abs(_tp_b - _eql_lo26)
+                _risk_b   = _profit_b / 2.5
+                _sl_b     = round(_eql_lo26 - _risk_b, 1)
+                _rr_b     = round(_profit_b / _risk_b, 1) if _risk_b > 0 else 0
+                _sl_b_atr = _risk_b / _atr25 if _atr25 > 0 else 0
+                _sl_b_ok  = _sl_b_atr >= 1.5
+                if _eql_dist_pct < 4.0:  # EQL在现价-4%以内才展示
+                    _eql_entry_hi = round(_eql_lo26 + _atr25 * 0.3, 1)
+                    _path_b_full = (f"路径B(更优): entry${_eql_lo26:,.{_fmt_u}f}~${_eql_entry_hi:,.{_fmt_u}f}"
+                                   f" | SL${_sl_b:,.{_fmt_u}f} | TP${_tp_b:,.{_fmt_u}f} | RR={_rr_b}"
+                                   f" | 预期4~8H({_eql_dist_pct:.1f}%={_eql_atr_mult:.1f}×ATR)"
+                                   f" {'| ATR铁律✅' if _sl_b_ok else '| ATR铁律⚠️'}")
+
+            # 操作路径输出
+            _path_a = f"等回踩${_elo25:,.{_fmt_u}f}~${_ehi25:,.{_fmt_u}f}({''+_path_a_time if _path_a_time else ''})"
+            print(f"  操作: 路径A={_path_a}")
+            if _path_b_full:
+                print(f"  {_path_b_full}")
 
 
             print(f"\n🌿 {sym} VIP")
