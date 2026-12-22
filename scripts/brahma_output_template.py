@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 """
+# [刀C-1 2026-12-22 苏摩111] output_template=read_analysis内部库
+# 外部调用: 仅允许 brahma_read_analysis.py + brahma_robot.py
+# 合并策略: 保持独立(1713行), read_analysis已直接import
 brahma_output_template.py — 梵天三方联合分析标准输出模版
 [设计院封印 2026-10-02 苏摩111]
 
