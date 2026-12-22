@@ -1681,34 +1681,84 @@ def mode_full(results: list, NOW: str):
             _dir_icon='🟢' if _sig16=='LONG' else '🔴'
             _elo16=float(_s16.get('entry_lo',0)); _ehi16=float(_s16.get('entry_hi',0))
             _sl16=float(_s16.get('sl',0)); _tp16=float(_s16.get('tp1',0))
-            # ── S26 梵天大脑·交易员叙事 ──
+            # ── S26 梵天大脑·五层因果链 [升级 2026-12-22 苏摩111] ──
+            # 旧版: 各句独立叙事 → 新版: 因果链每层引用前置步骤数据
             print(f"\n▌ S26 梵天大脑·交易员叙事")
-            _narr_26 = []
-            if _regime_c in ['BULL_TREND','BULL_EARLY']:
-                _narr_26.append(f"宏观: {_regime_c} 趋势做多背景 等回调入场")
-            elif _regime_c == 'BEAR_EARLY':
-                _narr_26.append(f"宏观: BEAR_EARLY 价格承压下行 底部博弈")
-            else:
-                _narr_26.append(f"宏观: {_regime_c} 震荡体制 方向待选择")
-            if _fear_c<=20:
-                _narr_26.append(f"情绪: fear={_fear_c}极恐+RSI1W={_rsi1w_c:.0f}超卖 历史底部区 大资金建仓窗口")
-            if not _gex_c and _zf_c:
-                _narr_26.append(f"GEX: 负Gamma ZF${_zf_c:,.{_fmt_u}f} 助跌区 差{abs(_px_c-_zf_c)/_px_c*100:.2f}%翻正")
-            elif _gex_c:
-                _narr_26.append(f"GEX: 正Gamma ZF${_zf_c:,.{_fmt_u}f} 托底区 做市商天然买入")
-            if _cvd_c>300:
-                _narr_26.append(f"资金: CVD={_cvd_c:+.0f} 大单净买入 机构建仓中")
-            elif _cvd_c<-300:
-                _narr_26.append(f"资金: CVD={_cvd_c:+.0f} 大单净卖出 机构在出货")
-            if _bos1h_c=='UP' or _bos4h_c=='UP':
-                _narr_26.append(f"结构: 1H BOS={_bos1h_c} 4H BOS={_bos4h_c} 结构突破确认")
-            _eqh_26 = float(_s25.get('eql_hi',0) or 0); _eql_sw_26=bool(_s25.get('eql_lo_swept',False))
-            if _eqh_26 and _eqh_26>_px_c:
-                _narr_26.append(f"猎杀: EQH${_eqh_26:,.{_fmt_u}f}未扫 主力轧空目标 差{(_eqh_26-_px_c)/_px_c*100:.1f}%")
-            if _eql_sw_26:
-                _narr_26.append(f"流动性: EQL已扫 下方清除 多头底部更安全")
-            for _n26 in _narr_26:
-                print(f"  {_n26}")
+            _ob4h_lo26 = float(_s25.get('ob_4h_bear_lo',0) or 0)
+            _ob4h_hi26 = float(_s25.get('ob_4h_bear_hi',0) or 0)
+            _fvg1h_lo26= float(_s25.get('fvg_1h_lo',0) or _fvg1hlo or 0)
+            _fvg15b_lo26=float(_s25.get('fvg_15m_bull_lo',0) or 0)
+            _fvg15b_hi26=float(_s25.get('fvg_15m_bull_hi',0) or 0)
+            _eql_lo26  = float(_s25.get('eql_lo',0) or 0)
+            _eql_sw26  = bool(_s25.get('eql_lo_swept',False))
+            _macd1d26  = float(_s25.get('macd_hist_1d',0) or 0)
+            _rsi1d26   = float(_s25.get('rsi_1d',50) or 50)
+            _oi7d26    = float(_s25.get('oi_7d_chg_pct',0) or 0)
+            _lsr_top26 = float(_s25.get('lsr_top_account',0) or 0)
+
+            # 层1: 体制定性(S0+S3) → 决定方向逻辑
+            _regime_desc26 = {
+                'BULL_TREND': '趋势多头 顺势做多',
+                'BULL_EARLY': '多头初期 等回调布局',
+                'BEAR_RECOVERY': '熊市反弹 逆势抄底 控仓',
+                'BEAR_EARLY': '空头初期 价格承压下行',
+                'BEAR_TREND': '趋势空头 只做空不做多',
+                'CHOP': '震荡体制 双向均有风险',
+            }.get(_regime_c, f'{_regime_c} 体制待确认')
+            print(f"  层1体制(S0): {_regime_c} → {_regime_desc26}")
+            _ema1h26 = _cd25.get('1H',{}).get('ema_trend','?') if isinstance(_cd25,dict) else '?'
+            _ema4h26 = _cd25.get('4H',{}).get('ema_trend','?') if isinstance(_cd25,dict) else '?'
+            _ema1w26 = _cd25.get('1W',{}).get('ema_trend','?') if isinstance(_cd25,dict) else '?'
+            print(f"  层1EMA(S3): 1H={_ema1h26} 4H={_ema4h26} 1W={_ema1w26} → {'短空长多 回调入场' if _ema1w26=='bull' and _ema1h26=='bear' else '趋势一致'}")
+
+            # 层2: 物理边界(S7+S10) → 决定TP/entry位置
+            if _ob4h_lo26 > 0:
+                print(f"  层2结构(S7→S25): TP=${_tp25:,.{_fmt_u}f} ← 4H Bear OB ${_ob4h_lo26:,.{_fmt_u}f}~${_ob4h_hi26:,.{_fmt_u}f} 阻力下沿")
+            elif _fvg1h_lo26 > 0:
+                print(f"  层2结构(S7→S25): TP=${_tp25:,.{_fmt_u}f} ← 1H Bear FVG ${_fvg1h_lo26:,.{_fmt_u}f} 阻力区")
+            if _fvg15b_lo26 > 0:
+                print(f"  层2支撑(S7): 15M Bull FVG ${_fvg15b_lo26:,.{_fmt_u}f}~${_fvg15b_hi26:,.{_fmt_u}f} → 下方支撑 entry参考")
+            _gex_desc26 = f"▲正Gamma ZF${_zf25:,.{_fmt_u}f}(托底) → 下跌时做市商对冲买入" if _gex_ok else f"▼负Gamma ZF${_zf25:,.{_fmt_u}f}(助跌) → 等翻正再入"
+            print(f"  层2GEX(S10): {_gex_desc26}")
+
+            # 层3: 聪明钱验证(S6+S5) → 确认方向
+            _cvd_desc26 = '双周期买主导✅ 机构建仓' if _cvd_c>300 else '双周期卖主导⚠️ 机构出货' if _cvd_c<-300 else '中性震荡'
+            print(f"  层3资金(S6): CVD={_cvd_c:+.0f} {_cvd_desc26}")
+            if _lsr_top26 > 0:
+                _lsr_desc = '聪明钱偏多✅' if _lsr_top26 > 55 else '聪明钱偏空' if _lsr_top26 < 45 else '中性'
+                print(f"  层3LSR(S6): 大户{_lsr_top26:.1f}%多 {_lsr_desc}")
+            if _oi7d26 != 0:
+                _oi_desc = 'OI7日堆积 多头建仓中✅' if _oi7d26 > 3 else 'OI7日减少 多头离场⚠️' if _oi7d26 < -3 else 'OI中性'
+                print(f"  层3OI7日(S5): {_oi7d26:+.1f}% {_oi_desc}")
+
+            # 层4: 触发条件(S8+S2+S24) → 确认SL位置和entry路径
+            print(f"  层4风控(S8→S25): SL=${_slv25:,.{_fmt_u}f} ← ATR1H=${_atr25:.0f}×{_sl_ratio25:.2f}倍 {'✅≥1.5×' if _sl_ok else '❌<1.5×铁律违反'}")
+            if _eql_lo26 > 0 and not _eql_sw26:
+                _eql_dist26 = abs(_eql_lo26 - _px25) / _px25 * 100
+                print(f"  层4猎杀(S24): EQL${_eql_lo26:,.{_fmt_u}f}未扫(-{_eql_dist26:.1f}%) → 路径B: 先扫EQL再反弹入场更优")
+            elif _eql_sw26:
+                print(f"  层4猎杀(S24): EQL已扫✅ → 下方流动性清除 多头安全")
+            if _fear_c <= 20:
+                print(f"  层4情绪(S9): fear={_fear_c}极恐+RSI1W={_rsi1w_c:.0f} 历史底部区 → 物理信号优先于技术面")
+
+            # 层5: 最终裁决逻辑(S19b→S25) → 为什么LONG不SHORT
+            _res_desc = 'STRONG_BEAR技术面滞后 物理信号覆盖' if _res_sc < -50 else 'STRONG_BULL共振支撑' if _res_sc > 50 else '技术中性'
+            print(f"  层5裁决(S19→S25): 技术共振={_res_sc:+.0f} {_res_desc}")
+            print(f"  层5结论: {_sig25} EV={_ev25:+.3f}% RR={_rr25:.2f} Kelly={_kelly_pct25:.1f}%NAV")
+            if _macd1d26 > 100:
+                print(f"  层5背书(S4): MACD1D={_macd1d26:+.0f}底背驰转正 → 中线方向确认")
+            if _rsi1d26 < 30:
+                print(f"  层5背书(S1): RSI1D={_rsi1d26:.0f}超卖 历史大底区域")
+            # 矛盾点说明
+            if _res_sc < -50 and _sig25 == 'LONG':
+                print(f"  ⚡矛盾说明: 技术面极度看空({_res_sc:+.0f})vs物理LONG → 物理优先铁律: GEX正Gamma+fear极恐 > 滞后技术指标")
+            if _mc_p25 < 0.48 and _sig25 == 'LONG':
+                print(f"  ⚠️MC警示: P(Up,4H)={_mc_p25:.3f}<0.48 短线胜率偏低 → 控仓0.4%NAV")
+            # 操作路径
+            _path_a = f"等回踩${_elo25:,.{_fmt_u}f}~${_ehi25:,.{_fmt_u}f}入场"
+            _path_b = f"等EQL${_eql_lo26:,.{_fmt_u}f}扫出反弹入场(更优)" if (_eql_lo26 > 0 and not _eql_sw26 and abs(_eql_lo26-_px25)/_px25<0.03) else ''
+            print(f"  操作: 路径A={_path_a}" + (f" | 路径B={_path_b}" if _path_b else ''))
+
 
             print(f"\n🌿 {sym} VIP")
             print(f"——— {sym} ${_px16:,.{_fmt16}f} ———")
