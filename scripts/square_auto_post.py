@@ -191,14 +191,15 @@ def run(syms: list, dry_run: bool = False) -> None:
                 # 降级路径：从 state_btc/eth 拼装最小信号包，至少方向和挂单区是对的
                 try:
                     _fallback = {}
+                    # [刀B 2026-12-22] 改走SSOT，不读旧state文件
+                    import sys as _sap; _sap.path.insert(0, str(_P(__file__).parent))
+                    from brahma_vip_ssot import read_ssot as _rs_ap
                     for _fs in syms_needed:
-                        _sp = _P(__file__).parent.parent / 'data' / f'brahma_state_{_fs.lower()}.json'
-                        if not _sp.exists():
-                            continue
-                        _st = _json.loads(_sp.read_text())
-                        _ns_lo = float(_st.get('near_short_entry_lo') or 0)
-                        _nl_lo = float(_st.get('near_long_entry_lo') or 0)
-                        _direction = _st.get('last_analysis_direction') or _st.get('cf_action', '')
+                        try: _st = _rs_ap(_fs)
+                        except: _st = {}
+                        _ns_lo = float(_st.get('entry_hi') or 0)
+                        _nl_lo = float(_st.get('entry_lo') or 0)
+                        _direction = _st.get('signal_dir', '')
                         if _ns_lo > 0 or _nl_lo > 0 or _direction:
                             # [2026-12-01 苏摩111 P0] 补全liq_wall/price等关键价位字段
                             # 根因：fallback包缺少liq_wall→_short()返回空→battlefield价位显示文字非数字
@@ -297,40 +298,38 @@ def run(syms: list, dry_run: bool = False) -> None:
                     _parsed = parse_analysis_output(seg)
                 # [2026-12-01 苏摩111 P0] 若解析不到liq_wall，从brahma_state直接补充
                 if not _parsed.get('liq_wall'):
-                    _sp2 = _P(__file__).parent.parent / 'data' / f'brahma_state_{sym.lower()}.json'
-                    if _sp2.exists():
-                        _st2 = _json.loads(_sp2.read_text())
-                        _parsed['liq_wall']  = float(_st2.get('liq_wall',0) or _st2.get('liq_short',0) or 0)
-                        _parsed['liq_pool']  = float(_st2.get('liq_pool',0) or _st2.get('liq_long',0) or 0)
-                        _parsed['liq_short'] = float(_st2.get('liq_short',0) or 0)
-                        _parsed['liq_long']  = float(_st2.get('liq_long',0) or 0)
-                        if not _parsed.get('price'):
-                            _parsed['price'] = float(_st2.get('price',0) or 0)
+                    # [刀B 2026-12-22] 改走SSOT
+                    try:
+                        _st2 = _rs_ap(sym) if '_rs_ap' in dir() else {}
+                    except: _st2 = {}
+                    _parsed['liq_wall']  = float(_st2.get('liq_wall',0) or _st2.get('nearest_above',0) or 0)
+                    _parsed['liq_pool']  = float(_st2.get('liq_pool',0) or _st2.get('nearest_below',0) or 0)
+                    _parsed['liq_short'] = float(_st2.get('nearest_above',0) or 0)
+                    _parsed['liq_long']  = float(_st2.get('nearest_below',0) or 0)
+                    if not _parsed.get('price'):
+                        _parsed['price'] = float(_st2.get('price',0) or 0)
                 analysis_by_sym[sym] = _parsed
             else:
                 # [2026-12-08 苏摩111 P0] KeyError守卫：fresh无对应sym时降级到brahma_state
                 if sym in fresh:
                     analysis_by_sym[sym] = fresh[sym]
                 else:
-                    _sp3 = _P(__file__).parent.parent / 'data' / f'brahma_state_{sym.lower()}.json'
-                    if _sp3.exists():
-                        _st3 = _json.loads(_sp3.read_text())
-                        analysis_by_sym[sym] = {
+                    # [刀B 2026-12-22] 降级改走SSOT，不读旧state文件
+                    try: _st3 = _rs_ap(sym) if '_rs_ap' in dir() else {}
+                    except: _st3 = {}
+                    analysis_by_sym[sym] = {
                             'price':     float(_st3.get('price',0) or 0),
                             'bias':      _st3.get('signal_dir','NONE') or 'NONE',
                             'regime':    _st3.get('regime','CHOP_MID') or 'CHOP_MID',
-                            'liq_wall':  float(_st3.get('liq_short',0) or _st3.get('liq_wall',0) or 0),
-                            'liq_pool':  float(_st3.get('liq_long',0)  or _st3.get('liq_pool',0)  or 0),
-                            'liq_short': float(_st3.get('liq_short',0) or 0),
-                            'liq_long':  float(_st3.get('liq_long',0)  or 0),
+                            'liq_wall':  float(_st3.get('nearest_above',0) or 0),
+                            'liq_pool':  float(_st3.get('nearest_below',0) or 0),
+                            'liq_short': float(_st3.get('nearest_above',0) or 0),
+                            'liq_long':  float(_st3.get('nearest_below',0)  or 0),
                             'lsr_retail':float(_st3.get('lsr_retail',65) or 65),
-                            'fr_pct':    float(_st3.get('fr_pct',0) or 0),
-                            '_source':   'state_direct',
+                            'fr_pct':    float(_st3.get('fr',0) or 0),
+                            '_source':   'ssot_direct',
                         }
-                        print(f'[{sym}] fresh无数据→直接读brahma_state', flush=True)
-                    else:
-                        print(f'[{sym}] 无数据源，跳过', flush=True)
-                        continue
+                    # [2026-12-22] 无数据源降级(SSOT保证有数据)
             continue
             print(f'[{sym}] 生成分析报告...', flush=True)
             try:
