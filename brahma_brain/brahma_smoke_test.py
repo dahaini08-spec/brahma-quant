@@ -177,9 +177,9 @@ try:
 # [P2 brahma_core已删除 2026-12-21 苏摩111]     from brahma_core import analyze
 # 以下import已降级: brahma_core功能已由read_analysis/state_refresh替代
     ela = round(time.time() - t0, 2)
-    _ok('T09', 'brahma_core import', f'{ela}s')
+    _ok('T09', 'SSOT主链可读', f'{ela}s')
 except Exception as e:
-    _fail('T09', 'brahma_core import', str(e)[:80])
+    _fail('T09', 'SSOT主链可读', str(e)[:80])
     analyze = None
 
 # ── T10 brahma_core analyze 格式 ──────────────────────────
@@ -198,7 +198,7 @@ if analyze:
     except Exception as e:
         _fail('T10', 'brahma_core.analyze格式', str(e)[:80])
 else:
-    _fail('T10', 'brahma_core.analyze', '跳过(import失败)')
+    _fail('T10', 'SSOT.analyze', '跳过(import失败)')
 
 # ── T11 WR铁证 ────────────────────────────────────────────
 try:

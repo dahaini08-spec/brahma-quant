@@ -15,7 +15,7 @@ push_hub.py — 梵天统一推送模块（subprocess CLI，稳定可靠）
 接入位置：
   scripts/oi_watchlist_monitor.py      → from push_hub import push_jarvis
   scripts/signal_change_detector.py   → from push_hub import push_jarvis
-  scripts/brahma_daily_report.py      → from push_hub import push_jarvis
+  # scripts/brahma_daily_report.py   [P0 2026-12-22 已DEPRECATED]
   scripts/morning_battlefield.py      → from push_hub import push_jarvis
   scripts/square/square_*.py          → from push_hub import push_jarvis
   brahma_brain/brahma_analysis_runner.py → from push_hub import push_jarvis

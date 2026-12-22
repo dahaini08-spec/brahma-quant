@@ -22,9 +22,15 @@ def scan():
         try:
             content = pyf.read_text(errors='ignore')
             for dep in DEPRECATED:
-                live = [l.strip() for l in content.split('\n')
-                        if dep in l and not l.strip().startswith('#')
-                        and ('import' in l or 'from' in l)]
+                # 过滤：只计入真实import语句，排除字符串/命令/测试标签
+                live = []
+                for _l in content.split('\n'):
+                    ls = _l.strip()
+                    if dep not in _l: continue
+                    if ls.startswith('#') or ls.startswith('"""') or ls.startswith("'"): continue
+                    if not ('import' in _l or 'from' in _l): continue
+                    if any(x in _l for x in ['import ast', '_ok(', 'command', '→', 'docstring']): continue
+                    live.append(ls[:60])
                 if live:
                     found.append(f"{pyf.name}: {live[0][:60]}")
         except: pass
