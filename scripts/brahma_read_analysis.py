@@ -1760,39 +1760,62 @@ def mode_full(results: list, NOW: str):
                 print(f"  ⏰时间框架: 体制(4H+Hurst)=中长期趋势 vs 共振(5M~1W RSI/EMA)=短期动能")
                 print(f"  » 长多短空=回调布局期 不是追涨期 等回踩支撇入场")
 
-            # [新増] 路径B完整参数 [2026-12-22 苏摩111]
+            # [新増] 路径A/B完整参数 · 区分LONG/SHORT方向 [P0 2026-12-22 苏摩111]
+            # 根因: 路径A用'等回踩'描述SHORT信号 → SHORT应'等反弹'
+            #        SHORT entry_lo<现价 = P0-H铁律违反 = 追空逻辑，必须警告
             _path_a_time = ''
             _path_b_full = ''
-            if _eql_lo26 > 0 and not _eql_sw26 and _sig25=='LONG':
-                _eql_dist_pct = abs(_eql_lo26 - _px25) / _px25 * 100
-                _eql_atr_mult = abs(_eql_lo26 - _px25) / _atr25 if _atr25 > 0 else 0
-                # 路径A时效
+
+            if _sig25 == 'LONG':
+                # ── LONG路径逻辑 ──
+                _action_word = '等回踩'
+                _entry_ok_dir = _elo25 < _px25  # LONG: entry应在现价下方
+                if _eql_lo26 > 0 and not _eql_sw26:
+                    _eql_dist_pct = abs(_eql_lo26 - _px25) / _px25 * 100
+                    _eql_atr_mult = abs(_eql_lo26 - _px25) / _atr25 if _atr25 > 0 else 0
+                    _path_a_dist_pct = abs(_elo25 - _px25) / _px25 * 100
+                    _path_a_atr = abs(_elo25 - _px25) / _atr25 if _atr25 > 0 else 0
+                    _path_a_time = f"预期1H触达({_path_a_dist_pct:.1f}%={_path_a_atr:.1f}×ATR)" if _path_a_atr < 1.5 else f"预期2~4H触达({_path_a_dist_pct:.1f}%={_path_a_atr:.1f}×ATR)"
+                    if _eql_dist_pct < 4.0:
+                        _eql_entry_hi = round(_eql_lo26 + _atr25 * 0.3, 1)
+                        _tp_b = _tp25
+                        _profit_b = abs(_tp_b - _eql_lo26)
+                        _risk_b   = _profit_b / 2.5
+                        _sl_b     = round(_eql_lo26 - _risk_b, 1)
+                        _rr_b     = round(_profit_b / _risk_b, 1) if _risk_b > 0 else 0
+                        _sl_b_atr = _risk_b / _atr25 if _atr25 > 0 else 0
+                        _path_b_full = (f"路径B(更优): entry${_eql_lo26:,.{_fmt_u}f}~${_eql_entry_hi:,.{_fmt_u}f}"
+                                       f" | SL${_sl_b:,.{_fmt_u}f} | TP${_tp_b:,.{_fmt_u}f} | RR={_rr_b}"
+                                       f" | 预期4~8H({_eql_dist_pct:.1f}%={_eql_atr_mult:.1f}×ATR)"
+                                       f" {'| ATR铁律✅' if _sl_b_atr>=1.5 else '| ATR铁律⚠️'}")
+
+            else:  # SHORT
+                # ── SHORT路径逻辑 ──
+                _action_word = '等反弹'
+                _entry_ok_dir = _elo25 > _px25  # SHORT: entry应在现价上方
                 _path_a_dist_pct = abs(_elo25 - _px25) / _px25 * 100
                 _path_a_atr = abs(_elo25 - _px25) / _atr25 if _atr25 > 0 else 0
-                if _path_a_atr < 1.5:
-                    _path_a_time = f"预期1H触达({_path_a_dist_pct:.1f}%={_path_a_atr:.1f}×ATR)"
-                else:
-                    _path_a_time = f"预期2~4H触达({_path_a_dist_pct:.1f}%={_path_a_atr:.1f}×ATR)"
-                # 路径B完整参数: 目标RR=2.5反算SL
-                _tp_b = _tp25
-                _profit_b = abs(_tp_b - _eql_lo26)
-                _risk_b   = _profit_b / 2.5
-                _sl_b     = round(_eql_lo26 - _risk_b, 1)
-                _rr_b     = round(_profit_b / _risk_b, 1) if _risk_b > 0 else 0
-                _sl_b_atr = _risk_b / _atr25 if _atr25 > 0 else 0
-                _sl_b_ok  = _sl_b_atr >= 1.5
-                if _eql_dist_pct < 4.0:  # EQL在现价-4%以内才展示
-                    _eql_entry_hi = round(_eql_lo26 + _atr25 * 0.3, 1)
-                    _path_b_full = (f"路径B(更优): entry${_eql_lo26:,.{_fmt_u}f}~${_eql_entry_hi:,.{_fmt_u}f}"
-                                   f" | SL${_sl_b:,.{_fmt_u}f} | TP${_tp_b:,.{_fmt_u}f} | RR={_rr_b}"
-                                   f" | 预期4~8H({_eql_dist_pct:.1f}%={_eql_atr_mult:.1f}×ATR)"
-                                   f" {'| ATR铁律✅' if _sl_b_ok else '| ATR铁律⚠️'}")
+                if _entry_ok_dir:
+                    _path_a_time = f"预期1H触达({_path_a_dist_pct:.1f}%={_path_a_atr:.1f}×ATR)" if _path_a_atr < 1.5 else f"预期2~4H({_path_a_dist_pct:.1f}%={_path_a_atr:.1f}×ATR)"
+                # SHORT路径B: EQL被扫后反手LONG
+                if _eql_lo26 > 0 and not _eql_sw26:
+                    _eql_dist_pct2 = abs(_eql_lo26 - _px25) / _px25 * 100
+                    if _eql_dist_pct2 < 5.0:
+                        _path_b_full = f"路径B(等EQL${_eql_lo26:,.{_fmt_u}f}被扫→反手LONG | 预期{_eql_dist_pct2:.1f}%触达)"
 
             # 操作路径输出
-            _path_a = f"等回踩${_elo25:,.{_fmt_u}f}~${_ehi25:,.{_fmt_u}f}({''+_path_a_time if _path_a_time else ''})"
-            print(f"  操作: 路径A={_path_a}")
-            if _path_b_full:
-                print(f"  {_path_b_full}")
+            if _sig25 == 'SHORT' and not _entry_ok_dir:
+                # P0-H铁律警告: SHORT entry在现价下方 = 追空
+                _zf_entry_lo = round(_zf25 * 0.998, 1) if _zf25 > _px25 else round(_px25 * 1.02, 1)
+                _zf_entry_hi = round(_zf25 * 1.003, 1) if _zf25 > _px25 else round(_px25 * 1.025, 1)
+                print(f"  ⚠️P0-H铁律警告: SHORT entry${_elo25:,.{_fmt_u}f}<现价${_px25:,.{_fmt_u}f} = 追空逻辑")
+                print(f"  正确操作: 等反弹至${_zf_entry_lo:,.{_fmt_u}f}~${_zf_entry_hi:,.{_fmt_u}f}(GEX ZF阻力区)再空")
+                print(f"  现在: 不动 等待反弹")
+            else:
+                _path_a = f"{_action_word}${_elo25:,.{_fmt_u}f}~${_ehi25:,.{_fmt_u}f}({''+_path_a_time if _path_a_time else ''})"
+                print(f"  操作: 路径A={_path_a}")
+                if _path_b_full:
+                    print(f"  {_path_b_full}")
 
 
             print(f"\n🌿 {sym} VIP")
