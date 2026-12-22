@@ -603,12 +603,17 @@ def run_all() -> dict:
                         # [Fix-NeuralDrift] 重算entry：当前价附近重新定位
                         # fvg_magnet已过期，用当前价重新计算entry带
                         _atr1h_now = float(d.get('atr1h', atr1h if 'atr1h' in dir() else px*0.008) or px*0.008)
-                        new_e_hi = round(px * 0.9985, 1)  # 当前价稍下方
-                        new_e_lo = round(px * 0.9985 - _atr1h_now, 1)  # 宽度=1×ATR1H
+                        # [P0-H 2026-12-22 苏摩111] B层重算entry必须方向正确
+                        # SHORT: entry在现价上方(等反弹) / LONG: entry在现价下方(等回踩)
+                        if d.get('signal_dir') == 'SHORT':
+                            new_e_lo = round(px * 1.0015, 1)
+                            new_e_hi = round(px * 1.0015 + _atr1h_now, 1)
+                        else:  # LONG
+                            new_e_hi = round(px * 0.9985, 1)
+                            new_e_lo = round(px * 0.9985 - _atr1h_now, 1)
                         d['entry_hi'] = new_e_hi
                         d['entry_lo'] = new_e_lo
-                        # [P0-SLSync 2026-12-22 苏摩111] entry重算时同步重算SL
-                        # 根因: B层解锁后entry重算但SL保留旧swing_high路径值 → SL/entry不同步
+                        # [P0-SLSync] SL同步重算
                         if d.get('signal_dir') == 'SHORT':
                             d['sl'] = round(new_e_hi + max(_atr1h_now * 1.5, new_e_hi * 0.02), 1)
                         elif d.get('signal_dir') == 'LONG':
