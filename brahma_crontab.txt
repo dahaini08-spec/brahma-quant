@@ -473,3 +473,6 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 
 # [P1 7日数据注入 2026-12-22 苏摩111]
 0 */4 * * * cd /root/.openclaw/workspace/trading-system && timeout 55 python3 scripts/brahma_7d_injector.py >> /tmp/7d_inject.log 2>&1
+
+# [字段契约验证器 2026-12-22 苏摩111] 每次state_refresh后自动校验
+8 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_field_contract.py >> /tmp/field_contract.log 2>&1
