@@ -618,8 +618,15 @@ def main():
     # [修复 2026-10-27] 每个模块加独立try-except+timeout保护，防止网络卡死拖累整体
     # [触发优化 2026-10-28 苏摩111] state数据过期保护
     # state>20min未刷新=数据不可信，robot推送没有意义
-    _btc_sf = BASE / 'data' / 'brahma_state_btc.json'
-    _state_age = (time.time() - _btc_sf.stat().st_mtime) / 60 if _btc_sf.exists() else 999
+    # [刀B 2026-12-22] 改读SSOT年龄，不依赖旧state文件
+    import sys as _srob; _srob.path.insert(0, str(BASE/'scripts'))
+    try:
+        from brahma_vip_ssot import read_ssot as _rsrob
+        _ssot_age_btc = _rsrob('BTC')
+        _state_age = (time.time() - float(_ssot_age_btc.get('ts',0) or 0)) / 60
+    except Exception:
+        _btc_sf = BASE / 'data' / 'brahma_state_btc.json'
+        _state_age = (time.time() - _btc_sf.stat().st_mtime) / 60 if _btc_sf.exists() else 999
     if m == 'heartbeat' and _state_age > 55:  # [优化 2026-10-28 苏摩111] 20min→55min，state每1H刷新，20min太严导致每次都跳过
         print(f'[brahma_robot] state过期{_state_age:.0f}min>20min，跳过推送（数据不可信）')
         _save_state(state)

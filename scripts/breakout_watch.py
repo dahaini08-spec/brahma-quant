@@ -34,8 +34,10 @@ if __name__ == '__main__':
         from state_store import get_state as _get_st
         _state = _get_st('BTC')
     except Exception:
-        _state_f = _Path(__file__).parent.parent / 'data' / 'brahma_state_btc.json'
-        _state = _json.loads(_state_f.read_text()) if _state_f.exists() else {}
+        # [刀B 2026-12-22] fallback也走SSOT，彻底消除旧state渗透
+        import sys as _sbw; _sbw.path.insert(0, str(_Path(__file__).parent))
+        from brahma_vip_ssot import read_ssot as _rsbw
+        _state = _rsbw('BTC')
     try:
         _regime = _state.get('regime', 'UNKNOWN')
         if 'CHOP' not in _regime:
