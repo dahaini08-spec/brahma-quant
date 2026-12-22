@@ -383,10 +383,11 @@ def step0_fetch_all(sym: str) -> dict:
             _analyze_signal_from_cache = str(_candidate.get('analyze_signal_dir','') or '')
             if not _analyze_signal_from_cache or _analyze_signal_from_cache == 'NONE':
                 try:
+                    # [P0 2026-12-22] brahma_core已删除，_analyze_sig设为None跳过分析
+                    _analyze_sig = None
+                    if _analyze_sig is None: raise ImportError('brahma_core已删除')
                     import concurrent.futures as _cf_sig
                     sys.path.insert(0, str(Path(__file__).parent.parent / 'brahma_brain'))
-                    import fangcang_engine as _fe, data_cache as _dc, cross_market_engine as _cme, onchain_engine as _oe
-                    from brahma_core import analyze as _analyze_sig
                     with _cf_sig.ThreadPoolExecutor(max_workers=1) as _sig_ex:
                         _sig_fut = _sig_ex.submit(_analyze_sig, f'{sym}USDT')
                         _sig_res = _sig_fut.result(timeout=20)
@@ -399,8 +400,9 @@ def step0_fetch_all(sym: str) -> dict:
                     _analyze_signal_from_cache = ''
         else:
             try:
-                sys.path.insert(0, str(Path(__file__).parent.parent / 'brahma_brain'))
-                from brahma_core import analyze as _analyze
+                # [P0 2026-12-22] brahma_core已删除，跳过analyze调用
+                _analyze = None
+                if _analyze is None: raise ImportError('brahma_core已删除')
                 bs = _analyze(f'{sym}USDT')
                 if bs and isinstance(bs, dict):
                     import json as _json_save
@@ -430,7 +432,12 @@ def step0_fetch_all(sym: str) -> dict:
         # 缓存过期或价格偏差过大 → 实时重算
         try:
             sys.path.insert(0, str(Path(__file__).parent.parent / 'brahma_brain'))
-            from brahma_core import analyze as _analyze
+            # [P0 2026-12-22] brahma_core已删除
+            _analyze = None
+            if _analyze is None: raise ImportError('brahma_core已删除')
+            _analyze = None
+            if _analyze is None: raise ImportError('brahma_core已删除')
+            _analyze = None
             bs = _analyze(f'{sym}USDT')
             # [修复 2026-09-13 苏摩111] analyze结果写回state文件
             # 根因: analyze()返回结果但从未保存→state永远过期→看门狗告警
@@ -463,7 +470,8 @@ def step0_fetch_all(sym: str) -> dict:
         # state文件不存在 → 实时调用brahma_core
         try:
             sys.path.insert(0, str(Path(__file__).parent.parent / 'brahma_brain'))
-            from brahma_core import analyze as _analyze
+            # [P0 2026-12-22] brahma_core已删除
+            _analyze = None
             bs = _analyze(f'{sym}USDT')
             # [修复 2026-09-13 苏摩111] 同上，analyze结果写回state
             if bs and isinstance(bs, dict):

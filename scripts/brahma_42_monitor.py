@@ -285,13 +285,19 @@ def run_monitor(mode: str = 'quick') -> str:
         # S级标的：自动跑深度分析获取精准VIP策略
         s_syms = [sym for sym, _ in s_list[:2]]  # 最多2个防内存峰值
         try:
-            from brahma_deep_analysis import run_deep_analysis
-            deep_out = run_deep_analysis(s_syms)
-            # 提取VIP卡片行
-            # [修复 2026-10-21] 过滤WAIT内容，有实质策略才附加
-            has_real_vip = any(('止损$' in l or ('多单｜' in l and '暂无' not in l) or
-                                ('空单｜' in l and '暂无' not in l)) for l in deep_out.splitlines())
-            vip_lines = [l for l in deep_out.splitlines() if '姓赵' in l or '止损' in l or '多单' in l or '空单' in l]
+            # [P0 2026-12-22 苏摩111] 改走SSOT主链，不调用旧deep_analysis
+            import sys as _sys42; _sys42.path.insert(0, str(__import__('pathlib').Path(__file__).parent))
+            from brahma_vip_ssot import read_ssot as _rs42
+            vip_lines = []
+            for _sym42 in s_syms:
+                _s42 = _rs42(_sym42)
+                _px42  = float(_s42.get('price', 0) or 0)
+                _sig42 = _s42.get('signal_dir', 'WAIT')
+                _elo42 = float(_s42.get('entry_lo', 0) or 0)
+                _sl42  = float(_s42.get('sl', 0) or 0)
+                if _sig42 in ('LONG', 'SHORT') and _elo42:
+                    vip_lines.append(f"{'🟢多单' if _sig42=='LONG' else '🔴空单'}｜{_sym42} ${_px42:,.0f} entry${_elo42:,.0f} SL${_sl42:,.0f}")
+            has_real_vip = bool(vip_lines)
             if vip_lines and has_real_vip:
                 lines.append('[S级自动深度策略]')
                 lines.extend(vip_lines[:8])

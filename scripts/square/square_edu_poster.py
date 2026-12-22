@@ -108,9 +108,12 @@ def log_post(content, resp):
 def fetch_live_fvg(symbol='BTCUSDT'):
     """拉当日实盘FVG数据用于实盘联动"""
     try:
-        sys.path.insert(0, str(BASE))
-        from brahma_core import analyze
-        result = analyze(symbol, '4h')
+        # [P0 2026-12-22] brahma_core已删除，FVG数据走SSOT
+        sys.path.insert(0, str(BASE / 'scripts'))
+        from brahma_vip_ssot import read_ssot as _rs_edu
+        _ssot_edu = _rs_edu(symbol.replace('USDT',''))
+        _fvg_edu = _ssot_edu.get('fvg_1h_lo')
+        result = {'fvg': {'lo': _ssot_edu.get('fvg_1h_lo',0), 'hi': _ssot_edu.get('fvg_1h_hi',0), 'dir': _ssot_edu.get('signal_dir','')}} if _fvg_edu else {}
         if result and result.get('fvg'):
             fvg = result['fvg']
             return {

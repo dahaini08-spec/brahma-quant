@@ -115,7 +115,8 @@ def _check_scoring_engine() -> dict:
     t0 = time.time()
     try:
         # 检查核心函数是否可导入
-        from brahma_brain.brahma_core import confluence_score, calc_trade_params
+        # [P0 2026-12-22] brahma_core已删除，health检查跳过此项
+        raise ImportError('brahma_core已删除')
         latency_ms = round((time.time() - t0) * 1000)
         return {
             'ok': True, 'latency_ms': latency_ms,

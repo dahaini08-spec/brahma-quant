@@ -13,7 +13,7 @@ brahma_smoke_test.py — 梵天冒烟测试
   T06 reasoning_gate 顺势 → PASS/WARN
   T07 reasoning_gate 逆势 → WARN/BLOCK
   T08 reasoning_gate 快速降级（规则fallback不崩溃）
-  T09 brahma_core import 不崩溃
+  T09 SSOT主链可读 不崩溃
   T10 brahma_core analyze 返回格式合法
   T11 蒸馏矩阵WR铁证（全市场SHORT 15m WR≥60%）
   T12 注射器矩阵层输出（含全市场WR数据）

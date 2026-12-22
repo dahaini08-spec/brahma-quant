@@ -153,7 +153,7 @@ def run(syms: list, dry_run: bool = False) -> None:
     - 兼容性：单币种调用（--sym BTC）自动回退逐币旧路径build_battlefield_report
     """
     from square.square_template import build_battlefield_report, build_battlefield_report_combined, parse_analysis_output, audit_post
-    from brahma_manual_analysis import run_analysis
+# [P0 2026-12-22] brahma_manual_analysis已DEPRECATED → 调用走SSOT主链
     from pathlib import Path as _P
     import json as _json, time as _time
 
