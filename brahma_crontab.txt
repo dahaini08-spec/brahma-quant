@@ -463,7 +463,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 7 15 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/square_controversy_post.py >> logs/controversy.log 2>&1  # [2026-12-20 苏摩111] 争议性立场帖每日一条
 
 # [P3-4 金字塔加仓 2026-12-21 苏摩111]
-*/5 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_pyramid.lock timeout 30 python3 scripts/brahma_pyramid.py >> logs/pyramid.log 2>&1
+*/10 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_pyramid.lock timeout 30 python3 scripts/brahma_pyramid.py >> logs/pyramid.log 2>&1
 
 # [防护升级 2026-12-22 苏摩111] 每周DEPRECATED引用自检
 0 5 * * 1 cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/brahma_deprecated_scan.py >> logs/deprecated_scan.log 2>&1
