@@ -518,11 +518,18 @@ def compute_signal(sym: str) -> dict:
             print(f'[Kelly] {sym} edge={_edge_k:+.3f}≤0 → 不分配仓位')
 
     # [P0-SLFinal-ResultFix 2026-12-23 苏摩111] 写入result前最终SL范围检查
-    # 关键: 用d['entry_hi/lo']而不是局部e_hi/e_lo，因为GapReset修改的是d[]
-    _final_ehi = float(d.get('entry_hi', e_hi) or e_hi)
-    _final_elo = float(d.get('entry_lo', e_lo) or e_lo)
-    if _final_ehi != e_hi or _final_elo != e_lo:
-        e_hi = _final_ehi; e_lo = _final_elo  # 同步GapReset后的entry
+    # 关键: 强制从d[]同步entry（GapReset/B层均修改d[]而非局部变量）
+    e_hi = float(d.get('entry_hi', e_hi) or e_hi)
+    e_lo = float(d.get('entry_lo', e_lo) or e_lo)
+    # 同步后也重算sl确保和entry对齐
+    if direction == 'SHORT' and e_hi > 0:
+        _sl_from_entry = round(e_hi + max(atr1h * 1.5, e_hi * 0.02), 1)
+        if sl > e_hi + atr1h * 4.0 or sl < e_hi:
+            sl = _sl_from_entry
+    elif direction == 'LONG' and e_lo > 0:
+        _sl_from_entry = round(e_lo - max(atr1h * 1.5, e_lo * 0.02), 1)
+        if sl < e_lo - atr1h * 4.0 or sl > e_lo:
+            sl = _sl_from_entry
     if direction == 'SHORT' and e_hi > 0 and atr1h > 0:
         _sl_min_s = e_hi + max(atr1h * 1.5, e_hi * 0.02)  # 最小SL
         _sl_max_s = e_hi + atr1h * 4.0                      # 最大SL
@@ -711,13 +718,29 @@ def run_all() -> dict:
                         if _hk in _fresh_st and _fresh_st[_hk] is not None:
                             d[_hk] = _fresh_st[_hk]
             except: pass
-            # [P0-SLFinal-DSync 2026-12-23 苏摩111] write_ssot前把result的sl/entry同步到d
+            # [P0-SLFinal-FinalGuard 2026-12-23 苏摩111] write_ssot前在run_all层做最终SL守卫
+            # 根因: compute_signal内ResultFix和run_all的GapReset操作的是不同dict
+            # 修复: run_all层直接用d['entry_hi/lo']重算SL
             try:
-                if 'result' in dir() and result and result.get('signal_dir') not in ('WAIT',''):
-                    for _fk in ('sl','entry_lo','entry_hi','tp1','rr','ev_pct','kelly_pct'):
-                        if result.get(_fk) not in (None, 0, 0.0, ''):
-                            d[_fk] = result[_fk]
-            except: pass
+                _fg_sig = d.get('signal_dir','')
+                _fg_ehi = float(d.get('entry_hi', 0) or 0)
+                _fg_elo = float(d.get('entry_lo', 0) or 0)
+                _fg_sl  = float(d.get('sl', 0) or 0)
+                _fg_atr = float(d.get('atr_1h', 0) or 0)
+                if _fg_sig == 'SHORT' and _fg_ehi > 0 and _fg_atr > 0:
+                    _fg_sl_min = _fg_ehi + max(_fg_atr * 1.5, _fg_ehi * 0.02)
+                    _fg_sl_max = _fg_ehi + _fg_atr * 4.0
+                    if not (_fg_ehi < _fg_sl <= _fg_sl_max):
+                        d['sl'] = round(_fg_sl_min, 1)
+                        print(f'[P0-FinalGuard] {sym} SHORT SL修正: ${_fg_sl:,.1f}→${d["sl"]:,.1f} entry_hi=${_fg_ehi:,.1f}')
+                elif _fg_sig == 'LONG' and _fg_elo > 0 and _fg_atr > 0:
+                    _fg_sl_min = _fg_elo - _fg_atr * 4.0
+                    _fg_sl_max = _fg_elo - max(_fg_atr * 1.5, _fg_elo * 0.02)
+                    if not (_fg_sl_min <= _fg_sl < _fg_elo):
+                        d['sl'] = round(_fg_sl_max, 1)
+                        print(f'[P0-FinalGuard] {sym} LONG SL修正: ${_fg_sl:,.1f}→${d["sl"]:,.1f} entry_lo=${_fg_elo:,.1f}')
+            except Exception as _fg_e:
+                pass
             write_ssot(sym, d, source='signal_live')
             # [Fix-QualityGate 2026-12-15 苏摩111]
             # 加入入场前置质量门控标记：Hurst/EMA共振/Taker
