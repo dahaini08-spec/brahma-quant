@@ -417,6 +417,35 @@ def compute_signal(sym: str) -> dict:
         except Exception as _e_abs:
             pass  # 触发器失败不阻断主链
 
+    # [P1-D GEX ZF穿越触发器 2026-12-23 苏摩111]
+    # 根因: 月度复盘-GEX ZF穿越是做市商行为分水岭，月内三次关键转折同步
+    # 场景: 价格从负Gamma穿越到正Gamma → 做市商从助跌切换托底 → 快速1~3%反弹
+    # 工程: 读SSOT的zero_flip字段，检测价格与ZF的相对位置变化
+    try:
+        _zf_gex = float(d.get('zero_flip', 0) or d.get('gex_zeroflip', 0) or 0)
+        _px_now = px
+        if _zf_gex > 0 and direction in ('LONG', 'SHORT'):
+            _zf_dist_pct = (_px_now - _zf_gex) / _zf_gex * 100
+            # 正Gamma区(价格在ZF上方0~2%)且方向LONG → ZF托底触发
+            _zf_long_ok = (0 <= _zf_dist_pct <= 2.0) and direction == 'LONG'
+            # 负Gamma区(价格在ZF下方0~2%)且方向SHORT → ZF助跌触发
+            _zf_short_ok = (-2.0 <= _zf_dist_pct < 0) and direction == 'SHORT'
+            if _zf_long_ok or _zf_short_ok:
+                # 贴近现价入场（比吸筹触发器更紧）
+                if _zf_long_ok:
+                    _zf_ehi = round(px * 0.9990, 1)
+                    _zf_elo = round(px * 0.9975, 1)
+                else:
+                    _zf_ehi = round(px * 1.0025, 1)
+                    _zf_elo = round(px * 1.0010, 1)
+                e_hi = _zf_ehi; e_lo = _zf_elo
+                d['entry_hi'] = e_hi; d['entry_lo'] = e_lo
+                print(f'[P1-D ZFTrigger] {sym} {"LONG正Gamma" if _zf_long_ok else "SHORT负Gamma"}'
+                      f' ZF=${_zf_gex:,.0f} px=${px:,.0f} dist={_zf_dist_pct:+.2f}%'
+                      f' → entry${e_lo:,.1f}~${e_hi:,.1f}')
+    except Exception:
+        pass  # P1-D失败不阻断主链
+
     # [P0-EntryGap 2026-12-20 苏摩111] LONG时entry_lo>现价=追高=降级WAIT
     # 根因: GapReset/FVG路径计算entry高于现价，导致"涨到区间再入场"
     _gap_pct = (e_lo - px) / px * 100 if px > 0 else 0
