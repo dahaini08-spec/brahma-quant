@@ -393,16 +393,31 @@ def compute_signal(sym: str) -> dict:
         rr = ev_pct = 0.0
     # [P0-SLFinal 2026-12-22 苏摩111] 写入前强制以最终entry重算SL，消灭路径不同步
     # 根因: B层/锁定/路径切换后entry_hi/entry_lo被重算，但SL可能是另一条路径的旧值
+    # [P0-SLFinal-Sync 2026-12-23 苏摩111] GapReset/B层重算写入d[]但不更新局部变量e_hi/e_lo
+    # 修复: P0-SLFinal执行前从d同步最新entry到局部变量
+    if direction not in ('WAIT',) and d.get('entry_hi',0) and d.get('entry_lo',0):
+        _d_ehi = float(d.get('entry_hi',0) or 0)
+        _d_elo = float(d.get('entry_lo',0) or 0)
+        if _d_ehi != e_hi or _d_elo != e_lo:
+            e_hi = _d_ehi; e_lo = _d_elo  # 同步GapReset/B层的最新entry
     if direction == 'SHORT' and e_hi > 0:
         sl_expected = round(e_hi + max(atr1h * 1.5, e_hi * 0.02), 1)
-        if sl < e_hi or sl < sl_expected * 0.9:  # SL在entry_hi下方 或 明显偏小
-            sl = sl_expected
-            print(f'[P0-SLFinal] {sym} SHORT SL强制修正: ${sl:,.0f} (entry_hi${e_hi:,.0f}+ATR×1.5)')
+        sl_max = round(e_hi + atr1h * 4.0, 1)  # [P0-SLFinal-UB] 上界: entry_hi+4×ATR
+        if sl < e_hi or sl < sl_expected * 0.9:  # SL在entry_hi下方 或 偏小
+            sl = sl_expected; d['sl'] = sl  # [P0-SLFinal-WriteBack] 同步到d
+            print(f'[P0-SLFinal] {sym} SHORT SL修正(偏小): ${sl:,.0f}')
+        elif sl > sl_max:  # SL超过上界(过宽) → 收紧
+            sl = sl_expected; d['sl'] = sl  # [P0-SLFinal-WriteBack] 同步到d
+            print(f'[P0-SLFinal] {sym} SHORT SL修正(过宽→${sl_expected:,.0f})')
     elif direction == 'LONG' and e_lo > 0:
         sl_expected = round(e_lo - max(atr1h * 1.5, e_lo * 0.02), 1)
-        if sl > e_lo or sl > sl_expected * 1.1:  # SL在entry_lo上方 或 明显偏大
-            sl = sl_expected
-            print(f'[P0-SLFinal] {sym} LONG SL强制修正: ${sl:,.0f} (entry_lo${e_lo:,.0f}-ATR×1.5)')
+        sl_min = round(e_lo - atr1h * 4.0, 1)  # [P0-SLFinal-LB] 下界: entry_lo-4×ATR
+        if sl > e_lo or sl > sl_expected * 1.1:  # SL在entry_lo上方 或 偏大
+            sl = sl_expected; d['sl'] = sl  # [P0-SLFinal-WriteBack] 同步到d
+            print(f'[P0-SLFinal] {sym} LONG SL修正(偏大): ${sl:,.0f}')
+        elif sl < sl_min:  # SL超过下界(过宽) → 收紧
+            sl = sl_expected; d['sl'] = sl  # [P0-SLFinal-WriteBack] 同步到d
+            print(f'[P0-SLFinal] {sym} LONG SL修正(过宽→${sl_expected:,.0f})')
 
     # [P0-SL铁律 2026-12-20 苏摩111] LONG: SL<entry_lo / SHORT: SL>entry_hi
     if direction == 'LONG' and sl > 0 and e_lo > 0 and sl >= e_lo:
@@ -462,6 +477,25 @@ def compute_signal(sym: str) -> dict:
         if direction not in ['WAIT', '']:
             print(f'[Kelly] {sym} edge={_edge_k:+.3f}≤0 → 不分配仓位')
 
+    # [P0-SLFinal-ResultFix 2026-12-23 苏摩111] 写入result前最终SL范围检查
+    # 关键: 用d['entry_hi/lo']而不是局部e_hi/e_lo，因为GapReset修改的是d[]
+    _final_ehi = float(d.get('entry_hi', e_hi) or e_hi)
+    _final_elo = float(d.get('entry_lo', e_lo) or e_lo)
+    if _final_ehi != e_hi or _final_elo != e_lo:
+        e_hi = _final_ehi; e_lo = _final_elo  # 同步GapReset后的entry
+    if direction == 'SHORT' and e_hi > 0 and atr1h > 0:
+        _sl_min_s = e_hi + max(atr1h * 1.5, e_hi * 0.02)  # 最小SL
+        _sl_max_s = e_hi + atr1h * 4.0                      # 最大SL
+        _sl_ok = _sl_min_s * 0.98 <= sl <= _sl_max_s        # 1.47×~4×ATR均可
+        if not _sl_ok:
+            sl = round(_sl_min_s, 1)
+    elif direction == 'LONG' and e_lo > 0 and atr1h > 0:
+        _sl_min_l = e_lo - atr1h * 4.0
+        _sl_max_l = e_lo - max(atr1h * 1.5, e_lo * 0.02)
+        _sl_ok = _sl_min_l <= sl <= _sl_max_l * 1.02
+        if not _sl_ok:
+            sl = round(_sl_max_l, 1)
+
     result = {
         'sym':           sym,
         'signal_dir':    direction,
@@ -500,6 +534,9 @@ def compute_signal(sym: str) -> dict:
         'ts':            time.time(),
         'updated_at':    time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime()),
     }
+    # [P0-SLFinal-ReturnSync 2026-12-23 苏摩111] return前把修正后的sl/entry写回d
+    if direction not in ('WAIT', ''):
+        d['sl'] = sl; d['entry_hi'] = e_hi; d['entry_lo'] = e_lo
     return result
 
 
@@ -633,6 +670,13 @@ def run_all() -> dict:
                     for _hk in ['hurst','hurst_1h','hurst_4h','hurst_1d','hurst_15m','hurst_regime']:
                         if _hk in _fresh_st and _fresh_st[_hk] is not None:
                             d[_hk] = _fresh_st[_hk]
+            except: pass
+            # [P0-SLFinal-DSync 2026-12-23 苏摩111] write_ssot前把result的sl/entry同步到d
+            try:
+                if 'result' in dir() and result and result.get('signal_dir') not in ('WAIT',''):
+                    for _fk in ('sl','entry_lo','entry_hi','tp1','rr','ev_pct','kelly_pct'):
+                        if result.get(_fk) not in (None, 0, 0.0, ''):
+                            d[_fk] = result[_fk]
             except: pass
             write_ssot(sym, d, source='signal_live')
             # [Fix-QualityGate 2026-12-15 苏摩111]
