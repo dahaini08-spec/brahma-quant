@@ -546,6 +546,25 @@ def compute_signal(sym: str) -> dict:
         if direction not in ['WAIT', '']:
             print(f'[Kelly] {sym} edge={_edge_k:+.3f}≤0 → 不分配仓位')
 
+    # [P2-RegimePenalty 2026-12-23 苏摩111] 体制惩罚系数应用
+    # 配合state_refresh P2-RegimeWeight: 逆势方向EV×0.7
+    try:
+        _rp_map = d.get('regime_penalty', {}) or {}
+        _rp = float(_rp_map.get(direction, 1.0)) if isinstance(_rp_map, dict) else 1.0
+        if _rp < 1.0 and direction not in ('WAIT',):
+            # 物理信号豁免: RSI1W<20或fear<10时逆势升为×0.9
+            _rsi1w_rp = float(d.get('rsi_1w', 50) or 50)
+            _fear_rp   = int(d.get('fear_greed', 50) or 50)
+            if _rsi1w_rp < 20 or _fear_rp < 10:
+                _rp = max(_rp, 0.9)
+            # 应用惩罚
+            _ev_before = ev_pct
+            ev_pct = round(ev_pct * _rp, 4)
+            if _rp < 0.95:
+                print(f'[P2-RegimePenalty] {sym} {direction} EV×{_rp:.1f}: {_ev_before:+.3f}%→{ev_pct:+.3f}%')
+    except Exception:
+        pass
+
     # [P0-SLFinal-ResultFix 2026-12-23 苏摩111] 写入result前最终SL范围检查
     # 关键: 强制从d[]同步entry（GapReset/B层均修改d[]而非局部变量）
     e_hi = float(d.get('entry_hi', e_hi) or e_hi)

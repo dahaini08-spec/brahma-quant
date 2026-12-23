@@ -535,13 +535,23 @@ def main():
                 print(f'[state_refresh] {sym}: score={score:.1f} < {PAPER_SCORE_MIN}，跳过信号生成')
                 continue
 
-            # 确定分析方向
+            # [P2-RegimeWeight 2026-12-23 苏摩111] 体制降级为参考权重，不再是门卫
+            # 根因: REGIME_DIRECTION作为入口控制导致双重体制依赖
+            #   BULL_EARLY时只算LONG→昨晚$45,000→$49,580 LONG信号根本没算
+            # 修复: 两个方向都计算，体制决定EV惩罚系数（逆势方向×0.7）
             direction = REGIME_DIRECTION.get(regime)
             if direction is None:
-                # CHOP体制：两个方向都尝试，让decision_engine自行决断
                 directions_to_try = ['LONG', 'SHORT']
+                _regime_penalty = {'LONG': 1.0, 'SHORT': 1.0}
             else:
-                directions_to_try = [direction]
+                # 顺势方向×1.0, 逆势方向×0.7（降低但不封死）
+                # 物理信号极端时(RSI1W<20 or fear<10)逆势方向升为×0.9
+                _phys_extreme = False  # 由signal_live层物理豁免处理
+                _contra = 'SHORT' if direction == 'LONG' else 'LONG'
+                directions_to_try = [direction, _contra]
+                _regime_penalty = {direction: 1.0, _contra: 0.7}
+            # 存入state供signal_live/达摩院使用
+            r['regime_penalty'] = _regime_penalty
 
             if not _decision_ok:
                 continue
