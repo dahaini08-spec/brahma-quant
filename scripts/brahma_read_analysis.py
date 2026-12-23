@@ -1722,6 +1722,36 @@ def mode_full(results: list, NOW: str):
             print(f"  层2GEX(S10): {_gex_desc26}")
 
             # 层3: 聪明钱验证(S6+S5) → 确认方向
+            # [S26升级 LSR三层矛盾解读 2026-12-23 苏摩111]
+            # 根因: 大户LSR=74%≠真正买入，昨晚$45,200→$49,500复盘验证
+            _lsr_top26_acc = float(_s25.get('lsr_top_account',0) or 0)
+            _lsr_pos26     = float(_s25.get('lsr_top_position',0) or _lsr_top26 or 0)
+            _lsr_global26  = float(_s25.get('lsr_global',0) or 0)
+            _tk3h26        = float(_s25.get('taker_3h_avg',0) or 0)
+            _sws26         = int(_s25.get('taker_sws_score',0) or 0)
+            _fr26          = float(_s25.get('funding_rate',0) or 0)*100
+
+            _lsr_signal = 'UNKNOWN'
+            if _lsr_top26_acc > 70 and _tk3h26 > 1.1 and _sws26 >= 2:
+                _lsr_signal = '✅主动建仓多头'
+                _lsr_detail = f'大户{_lsr_top26_acc:.1f}%+Taker3H={_tk3h26:.3f}+SWS={_sws26}=主力建仓完毕'
+            elif _lsr_top26_acc > 70 and _tk3h26 < 0.95:
+                _lsr_signal = '⚠️被动对冲非方向性'
+                _lsr_detail = f'大户{_lsr_top26_acc:.1f}%偏多但Taker={_tk3h26:.3f}卖主导=现货对冲非合约多'
+            elif _lsr_top26_acc > 70 and abs(_tk3h26-1.0) < 0.08:
+                _lsr_signal = '🟡等待观望'
+                _lsr_detail = f'大户{_lsr_top26_acc:.1f}%偏多+Taker={_tk3h26:.3f}中性=大户在等方向确认'
+            else:
+                _lsr_signal = f'LSR={_lsr_top26_acc:.1f}%'
+                _lsr_detail = ''
+            if _lsr_detail:
+                print(f"  层3LSR三层(S6): {_lsr_signal}")
+                print(f"    {_lsr_detail}")
+            if _fr26 > 0.03:
+                print(f"  层3FR(S9): {_fr26:+.4f}%多头付费过高⚠️ 追多成本高 等回调")
+            elif _fr26 < -0.01:
+                print(f"  层3FR(S9): {_fr26:+.4f}%空头付费✅ 市场偏空=反向指标看多")
+
             _cvd_desc26 = '双周期买主导✅ 机构建仓' if _cvd_c>300 else '双周期卖主导⚠️ 机构出货' if _cvd_c<-300 else '中性震荡'
             print(f"  层3资金(S6): CVD={_cvd_c:+.0f} {_cvd_desc26}")
             if _lsr_top26 > 0:
