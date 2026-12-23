@@ -377,6 +377,40 @@ def compute_signal(sym: str) -> dict:
     except Exception:
         pass
 
+    # [P1-AbsorptionTrigger 2026-12-23 苏摩111] 吸筹突破触发器
+    # 根因: 昨晚$45,000→$49,580 大户LSR持续76%+Taker三波买入，系统只等回踩错过
+    # 修复: 吸筹信号充分时，贴近现价自动触发入场，不等深回踩
+    if direction == 'LONG' and e_lo > 0:
+        try:
+            from brahma_vip_ssot import read_ssot as _rss_abs
+            _st_abs = _rss_abs(sym)
+            _lsr_top_abs = float(_st_abs.get('lsr_top_account', 0) or 0)
+            _mc_abs = float(_st_abs.get('mc_p_up', 0.5) or 0.5)
+            _fear_abs = int(_st_abs.get('fear_greed', 50) or 50)
+            # 条件1: 大户LSR持续偏多(≥70%)
+            _lsr_ok = _lsr_top_abs >= 70.0
+            # 条件2: MC短线胜率尚可(≥0.50)
+            _mc_ok = _mc_abs >= 0.50
+            # 条件3: fear极恐豁免(≤15)
+            _fear_ok = _fear_abs <= 15
+            # 条件4: 价格在挂单区±3%内横盘(未深跌)
+            _gap_abs = abs(e_lo - px) / px * 100 if px > 0 else 99
+            _proximity_ok = _gap_abs <= 3.0
+
+            if _lsr_ok and (_mc_ok or _fear_ok) and _proximity_ok:
+                # 吸筹触发: 把入场区贴近现价(现价下方0.3%~0.5%)
+                _new_ehi_abs = round(px * 0.9985, 1)
+                _new_elo_abs = round(px * 0.9970, 1)
+                _orig_gap = _gap_abs
+                e_hi = _new_ehi_abs
+                e_lo = _new_elo_abs
+                d['entry_hi'] = e_hi
+                d['entry_lo'] = e_lo
+                print(f'[P1-AbsorbTrigger] {sym} LONG吸筹触发: LSR={_lsr_top_abs:.1f}% MC={_mc_abs:.3f} fear={_fear_abs}'
+                      f' gap原{_orig_gap:.1f}%→entry贴近现价${e_lo:,.1f}~${e_hi:,.1f}')
+        except Exception as _e_abs:
+            pass  # 触发器失败不阻断主链
+
     # [P0-EntryGap 2026-12-20 苏摩111] LONG时entry_lo>现价=追高=降级WAIT
     # 根因: GapReset/FVG路径计算entry高于现价，导致"涨到区间再入场"
     _gap_pct = (e_lo - px) / px * 100 if px > 0 else 0
