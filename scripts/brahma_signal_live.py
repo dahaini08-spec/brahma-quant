@@ -396,8 +396,14 @@ def compute_signal(sym: str) -> dict:
             # 条件4: 价格在挂单区±3%内横盘(未深跌)
             _gap_abs = abs(e_lo - px) / px * 100 if px > 0 else 99
             _proximity_ok = _gap_abs <= 3.0
+            # 条件5(P1-B SWS加权): Taker强弱强模式得分
+            _sws = int(_st_abs.get('taker_sws_score', 0) or 0)
+            _tk3h = float(_st_abs.get('taker_3h_avg', 1.0) or 1.0)
+            _lsr3h = float(_st_abs.get('lsr_top_3h_avg', 0) or 0)
+            # SWS≥2 = 更强入场条件，豁免MC要求
+            _sws_boost = _sws >= 2 and _tk3h >= 1.05 and (_lsr3h >= 70 if _lsr3h > 0 else True)
 
-            if _lsr_ok and (_mc_ok or _fear_ok) and _proximity_ok:
+            if _lsr_ok and (_mc_ok or _fear_ok or _sws_boost) and _proximity_ok:
                 # 吸筹触发: 把入场区贴近现价(现价下方0.3%~0.5%)
                 _new_ehi_abs = round(px * 0.9985, 1)
                 _new_elo_abs = round(px * 0.9970, 1)

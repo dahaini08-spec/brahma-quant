@@ -3503,6 +3503,45 @@ def _inject_realtime_fields_to_state():
 
                 except Exception: pass
 
+                # [P1-C 2026-12-23 苏摩111] 3H滑动窗口 + Taker SWS模式识别
+                # 根因: 月度复盘发现系统只看快照，漏掉Taker强弱强/LSR持续高的时序信号
+                try:
+                    import urllib.request as _ureq
+                    _sym_lc = _ssot_sym.lower()
+                    # 拉最近6根1H Taker数据
+                    _tk_url = f'https://fapi.binance.com/futures/data/takerlongshortRatio?symbol={_ssot_sym}USDT&period=1h&limit=6'
+                    _lsr_url = f'https://fapi.binance.com/futures/data/topLongShortAccountRatio?symbol={_ssot_sym}USDT&period=1h&limit=6'
+                    _tk_hist = _j.loads(_ureq.urlopen(_tk_url, timeout=4).read())
+                    _lsr_hist = _j.loads(_ureq.urlopen(_lsr_url, timeout=4).read())
+
+                    # 3H均值
+                    _tk_vals = [float(x['buySellRatio']) for x in _tk_hist[-3:]]
+                    _lsr_vals = [float(x['longAccount'])*100 for x in _lsr_hist[-3:]]
+                    _tk_3h_avg = round(sum(_tk_vals)/len(_tk_vals), 3) if _tk_vals else 0
+                    _lsr_3h_avg = round(sum(_lsr_vals)/len(_lsr_vals), 2) if _lsr_vals else 0
+
+                    # Taker SWS(Strong-Weak-Strong)模式: 建仓→洗盘→再建仓
+                    _tk_all = [float(x['buySellRatio']) for x in _tk_hist]
+                    _sws_score = 0
+                    if len(_tk_all) >= 4:
+                        _has_strong1 = any(t > 1.1 for t in _tk_all[:-2])   # 早期建仓
+                        _has_weak    = any(t < 0.92 for t in _tk_all[1:-1]) # 中间洗盘
+                        _has_strong2 = _tk_all[-1] > 1.1                     # 最新再建仓
+                        if _has_strong1 and _has_weak and _has_strong2:
+                            _sws_score = 3   # 完整SWS
+                        elif _has_strong1 and _has_strong2:
+                            _sws_score = 2   # 双强无洗盘
+                        elif _has_strong2:
+                            _sws_score = 1   # 仅当前强
+
+                    _ssot_data['taker_3h_avg']  = _tk_3h_avg
+                    _ssot_data['lsr_top_3h_avg'] = _lsr_3h_avg
+                    _ssot_data['taker_sws_score'] = _sws_score
+                    if _sws_score >= 2:
+                        print(f'[P1-SWS] {_ssot_sym} Taker SWS={_sws_score} 3H均值={_tk_3h_avg:.3f} LSR3H={_lsr_3h_avg:.1f}%')
+                except Exception as _p1c_e:
+                    pass  # P1-C失败不阻断主链
+
                 write_ssot(_ssot_sym, _ssot_data, source='state_refresh')
             except Exception as _ssot_e:
                 pass  # SSOT同步失败不阻断主流程
