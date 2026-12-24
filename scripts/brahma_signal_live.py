@@ -709,6 +709,37 @@ def run_all() -> dict:
             except Exception:
                 pass  # P1-E失败不阻断
 
+            # [P1-F OI加速器触发器 2026-12-24 苏摩111]
+            # 根因: 48H复盘-昨晚OI连续2H净增+Taker>1.0+LSR>70%是拉升前兆
+            #   OI从11.41→11.43(+0.02)→11.62(+0.19) 在拉升前1~2H开始加速
+            # 触发条件: OI连续2H净增 + Taker>1.0 + LSR≥70% + LONG方向
+            # 效果: S2阶段出现时立即贴近现价入场（比P1-A更早触发）
+            try:
+                _oi_now   = float(d.get('oi_now', 0) or d.get('open_interest', 0) or 0)
+                _oi_1h    = float(d.get('oi_1h_ago', 0) or 0)
+                _oi_2h    = float(d.get('oi_2h_ago', 0) or 0)
+                _tk3h_f   = float(d.get('taker_3h_avg', 0) or 0)
+                _lsr_f    = float(d.get('lsr_top_account', 0) or 0)
+                _sws_f    = int(d.get('taker_sws_score', 0) or 0)
+                _gap_f    = abs(px - float(d.get('entry_lo', px) or px)) / px * 100
+                _oi_accel = (_oi_now > _oi_1h > _oi_2h > 0)  # 连续2H净增
+                _oi_delta = (_oi_now - _oi_2h) / max(_oi_2h, 1) * 100  # 2H增幅%
+                if (direction == 'LONG'
+                        and _oi_accel
+                        and _oi_delta > 0.05        # OI 2H增幅>0.05%（非噪音）
+                        and _tk3h_f > 1.0           # Taker3H均值>1.0
+                        and _lsr_f >= 70.0          # 大户持仓≥70%
+                        and _sws_f >= 1             # 至少有1个S阶段
+                        and _gap_f > 1.5):          # 当前entry距现价>1.5%（需要贴近）
+                    _oi_entry_hi = round(px * 0.9988, 1)
+                    _oi_entry_lo = round(px * 0.9975, 1)
+                    d['entry_lo'] = _oi_entry_lo
+                    d['entry_hi'] = _oi_entry_hi
+                    d['lock_src'] = f'P1-F OI加速器(OI+{_oi_delta:.2f}%,Taker3H={_tk3h_f:.3f},SWS={_sws_f})'
+                    print(f'[P1-F OI加速器] {sym} LONG触发: OI+{_oi_delta:.2f}% Taker3H={_tk3h_f:.3f} LSR={_lsr_f:.1f}% SWS={_sws_f} entry贴近现价${_oi_entry_lo:,.1f}~${_oi_entry_hi:,.1f}')
+            except Exception:
+                pass  # P1-F失败不阻断
+
             # C层锁定逻辑 (entry在当前价<0.5%=C层)
             if dist_pct < 0.5:
                 px_drift_c = abs(px - c_px_locked) / c_px_locked * 100 if c_px_locked > 0 else 99
