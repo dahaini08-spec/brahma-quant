@@ -669,18 +669,32 @@ def run_all() -> dict:
             # 修复: gap>5%时强制重算entry紧贴当前价，方向不变
             if dist_pct >= 5.0:
                 _atr_reset = float(d.get('atr_1h', px * 0.008) or px * 0.008)
-                sig_reset = d.get('signal_dir', 'LONG')  # [Fix-DirectionVar 2026-12-18 苏摩111] direction未定义→用d.signal_dir兜底
-                if sig_reset == 'SHORT':
-                    # SHORT: 入场区挂在当前价上方1~3%（贴近，等短反弹入场）
-                    d['entry_lo'] = round(px * 1.010, 1)
-                    d['entry_hi'] = round(px * 1.015, 1)
-                else:  # LONG
-                    # LONG: 入场区挂在当前价下方0~2%
+                sig_reset = d.get('signal_dir', 'LONG')
+                # [P3-GapReset物理豁免 2026-12-24 苏摩111]
+                # 根因: 24H复盘-fear=5+RSI1W=15底部区GapReset输出SHORT=追空=错误
+                # 修复: 物理底部区(fear≤10 OR RSI1W≤25)时GapReset SHORT→LONG
+                _fear_gr  = int(d.get('fear_greed', 50) or 50)
+                _rsi1w_gr = float(d.get('rsi_1w', 50) or 50)
+                _sws_gr   = int(d.get('taker_sws_score', 0) or 0)
+                _phys_bottom = (_fear_gr <= 10 or _rsi1w_gr <= 25)
+                if sig_reset == 'SHORT' and _phys_bottom:
+                    # 物理底部区 → 强制转为LONG方向，不追空
+                    d['signal_dir'] = 'LONG'
+                    sig_reset = 'LONG'
                     d['entry_hi'] = round(px * 0.998, 1)
                     d['entry_lo'] = round(px * 0.998 - _atr_reset * 0.5, 1)
-                d['lock_src'] = f'GapReset(gap={dist_pct:.1f}%>5%)'
-                print(f'[signal_live] {sym} GapReset: gap={dist_pct:.1f}% entry重算 '
-                      f'${d["entry_lo"]:,.1f}~${d["entry_hi"]:,.1f}')
+                    d['lock_src'] = f'GapReset→LONG(物理豁免:fear={_fear_gr},RSI1W={_rsi1w_gr:.0f},gap={dist_pct:.1f}%)'
+                    print(f'[P3-GapReset豁免] {sym} 物理底部fear={_fear_gr} RSI1W={_rsi1w_gr:.0f} → SHORT强制→LONG entry${d["entry_lo"]:,.1f}~${d["entry_hi"]:,.1f}')
+                elif sig_reset == 'SHORT':
+                    d['entry_lo'] = round(px * 1.010, 1)
+                    d['entry_hi'] = round(px * 1.015, 1)
+                    d['lock_src'] = f'GapReset(gap={dist_pct:.1f}%>5%)'
+                    print(f'[signal_live] {sym} GapReset: gap={dist_pct:.1f}% entry重算 ${d["entry_lo"]:,.1f}~${d["entry_hi"]:,.1f}')
+                else:  # LONG
+                    d['entry_hi'] = round(px * 0.998, 1)
+                    d['entry_lo'] = round(px * 0.998 - _atr_reset * 0.5, 1)
+                    d['lock_src'] = f'GapReset(gap={dist_pct:.1f}%>5%)'
+                    print(f'[signal_live] {sym} GapReset: gap={dist_pct:.1f}% entry重算 ${d["entry_lo"]:,.1f}~${d["entry_hi"]:,.1f}')
                 # 重置B层锁定
                 fc_sym['B_lock_until'] = 0; fc_sym['B_dir'] = ''
 
