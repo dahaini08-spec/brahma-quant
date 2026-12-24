@@ -53,7 +53,14 @@ def check_pyramid(sym: str, ssot: dict) -> dict:
     # 加仓1: GEX翻正（价格站上ZF）
     gex_flipped = zf > 0 and px > zf
     was_flipped  = sym_state.get("gex_flipped", False)
-    if gex_flipped and not was_flipped and kf > 0:
+    # [P0-360③ ZF静默守卫 2026-12-24 苏摩111]
+    # 根因: px仅比ZF高$32(0.07%)=噪声穿越，不是真翻正
+    # 修复: 需要突破ZF+1.5%才触发（与P1-E静默区一致）
+    _zf_break = zf > 0 and px > zf * 1.015  # 需站上ZF+1.5%才算真翻正
+    if gex_flipped and not was_flipped and kf > 0 and not _zf_break:
+        # 在ZF±1.5%静默区内，更新状态但不触发加仓
+        pass
+    elif gex_flipped and not was_flipped and kf > 0 and _zf_break:
         add_pct = min(kf * 3, 1.0)  # 凯利×3 上限1%NAV
         result["gex_flip"] = True
         result["pyramid1"] = True

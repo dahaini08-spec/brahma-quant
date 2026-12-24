@@ -464,6 +464,16 @@ def check_market_heatmap(state: dict) -> dict:
     """每1H对主要标的做快速热力扫描，输出机会摘要"""
     now = time.time()
     if now - state.get('last_heatmap', 0) < 3600: return state
+    # [P0-360① 文件级去重 2026-12-24 苏摩111] gateway重启后state丢失→内存锁失效→重复推送
+    _heat_lock = BASE / 'data' / 'heatmap_last_push.txt'
+    try:
+        if _heat_lock.exists():
+            _last_push = float(_heat_lock.read_text().strip() or '0')
+            if now - _last_push < 3600:
+                return state  # 1H内已推送，跳过
+        _heat_lock.write_text(str(now))
+    except Exception:
+        pass
     state['last_heatmap'] = now
     WATCHLIST = ['BTC','ETH','SOL','BNB','XRP','DOGE','ADA','AVAX','DOT','LINK']
     strong_bull, strong_bear = [], []
