@@ -1761,6 +1761,35 @@ def mode_full(results: list, NOW: str):
                 _oi_desc = 'OI7日堆积 多头建仓中✅' if _oi7d26 > 3 else 'OI7日减少 多头离场⚠️' if _oi7d26 < -3 else 'OI中性'
                 print(f"  层3OI7日(S5): {_oi7d26:+.1f}% {_oi_desc}")
 
+            # [S26-TimeSeq 2026-12-24 苏摩111] 轧空vs真实建仓识别层
+            # 三方评估落地: 价格↑+OI↓+Taker<0.9 = 轧空反弹（空头被迫平仓，非主力建仓）
+            _oi1h_chg26 = float(_s25.get('oi_1h_chg', 0) or 0)
+            _tk1h26 = float(_s25.get('taker_1h', 0) or _tk3h26 or 0)
+            # price_chg_1h字段尚未写入SSOT，用价格vs entry_lo方向兜底
+            _px_vs_entry = (_px25 - _elo25) / _px25 * 100 if _elo25 > 0 else 0
+            _px_rising = _px_vs_entry > 0.1   # 现价高于entry_lo=价格在上涨
+            _px_falling = _px_vs_entry < -0.1
+            if _sig25 == 'LONG':
+                if _oi1h_chg26 < -0.15 and _tk1h26 < 0.90 and _px_rising:
+                    # 轧空特征: 价格涨+OI减+Taker弱 = 空头止损推价，主力未真实建仓
+                    print(f"  ⚠️轧空特征: 价格↑{_px_chg26:+.2f}%+OI{_oi1h_chg26:+.2f}%+Taker={_tk1h26:.3f} = 空平推价非主力建仓，反弹高度有限")
+                    print(f"     → 等Taker>1.1且OI净增才确认真实买入，当前入场风险偏高")
+                elif _oi1h_chg26 > 0.15 and _tk1h26 > 1.1:
+                    print(f"  \u2705\u771f\u5b9e\u5efa\u4ed3: OI{_oi1h_chg26:+.2f}%+Taker={_tk1h26:.3f} = \u4e3b\u529b\u4e3b\u52a8\u4e70\u5165\uff0c\u4fe1\u53f7\u53ef\u4fe1\u5ea6\u9ad8")
+                elif _oi1h_chg26 < -0.15 and _tk1h26 > 1.1:
+                    print(f"  \U0001f504\u6362\u624b\u5efa\u4ed3: OI{_oi1h_chg26:+.2f}%(\u7a7a\u5e73)+Taker={_tk1h26:.3f}(\u591a\u63a5) = \u7a7a\u5934\u4ed3\u4f4d\u6362\u624b\u4e3a\u591a\u5934\uff0c\u7ed3\u6784\u5065\u5eb7")
+                else:
+                    # 整理震荡: OI减少但Taker中性 = 市场等待方向确认
+                    if _oi1h_chg26 < -0.10 and 0.90 <= _tk1h26 <= 1.10:
+                        print(f"  🟡整理震荡: OI{_oi1h_chg26:+.2f}%+Taker={_tk1h26:.3f}中性 = 等待方向确认，观望为主")
+            elif _sig25 == 'SHORT':
+                if _oi1h_chg26 < -0.15 and _tk1h26 > 1.10 and _px_falling:
+                    # 多空止损洗盘
+                    print(f"  ⚠️多杀多特征: 价格↓{_px_chg26:+.2f}%+OI{_oi1h_chg26:+.2f}%+Taker={_tk1h26:.3f} = 多头止损推跌，空头入场风险偏高")
+                elif _oi1h_chg26 > 0.15 and _tk1h26 < 0.90:
+                    # 真实空头建仓
+                    print(f"  ✅真实空头: OI{_oi1h_chg26:+.2f}%+Taker={_tk1h26:.3f} = 空头主动建仓，SHORT信号可信度高")
+
             # 层4: 触发条件(S8+S2+S24) → 确认SL位置和entry路径
             print(f"  层4风控(S8→S25): SL=${_slv25:,.{_fmt_u}f} ← ATR1H=${_atr25:.0f}×{_sl_ratio25:.2f}倍 {'✅≥1.5×' if _sl_ok else '❌<1.5×铁律违反'}")
             if _eql_lo26 > 0 and not _eql_sw26:
