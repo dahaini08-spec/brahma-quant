@@ -1,6 +1,6 @@
 {
   "date": "2026-12-24",
-  "daily_count": 5,
+  "daily_count": 8,
   "slots": {
     "eg_00:30": {
       "status": "published",
@@ -41,6 +41,30 @@
       "gate_result": "pass",
       "reason": "",
       "updated_at": "2026-12-24T08:00:33.983628+00:00"
+    },
+    "eg_10:00": {
+      "status": "published",
+      "type": "evergreen",
+      "post_id": "402289581059330",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-24T10:00:29.792710+00:00"
+    },
+    "eg_11:30": {
+      "status": "published",
+      "type": "evergreen",
+      "post_id": "402312360692592",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-24T11:33:11.243782+00:00"
+    },
+    "eg_12:00": {
+      "status": "published",
+      "type": "evergreen",
+      "post_id": "402319216261652",
+      "gate_result": "pass",
+      "reason": "",
+      "updated_at": "2026-12-24T12:01:04.954843+00:00"
     }
   },
   "fallback_pool": {
