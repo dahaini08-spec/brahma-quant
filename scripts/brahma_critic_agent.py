@@ -25,7 +25,7 @@ SSOT_PATH = BASE / 'data' / 'brahma_vip_ssot.json'
 CRITIC_BLOCK_SCORE   = 8    # >8分才拦截(原6→8，避免过度保守)
 CRITIC_EV_THRESHOLD  = 1.0  # EV<1.0%时Critic有否决权
 CRITIC_TIMEOUT_S     = 15   # LLM超时秒数
-CRITIC_MAX_TOKENS    = 300  # 输出最大token
+CRITIC_MAX_TOKENS    = 400  # 输出最大token（BAI需要300+）
 
 
 def _build_snapshot(sym: str, ssot: dict) -> str:
@@ -127,11 +127,16 @@ def _call_llm_isolated(prompt: str) -> str:
     """异构Critic: 主=Groq(llama3-70b) / 备=OpenRouter(gpt-4o-mini) [2026-12-24 苏摩111]"""
     import urllib.request as _ur
     # 主链Groq
-    # [Fix-GroqRouter 2026-12-24] 复用议会三院已验证路由
+    # [Fix-BAIHetero 2026-12-24 苏摩111] BAI glm-5.2 异构主链（Groq 403已确认）
+    # BAI(国产glm-5.2) vs OpenRouter(gpt-4o-mini) = 真正跨架构异构对抗
     try:
         import sys as _sys2; _sys2.path.insert(0, str(Path(__file__).parent))
-        from brahma_llm_provider import call_llm as _council_call
-        groq_resp = _council_call('quant', prompt)
+        from brahma_llm_provider import complete as _bai_complete
+        groq_resp = _bai_complete('structure', prompt, max_tokens=CRITIC_MAX_TOKENS)
+        if groq_resp and groq_resp != 'WAIT' and len(groq_resp) > 5:
+            print('[Critic] ✅异构主链 BAI glm-5.2 (国产模型独立审查)')
+        else:
+            groq_resp = ''
     except Exception:
         groq_resp = _call_groq_isolated(prompt)
     if groq_resp and 'CRITIC_SCORE' in groq_resp:
