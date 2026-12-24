@@ -1775,9 +1775,9 @@ def mode_full(results: list, NOW: str):
                     print(f"  ⚠️轧空特征: 价格↑{_px_chg26:+.2f}%+OI{_oi1h_chg26:+.2f}%+Taker={_tk1h26:.3f} = 空平推价非主力建仓，反弹高度有限")
                     print(f"     → 等Taker>1.1且OI净增才确认真实买入，当前入场风险偏高")
                 elif _oi1h_chg26 > 0.15 and _tk1h26 > 1.1:
-                    print(f"  \u2705\u771f\u5b9e\u5efa\u4ed3: OI{_oi1h_chg26:+.2f}%+Taker={_tk1h26:.3f} = \u4e3b\u529b\u4e3b\u52a8\u4e70\u5165\uff0c\u4fe1\u53f7\u53ef\u4fe1\u5ea6\u9ad8")
+                    print(f"  ✅真实建仓: OI{_oi1h_chg26:+.2f}%+Taker={_tk1h26:.3f} = 主力主动买入，信号可信度高")
                 elif _oi1h_chg26 < -0.15 and _tk1h26 > 1.1:
-                    print(f"  \U0001f504\u6362\u624b\u5efa\u4ed3: OI{_oi1h_chg26:+.2f}%(\u7a7a\u5e73)+Taker={_tk1h26:.3f}(\u591a\u63a5) = \u7a7a\u5934\u4ed3\u4f4d\u6362\u624b\u4e3a\u591a\u5934\uff0c\u7ed3\u6784\u5065\u5eb7")
+                    print(f"  🔄换手建仓: OI{_oi1h_chg26:+.2f}%(空平)+Taker={_tk1h26:.3f}(多接) = 空头仓位换手为多头，结构健康")
                 else:
                     # 整理震荡: OI减少但Taker中性 = 市场等待方向确认
                     if _oi1h_chg26 < -0.10 and 0.90 <= _tk1h26 <= 1.10:
