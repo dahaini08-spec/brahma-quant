@@ -49,7 +49,7 @@ FIELD_CONTRACT = [
     ("fvg_1h_lo",        float, "1H Bear FVG低点",  "P1"),  # 0=无FVG，允许0值
     ("fvg_4h_lo",        float, "4H Bear FVG低点",  "P0"),
     ("fvg_1h_bull_lo",   float, "1H Bull FVG低点",  "P0"),
-    ("fvg_15m_lo",       float, "15M Bear FVG",    "P0"),
+    ("fvg_15m_lo",       float, "15M Bear FVG (0=无FVG合法值)", "P1"),
     ("ob_4h_bear_lo",    float, "4H Bear OB低点",  "P0"),
     ("eql_hi",           float, "EQH价格",          "P0"),
     ("eql_lo",           float, "EQL价格",          "P0"),
