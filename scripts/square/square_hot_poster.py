@@ -22,15 +22,14 @@ square_hot_poster.py — 热度驱动广场发帖主引擎 v1.0
 """
 # [2026-10-05 P1 苏摩111] 统一路径管理，替代裸 sys.path.insert
 try:
-# [P4-1 2026-12-22 苏摩111] square_base统一底座接入
-# 接入位置: 此脚本的发帖调用 → 可用square_base.post_with_dedup()替代
-import sys as _sb_sys; _sb_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parent if '/square/' in __file__ else __import__('pathlib').Path(__file__).resolve().parent / 'square'))
-try:
-    from square_base import post_to_square as _sb_post, post_with_dedup as _sb_post_dedup, is_duplicate as _sb_is_dup, mark_posted as _sb_mark, BRAND_SUFFIX as _sb_brand
-    _SQUARE_BASE_OK = True
-except ImportError:
-    _SQUARE_BASE_OK = False  # 降级: 使用脚本自身实现
-
+    # [P4-1 2026-12-22 苏摩111] square_base统一底座接入
+    # 接入位置: 此脚本的发帖调用 → 可用square_base.post_with_dedup()替代
+    import sys as _sb_sys; _sb_sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parent if '/square/' in __file__ else __import__('pathlib').Path(__file__).resolve().parent / 'square'))
+    try:
+        from square_base import post_to_square as _sb_post, post_with_dedup as _sb_post_dedup, is_duplicate as _sb_is_dup, mark_posted as _sb_mark, BRAND_SUFFIX as _sb_brand
+        _SQUARE_BASE_OK = True
+    except ImportError:
+        _SQUARE_BASE_OK = False  # 降级: 使用脚本自身实现
     import brahma_path_setup  # noqa
 except ImportError:
     pass  # 兜底：原有 sys.path.insert 仍保留
