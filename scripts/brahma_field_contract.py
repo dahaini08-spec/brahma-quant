@@ -46,7 +46,7 @@ FIELD_CONTRACT = [
     ("zero_flip",        float, "GEX ZeroFlip",    "P0"),
     ("multiex_bybit_oi", float, "Bybit OI",         "P1"),
     # === SMC结构 ===
-    ("fvg_1h_lo",        float, "1H Bear FVG低点",  "P0"),
+    ("fvg_1h_lo",        float, "1H Bear FVG低点",  "P1"),  # 0=无FVG，允许0值
     ("fvg_4h_lo",        float, "4H Bear FVG低点",  "P0"),
     ("fvg_1h_bull_lo",   float, "1H Bull FVG低点",  "P0"),
     ("fvg_15m_lo",       float, "15M Bear FVG",    "P0"),

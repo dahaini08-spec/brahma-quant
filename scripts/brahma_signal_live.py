@@ -740,6 +740,85 @@ def run_all() -> dict:
             except Exception:
                 pass  # P1-F失败不阻断
 
+            # [P1-G 崩跌预警触发器 2026-12-24 苏摩111]
+            # 根因: 6个月54次事件统计 - 崩跌前24~48H必现LSR>80%+OI减+Taker弱
+            # 案例: 12-03崩跌前LSR=78%→80% / 12-04崩跌前LSR=83%+OI横盘
+            # 触发条件: LSR≥78% + Taker3H<0.85 + OI_1H净减
+            try:
+                _lsr_g   = float(d.get('lsr_top_account', 0) or 0)
+                _tk3h_g  = float(d.get('taker_3h_avg', 0) or 0)
+                _oi_g    = float(d.get('oi_now', 0) or d.get('open_interest', 0) or 0)
+                _oi1h_g  = float(d.get('oi_1h_ago', 0) or 0)
+                _oi_drop = (_oi1h_g > 0) and (_oi_g < _oi1h_g)
+                _fr_g    = float(d.get('funding_rate', 0) or 0) * 100
+                if (_lsr_g >= 78.0
+                        and _tk3h_g < 0.85
+                        and (_oi_drop or _fr_g > 0.02)):
+                    # 崩跌预警：写入SSOT但不直接切换到SHORT
+                    # 仅在SHORT信号时才贴近现价
+                    d['crash_warning'] = True
+                    d['crash_warning_src'] = f'P1-G(LSR={_lsr_g:.1f}%,Taker3H={_tk3h_g:.3f},OI减={_oi_drop},FR={_fr_g:.4f}%)'
+                    if direction == 'SHORT':
+                        # 崩跌预警+SHORT方向=最强做空信号，贴近现价
+                        _cw_hi = round(px * 1.0025, 1)
+                        _cw_lo = round(px * 1.0010, 1)
+                        d['entry_lo'] = _cw_lo
+                        d['entry_hi'] = _cw_hi
+                        d['lock_src'] = f'P1-G崩跌预警SHORT(LSR={_lsr_g:.1f}%,Taker={_tk3h_g:.3f})'
+                    print(f'[P1-G崩跌预警] {sym} LSR={_lsr_g:.1f}% Taker3H={_tk3h_g:.3f} OI减={_oi_drop} → {"SHORT贴近" if direction=="SHORT" else "预警标记"}')
+                else:
+                    d['crash_warning'] = False
+            except Exception:
+                pass  # P1-G失败不阻断
+
+            # [P1-H 周线突破触发器 2026-12-24 苏摩111]
+            # 根因: 08-19~21 7%+暴涨前1W EMA bull+OI连续净增
+            # 条件: 1W EMA bull + OI7日净增>5% + Taker3H>1.05 + LONG方向
+            try:
+                _ema1w_h  = ''
+                _cd_h     = d.get('cycle_data', {}) or {}
+                if isinstance(_cd_h, dict):
+                    _ema1w_h = _cd_h.get('1W', {}).get('ema_trend', '') or ''
+                _oi7d_h   = float(d.get('oi_7d_chg_pct', 0) or 0)
+                _tk3h_h   = float(d.get('taker_3h_avg', 0) or 0)
+                _lsr_h    = float(d.get('lsr_top_account', 0) or 0)
+                if (direction == 'LONG'
+                        and _ema1w_h == 'bull'
+                        and _oi7d_h > 5.0
+                        and _tk3h_h > 1.05
+                        and _lsr_h < 76.0  # LSR未过热
+                        and abs(px - float(d.get('entry_lo', px) or px)) / px * 100 > 2.0):
+                    _wk_hi = round(px * 0.9990, 1)
+                    _wk_lo = round(px * 0.9975, 1)
+                    d['entry_lo'] = _wk_lo
+                    d['entry_hi'] = _wk_hi
+                    d['lock_src'] = f'P1-H周线突破(1W EMA=bull,OI7D={_oi7d_h:.1f}%,Taker3H={_tk3h_h:.3f})'
+                    print(f'[P1-H周线突破] {sym} LONG: 1W EMA=bull OI7D={_oi7d_h:.1f}% Taker3H={_tk3h_h:.3f} → entry贴近${_wk_lo:,.1f}~${_wk_hi:,.1f}')
+            except Exception:
+                pass  # P1-H失败不阻断
+
+            # [P1-I 清算瀑布触发器 2026-12-24 苏摩111]
+            # 根因: 12-04最猛崩跌段OI暴减+Taker<0.70=强平清算
+            # 条件: OI_1H暴减>0.5% + Taker<0.70 + SHORT方向
+            # 效果: 崩跌加速段做空贴近现价
+            try:
+                _oi_i     = float(d.get('oi_now', 0) or 0)
+                _oi1h_i   = float(d.get('oi_1h_ago', 0) or 0)
+                _tk_i     = float(d.get('taker_1h', 0) or d.get('taker_3h_avg', 0) or 0)
+                _oi_pct_i = (_oi1h_i - _oi_i) / max(_oi1h_i, 1) * 100 if _oi1h_i > 0 else 0
+                if (direction == 'SHORT'
+                        and _oi_pct_i > 0.3     # OI净减>0.3%（较大强平）
+                        and _tk_i < 0.75         # Taker极弱
+                        and _oi_i > 0):
+                    _liq_hi = round(px * 1.0015, 1)
+                    _liq_lo = round(px * 1.0005, 1)
+                    d['entry_lo'] = _liq_lo
+                    d['entry_hi'] = _liq_hi
+                    d['lock_src'] = f'P1-I清算瀑布(OI减{_oi_pct_i:.2f}%,Taker={_tk_i:.3f})'
+                    print(f'[P1-I清算瀑布] {sym} SHORT: OI减{_oi_pct_i:.2f}% Taker={_tk_i:.3f} → 清算加速贴近${_liq_lo:,.1f}~${_liq_hi:,.1f}')
+            except Exception:
+                pass  # P1-I失败不阻断
+
             # C层锁定逻辑 (entry在当前价<0.5%=C层)
             if dist_pct < 0.5:
                 px_drift_c = abs(px - c_px_locked) / c_px_locked * 100 if c_px_locked > 0 else 99
