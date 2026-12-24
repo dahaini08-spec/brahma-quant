@@ -412,6 +412,9 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
             f'{_pw_str}区间过窄，这种幅度进场的期望值是负的。今天我空仓，等更好的机会。',
             f'清算地图上方止损墙和下方支撑池距离都不到1.5%——主力还没动，我也不动。',
             f'BTC压缩中，散户在等方向，主力在等散户站好队。谁先追，谁先被扫。',
+            # [2026-12-24 苏摩111 Stanley图04] 反常识钩子
+            f'今天空仓——不是因为看不懂，是因为看懂了但胜率不够。这两件事有本质区别。',
+            f'最危险的时候不是暴跌，是所有人都在等同一个价位——今天就是这种盘面。',
             f'{_pw_str}，区间里做单=在无人区搏方向。今天最贵的操作是手痒。',
             f'今天两个盘子都没有高确定性信号。等待本身就是一种仓位——而且是最安全的那种。',
         ]
@@ -478,8 +481,8 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
         elif b in ('SHORT','LONG') and _force_wait:
             # 区间过窄→降级为WAIT表述，不给假价位
             _dir = '判空' if b=='SHORT' else '看多'
-            seg = (f'{sym}：系统{_dir}，但区间过窄（{_interval_pct:.1f}%），等结构拉开再动手。'
-                   + '\n  今天不给入场条件——等哪边先走出来再跟，不猜中间位置。')
+            seg = (f'{sym}：今天不动手，区间只有{_interval_pct:.1f}%，胜率不支持进场。'
+                   + '\n  等哪边先破，跟那边——不猜中间位置。')
         else:
             # [2026-11-28 苏摩111] WAIT场景加价位emoji视觉强调
             if wall_s and pool_s:
