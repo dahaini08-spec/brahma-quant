@@ -286,8 +286,16 @@ def load_analysis_data(sym: str) -> dict:
                     if pool_diff > 0.15:
                         print(f'[chart] {sym} 支撑池${pool:,.0f}偏离当前价${price:,.0f}超15%({pool_diff*100:.0f}%)，清零', file=sys.stderr)
                         pool = 0.0
+                # [2026-12-24 苏摩111 P0] 加入swing/bb字段供video_post策略用
                 return {'price': price, 'wall': wall, 'pool': pool,
-                        'fvg_mid': fvg, 'regime': regime, 'bias': bias}
+                        'fvg_mid': fvg, 'regime': regime, 'bias': bias,
+                        'swing_high': float(st.get('swing_high',0) or 0),
+                        'swing_low':  float(st.get('swing_low',0) or 0),
+                        'bb_upper_1h':float(st.get('bb_upper_1h',0) or 0),
+                        'bb_lower_1h':float(st.get('bb_lower_1h',0) or 0),
+                        'tp1':        float(st.get('tp1',0) or 0),
+                        'lsr_retail': float(st.get('lsr_retail',0) or 0),
+                        }
     except Exception as e:
         print(f'[chart] brahma_state读取失败，fallback正则: {e}', file=sys.stderr)
 
