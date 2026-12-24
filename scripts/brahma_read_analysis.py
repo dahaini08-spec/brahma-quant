@@ -1684,6 +1684,18 @@ def mode_full(results: list, NOW: str):
             # ── S26 梵天大脑·五层因果链 [升级 2026-12-22 苏摩111] ──
             # 旧版: 各句独立叙事 → 新版: 因果链每层引用前置步骤数据
             print(f"\n▌ S26 梵天大脑·交易员叙事")
+            # [S26-Conductor 战场日历三层 2026-12-24 苏摩111]
+            try:
+                import sys as _sys_c
+                _sys_c.path.insert(0, str(Path(__file__).parent))
+                _cond_base = str(Path(__file__).parent)
+                if _cond_base not in _sys_c.path: _sys_c.path.insert(0, _cond_base)
+                from brahma_conductor import assess as _cond_a, print_war_calendar as _cond_p
+                _cond_r = _cond_a(sym, _s25)
+                _cond_p(_cond_r)
+                print(f"  {'─'*50}")
+            except Exception as _ec:
+                pass  # Conductor失败不阻断S26
             _ob4h_lo26 = float(_s25.get('ob_4h_bear_lo',0) or 0)
             _ob4h_hi26 = float(_s25.get('ob_4h_bear_hi',0) or 0)
             _fvg1h_lo26= float(_s25.get('fvg_1h_lo',0) or _fvg1hlo or 0)
