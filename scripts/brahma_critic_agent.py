@@ -91,31 +91,65 @@ CRITIC_SCORE: X/10
 理由3: [具体数据支撑的反对论据]"""
 
 
-def _call_llm_isolated(prompt: str) -> str:
-    """隔离LLM调用 · 无历史上下文 · 通过OpenRouter"""
-    import urllib.request
+def _call_groq_isolated(prompt: str) -> str:
+    """Groq llama3-70b 异构主链 [2026-12-24 苏摩111]"""
+    import urllib.request as _ur
+    api_key = os.environ.get('GROQ_API_KEY', '')
+    if not api_key:
+        try:
+            from brahma_llm_provider import get_provider_config
+            cfg = get_provider_config('groq')
+            api_key = cfg.get('api_key', '')
+        except Exception:
+            pass
+    if not api_key:
+        return ''
+    try:
+        payload = json.dumps({
+            'model': 'llama3-70b-8192',
+            'messages': [{'role': 'user', 'content': prompt}],
+            'max_tokens': CRITIC_MAX_TOKENS,
+            'temperature': 0.1,
+        }).encode()
+        req = _ur.Request(
+            'https://api.groq.com/openai/v1/chat/completions',
+            data=payload,
+            headers={'Authorization': f'Bearer {api_key}',
+                     'Content-Type': 'application/json'},
+        )
+        resp = json.loads(_ur.urlopen(req, timeout=CRITIC_TIMEOUT_S).read())
+        return resp['choices'][0]['message']['content']
+    except Exception:
+        return ''
 
+
+def _call_llm_isolated(prompt: str) -> str:
+    """异构Critic: 主=Groq(llama3-70b) / 备=OpenRouter(gpt-4o-mini) [2026-12-24 苏摩111]"""
+    import urllib.request as _ur
+    # 主链Groq
+    groq_resp = _call_groq_isolated(prompt)
+    if groq_resp and 'CRITIC_SCORE' in groq_resp:
+        print('[Critic] ✅异构主链 Groq llama3-70b')
+        return groq_resp
+    print('[Critic] Groq未响应→降级OpenRouter')
+    # 备用OpenRouter
     api_key = os.environ.get('OPENROUTER_API_KEY', '')
     if not api_key:
-        # 尝试从TOOLS.md或环境读取
         try:
             tools = (BASE.parent / 'TOOLS.md').read_text()
             m = re.search(r'sk-or-[A-Za-z0-9-_]+', tools)
             if m: api_key = m.group(0)
         except Exception:
             pass
-
     if not api_key:
         return 'CRITIC_SCORE: 3/10\n理由1: LLM不可用，默认低风险评分\n理由2: 建议人工审查\n理由3: N/A'
-
     payload = json.dumps({
-        'model': 'openai/gpt-4o-mini',  # 低成本快速模型
+        'model': 'openai/gpt-4o-mini',
         'messages': [{'role': 'user', 'content': prompt}],
         'max_tokens': CRITIC_MAX_TOKENS,
         'temperature': 0.3,
     }).encode()
-
-    req = urllib.request.Request(
+    req = _ur.Request(
         'https://openrouter.ai/api/v1/chat/completions',
         data=payload,
         headers={
@@ -126,10 +160,11 @@ def _call_llm_isolated(prompt: str) -> str:
         }
     )
     try:
-        resp = json.loads(urllib.request.urlopen(req, timeout=CRITIC_TIMEOUT_S).read())
+        resp = json.loads(_ur.urlopen(req, timeout=CRITIC_TIMEOUT_S).read())
         return resp['choices'][0]['message']['content']
     except Exception as e:
         return f'CRITIC_SCORE: 3/10\n理由1: LLM调用失败({str(e)[:50]})\n理由2: 默认低风险评分\n理由3: N/A'
+
 
 
 def _parse_score(response: str) -> int:
