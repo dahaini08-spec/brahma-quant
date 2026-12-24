@@ -698,27 +698,32 @@ def run_all() -> dict:
                 # 重置B层锁定
                 fc_sym['B_lock_until'] = 0; fc_sym['B_dir'] = ''
 
-            # [P1-E ZF静默区间 2026-12-23 苏摩111]
-            # 根因: 12H复盘-价格在ZF±0.5%震荡10H导致信号频繁切换
-            # 修复: 价格在ZF±0.5%时保护现有信号不切换，直到价格突破ZF±1.5%
+            # [P1-E ZF静默区间 2026-12-24 v2.0 苏摩111]
+            # 根因: ZF±0.5%太窄→BTC$48,000~$49,000震荡区每1~2H切换信号
+            # 修复: 扩展到±1.5%静默区间，解锁需突破±2.5%，锁定6H
+            # 效果: BTC ZF=$48,532 → 静默区$47,804~$49,260 覆盖今日全部震荡
             try:
                 _zf_silent = float(d.get('zero_flip', 0) or d.get('gex_zeroflip', 0) or 0)
                 if _zf_silent > 0:
                     _px_zf_dist = abs(px - _zf_silent) / _zf_silent * 100
-                    _zf_in_zone = _px_zf_dist <= 0.5  # 在ZF±0.5%内
+                    _zf_in_zone  = _px_zf_dist <= 1.5   # 升级: ±0.5%→±1.5%
+                    _zf_unlock   = _px_zf_dist >= 2.5   # 解锁需突破±2.5%
                     _prev_sig = fc_sym.get('C_dir', '') or fc_sym.get('B_dir', '')
                     _zf_lock_until = float(fc_sym.get('zf_lock_until', 0) or 0)
                     if _zf_in_zone and _prev_sig and now < _zf_lock_until:
-                        # ZF静默: 保持上一个有效信号
+                        # ZF静默: 保持上一个有效信号，不跟随Taker/GEX短期翻转
                         if d.get('signal_dir') != _prev_sig:
                             d['signal_dir'] = _prev_sig
-                            d['lock_src'] = f'ZF静默区间(dist={_px_zf_dist:.2f}%,解锁需>{_zf_silent*1.015:,.0f}或<{_zf_silent*0.985:,.0f})'
-                    elif _zf_in_zone and _prev_sig:
-                        # 进入ZF区间，锁定3H
-                        fc_sym['zf_lock_until'] = now + 3 * 3600
+                            _unlock_hi = _zf_silent * 1.025
+                            _unlock_lo = _zf_silent * 0.975
+                            d['lock_src'] = f'ZF静默v2(dist={_px_zf_dist:.2f}%,解锁需>${_unlock_hi:,.0f}或<${_unlock_lo:,.0f})'
+                            print(f'[P1-E ZF静默v2] {sym} 阻断切换 dist={_px_zf_dist:.2f}% 保持{_prev_sig}')
+                    elif _zf_in_zone and not _prev_sig:
+                        # 首次进入ZF区间，锁定6H（升级: 3H→6H）
+                        fc_sym['zf_lock_until'] = now + 6 * 3600
                         fc_sym['zf_dir'] = d.get('signal_dir', '')
-                    elif not _zf_in_zone:
-                        # 离开ZF区间，清除锁定
+                    elif _zf_unlock:
+                        # 突破±2.5%才真正解锁
                         fc_sym['zf_lock_until'] = 0
             except Exception:
                 pass  # P1-E失败不阻断
