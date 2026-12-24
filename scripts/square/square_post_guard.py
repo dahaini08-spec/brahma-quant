@@ -383,6 +383,21 @@ def guard_before_post(
         content = content.rstrip() + '\n\n' + _cta_pool[_cta_idx]
         summary += ' | CTA已补全'
 
+    # [2026-12-24 苏摩111 层3] KOL评分软门控
+    import re as _re_kol
+    _bans_kol = ['系统判','系统今天','系统说','系统看','系统沉默','体制:','熊初↘']
+    _has_ban  = any(w in content for w in _bans_kol)
+    _has_hook = bool(_re_kol.search(r'谁在|你敢|但数据|反而|最危险|等的人|先死|散户.*多头|猎杀|看不懂|看懂了', content))
+    _has_cta  = bool(_re_kol.search(r'评论.*A[（(]', content))
+    _has_op   = bool(_re_kol.search(r'▎我的操作|止损\$|仓位|S档|空仓等|等.*收阳|等.*收阴', content))
+    _kol_score = (2 if not _has_ban else 0)+(2 if _has_hook else 0)+(2 if _has_cta else 0)+(2 if _has_op else 0)
+    detail['kol_score'] = _kol_score
+    if _kol_score < 4:
+        _miss = ''.join([('钩子' if not _has_hook else ''),('操作' if not _has_op else ''),('CTA' if not _has_cta else '')])
+        summary += f' | KOL:{_kol_score}/8⚠️缺{_miss}'
+    else:
+        summary += f' | KOL:{_kol_score}/8'
+
     # 返回（包含可能已补全CTA的content）
     detail['patched_content'] = content
 

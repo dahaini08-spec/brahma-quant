@@ -40,6 +40,43 @@ BRAND_PREFIX = ''  # 顶端不出现IP，放在后缀
 # 原：注册享20%手续费折扣 🔗 www.bsmkweb.cc/register?ref=XZBX666 → 已移除
 BRAND_SUFFIX = ('🌿 姓赵不宣 | 仅供参考\n'
                 '$BTC $ETH #BTC #ETH #合约交易 #永续合约')
+def get_todays_stance(sym='BTC') -> str:
+    """[2026-12-24 苏摩111] 顶层KOL升级: 每帖注入「今天我的操作」金句
+    核心：姓赵不宣是有仓位的活人，不是数据播报机器
+    """
+    try:
+        import json as _j; from pathlib import Path as _P
+        st = _j.loads((_P(__file__).parent.parent.parent / 'data' / f'brahma_state_{sym.lower()}.json').read_text())
+        price  = float(st.get('price', 0) or 0)
+        sig    = st.get('signal_dir', '')
+        vip    = st.get('vip_status', 'WAIT')
+        entry_lo = float(st.get('entry_lo', 0) or 0)
+        entry_hi = float(st.get('entry_hi', 0) or 0)
+        sl     = float(st.get('sl', 0) or 0)
+        tp1    = float(st.get('tp1', 0) or 0)
+        lsr    = float(st.get('lsr_retail', 65) or 65)
+
+        if price <= 0:
+            return ''
+
+        # 有信号+有入场区间
+        if sig == 'SHORT' and entry_lo > 0 and sl > 0:
+            return (f'▎我的操作：等BTC反弹到${entry_hi:,.0f}~${entry_lo:,.0f}附近收阴确认，空单入场，'
+                    f'止损${sl:,.0f}，仓位S档5%。不到位置不追。')
+        elif sig == 'LONG' and entry_lo > 0 and sl > 0:
+            return (f'▎我的操作：等BTC回踩${entry_lo:,.0f}~${entry_hi:,.0f}附近收阳确认，多单入场，'
+                    f'止损${sl:,.0f}，仓位S档5%。等价格来找我。')
+        elif sig in ('SHORT', 'LONG'):
+            # 有方向但没入场区间
+            dir_cn = '空单' if sig == 'SHORT' else '多单'
+            return f'▎我的操作：方向偏{("空" if sig=="SHORT" else "多")}，但入场条件未触发，今天空仓等信号。'
+        else:
+            # WAIT/NEUTRAL
+            return (f'▎我的操作：今天空仓。散户{lsr:.0f}%做多，结构不支持进场，'
+                    f'宁可踏空，不要在胜率不够的位置开枪。')
+    except Exception:
+        return ''
+
 LIVE_CTA = '关注我，每晚21:00直播+SMC教学'  # [2026-09-30 苏摩111] 发帖清单#2：签名前必须带CTA，全库原缺失
 REFERRAL_CTA = ''  # [2026-11-06 苏摩111] 新规移除返佣链接
 
@@ -826,12 +863,16 @@ def build_battlefield_report_combined(analysis_by_sym: dict) -> str:
     except Exception:
         pass
 
+    # [2026-12-24 苏摩111] 层1: 注入「今天我的操作」金句
+    _stance = get_todays_stance('BTC')
     lines.extend([
         AI_WATERMARK,
         '',
         _nail,
         '',
     ])
+    if _stance:
+        lines.extend(['', _stance, ''])
     if _alt_lines:
         lines.extend(_alt_lines)
     lines.extend([
