@@ -127,7 +127,13 @@ def _call_llm_isolated(prompt: str) -> str:
     """异构Critic: 主=Groq(llama3-70b) / 备=OpenRouter(gpt-4o-mini) [2026-12-24 苏摩111]"""
     import urllib.request as _ur
     # 主链Groq
-    groq_resp = _call_groq_isolated(prompt)
+    # [Fix-GroqRouter 2026-12-24] 复用议会三院已验证路由
+    try:
+        import sys as _sys2; _sys2.path.insert(0, str(Path(__file__).parent))
+        from brahma_llm_provider import call_llm as _council_call
+        groq_resp = _council_call('quant', prompt)
+    except Exception:
+        groq_resp = _call_groq_isolated(prompt)
     if groq_resp and 'CRITIC_SCORE' in groq_resp:
         print('[Critic] ✅异构主链 Groq llama3-70b')
         return groq_resp
