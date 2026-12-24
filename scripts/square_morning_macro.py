@@ -174,9 +174,8 @@ def _build_content(data: dict) -> str:
     _btc_arrow = '📈' if btc_c > 0 else '📉'
     _eth_arrow = '📈' if eth_c > 0 else '📉'
     _lsr_signal = '⚠️ 散户过度拥挤' if lsr_l > 70 else ('📊 多空均衡' if lsr_l > 45 else '🔵 空头主导')
-    content = f"""🌅 {now_str} | 早安信号
-
-{core}
+    # [2026-12-24 苏摩111 Stanley图01] 删除时间戳，第一句=钩子
+    content = f"""{core}
 
 ─────────────────────
 {_btc_arrow} BTC   ${btc_p:,.0f}   {btc_c:+.2f}%

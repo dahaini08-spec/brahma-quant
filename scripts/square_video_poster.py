@@ -360,10 +360,27 @@ def run(dry_run=False):
     date_s = datetime.now(CST).strftime('%m/%d')
     btc_price = btc.get('price', 0)
     eth_price = eth.get('price', 0)
-    btc_wall  = btc.get('wall', 0)
-    btc_pool  = btc.get('pool', 0)
-    eth_wall  = eth.get('wall', 0)
-    eth_pool  = eth.get('pool', 0)
+    # [2026-12-24 苏摩111 P0] 压力/支撑用守卫逻辑：0.5%门槛，不足则降级bb/swing
+    def _vp_resist(d, price):
+        for k in ('wall','liq_wall','liq_short'):
+            v = float(d.get(k,0) or 0)
+            if v > 0 and v > price * 1.005: return v
+        for k in ('bb_upper_1h','swing_high','high_24h'):
+            v = float(d.get(k,0) or 0)
+            if v > 0 and v > price * 1.005: return v
+        return 0
+    def _vp_support(d, price):
+        for k in ('pool','liq_pool','liq_long'):
+            v = float(d.get(k,0) or 0)
+            if v > 0 and v < price * 0.995: return v
+        for k in ('bb_lower_1h','swing_low','low_24h'):
+            v = float(d.get(k,0) or 0)
+            if v > 0 and v < price * 0.995: return v
+        return 0
+    btc_wall  = _vp_resist(btc, btc_price)
+    btc_pool  = _vp_support(btc, btc_price)
+    eth_wall  = _vp_resist(eth, eth_price)
+    eth_pool  = _vp_support(eth, eth_price)
     btc_regime = btc.get('regime', '震荡')
     eth_regime = eth.get('regime', '震荡')
     # [2026-12-20 苏摩111 P0] 体制标签人话化，禁止内部术语外漏
@@ -381,13 +398,13 @@ def run(dry_run=False):
         f'▌BTC  ${btc_price:,.0f}',
         f'  走势: {regime_cn(btc_regime, "横盘")}  方向: {bias_cn(btc_bias, btc_bias)}',
         # [2026-11-30 苏摩111 P1] 止损墙/支撑池距离<1%过滤，异常数据不显示
-        f'  🚧 压力 ${btc_wall:,.0f}  (+{(btc_wall/btc_price-1)*100:.1f}%)' if btc_wall and (btc_wall/btc_price-1)*100 >= 1.0 else ('  止损墙: 数据更新中' if not btc_wall else f'  压力: 数据更新中'),
-        f'  🛡️ 支撑 ${btc_pool:,.0f}  (-{(1-btc_pool/btc_price)*100:.1f}%)' if btc_pool and (1-btc_pool/btc_price)*100 >= 1.0 else ('  支撑池: 数据更新中' if not btc_pool else f'  支撑: 数据更新中'),
+        f'  🚧 压力 ${btc_wall:,.0f}  (+{(btc_wall/btc_price-1)*100:.1f}%)' if btc_wall and (btc_wall/btc_price-1)*100 >= 1.0 else ('  压力: 等突破确认' if not btc_wall else f'  🚧 压力 ${_vp_resist(btc,btc_price):,.0f}' if _vp_resist(btc,btc_price) else f'  压力: 等突破确认'),
+        f'  🛡️ 支撑 ${btc_pool:,.0f}  (-{(1-btc_pool/btc_price)*100:.1f}%)' if btc_pool and (1-btc_pool/btc_price)*100 >= 1.0 else ('  支撑: 等回踩确认' if not btc_pool else f'  🛡️ 支撑 ${btc_pool:,.0f}  (近)'),
         '',
         f'▌ETH  ${eth_price:,.2f}',
         f'  走势: {regime_cn(eth_regime, "横盘")}  方向: {bias_cn(eth_bias, eth_bias)}',
-        f'  🚧 压力 ${eth_wall:,.2f}  (+{(eth_wall/eth_price-1)*100:.1f}%)' if eth_wall and (eth_wall/eth_price-1)*100 >= 1.0 else ('  止损墙: 数据更新中' if not eth_wall else f'  压力: 数据更新中'),
-        f'  🛡️ 支撑 ${eth_pool:,.2f}  (-{(1-eth_pool/eth_price)*100:.1f}%)' if eth_pool and (1-eth_pool/eth_price)*100 >= 1.0 else ('  支撑池: 数据更新中' if not eth_pool else f'  支撑: 数据更新中'),
+        f'  🚧 压力 ${eth_wall:,.2f}  (+{(eth_wall/eth_price-1)*100:.1f}%)' if eth_wall and (eth_wall/eth_price-1)*100 >= 1.0 else ('  压力: 等突破确认' if not eth_wall else f'  🚧 压力 ${_vp_resist(btc,btc_price):,.0f}' if _vp_resist(btc,btc_price) else f'  压力: 等突破确认'),
+        f'  🛡️ 支撑 ${eth_pool:,.2f}  (-{(1-eth_pool/eth_price)*100:.1f}%)' if eth_pool and (1-eth_pool/eth_price)*100 >= 1.0 else ('  支撑: 等回踩确认' if not eth_pool else f'  🛡️ 支撑 ${btc_pool:,.0f}  (近)'),
         '',
     ]
 
@@ -408,8 +425,23 @@ def run(dry_run=False):
         # 单边有信号
         _sig_sym = 'BTC' if btc_bias in ('SHORT','LONG') else 'ETH'
         _sig_dir = '空' if (btc_bias=='SHORT' or eth_bias=='SHORT') else '多'
-        _sig_wall = btc_wall if _sig_sym=='BTC' else eth_wall
-        _sig_pool = btc_pool if _sig_sym=='BTC' else eth_pool
+        # [2026-12-24 苏摩111 P0] 策略用swing_high/low作为更稳定的目标价
+        def _get_target_resist(d, price):
+            for k in ('swing_high','high_24h','bb_upper_1h'):
+                v=float(d.get(k,0) or 0)
+                if v>0 and v>price*1.003: return v
+            return 0
+        def _get_target_support(d, price):
+            for k in ('swing_low','low_24h','bb_lower_1h'):
+                v=float(d.get(k,0) or 0)
+                if v>0 and v<price*0.997: return v
+            return 0
+        _sig_btc_p = float(btc.get('price',0) or btc_price)
+        _sig_eth_p = float(eth.get('price',0) or eth_price)
+        _sig_wall = (_get_target_resist(btc,_sig_btc_p) if _sig_sym=='BTC'
+                     else _get_target_resist(eth,_sig_eth_p))
+        _sig_pool = (_get_target_support(btc,_sig_btc_p) if _sig_sym=='BTC'
+                     else _get_target_support(eth,_sig_eth_p))
         action = (f'今天{_sig_sym}方向明确，另一边观望。\n'
                   f'{_sig_sym}策略：{"等反弹到${:,.0f}止损墙附近确认".format(_sig_wall) if _sig_dir=="空" else "等回踩${:,.0f}支撑池确认".format(_sig_pool)}再入场。\n'
                   f'只做方向清晰那一边，分歧盘面里两边都做是亏钱的开始。')
