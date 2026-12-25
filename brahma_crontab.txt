@@ -476,3 +476,12 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 
 # [字段契约验证器 2026-12-22 苏摩111] 每次state_refresh后自动校验
 8 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_field_contract.py >> /tmp/field_contract.log 2>&1
+
+
+# [高效化整合 2026-12-25 苏摩111] 每7min state_refresh后自动推送
+8 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_pub.lock timeout 90 python3 scripts/brahma_publisher.py --sym BTC >> logs/publisher.log 2>&1
+9 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_pub_e.lock timeout 90 python3 scripts/brahma_publisher.py --sym ETH >> logs/publisher.log 2>&1
+
+# [战场日历定期推送 2026-12-25 苏摩111] 每30min推送Conductor战场日历
+15,45 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_conductor.py --sym BTC --push >> logs/conductor.log 2>&1
+16,46 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_conductor.py --sym ETH --push >> logs/conductor.log 2>&1

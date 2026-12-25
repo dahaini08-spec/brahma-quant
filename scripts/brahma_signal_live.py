@@ -382,6 +382,22 @@ def compute_signal(sym: str) -> dict:
         rr = round(_profit_s / _risk_s, 2) if _risk_s > 0 else 0
     else:
         rr = round(abs(tp1 - e_lo) / abs(e_lo - sl), 2) if abs(e_lo - sl) > 0 else 0
+        # [P0 Deribit分歧自动降仓 2026-12-25 苏摩111]
+        # ETH Deribit Skew>+5% 且 PCR<0.8 = 两个独立期权市场分歧 → kelly×0.5
+        try:
+            from brahma_vip_ssot import read_ssot as _rss_dv
+            _ssot_dv = _rss_dv(sym)
+            _dv_skew_dv = float(_ssot_dv.get('deribit_skew', 0) or 0)
+            _ei_sc_dv   = int(_ssot_dv.get('ei_score', 0) or 0)
+            # 分歧条件：Deribit看空但PCR看多（两市场反向）
+            if _dv_skew_dv > 5 and _ei_sc_dv > 0:
+                _dv_conflict = True
+            elif _dv_skew_dv < -5 and _ei_sc_dv < 0:
+                _dv_conflict = True
+            else:
+                _dv_conflict = False
+        except Exception:
+            _dv_conflict = False
     # [Fix-RR-Cap 2026-12-10 苏摩111] RR上限保护，超过3.0说明入场区或TP设置有问题
     if rr > 3.5:
         # 强制按RR=2.5反算TP
@@ -569,8 +585,12 @@ def compute_signal(sym: str) -> dict:
     _edge_k  = _p_win_k - _c_mkt_k
     if _edge_k > 0 and direction not in ['WAIT', '']:
         _f_kelly = min(_edge_k / (4.0 * (1.0 - _c_mkt_k)), 0.10)
+        # [P0 Deribit分歧降仓 2026-12-25 苏摩111] 两市场期权分歧→kelly×0.5
+        if _dv_conflict:
+            _f_kelly = round(_f_kelly * 0.5, 4)
         _kelly_pct = round(_f_kelly * 100, 1)
-        print(f'[Kelly] {sym} p={_p_win_k:.3f} c={_c_mkt_k:.3f} edge={_edge_k:+.3f} → f={_kelly_pct:.1f}%NAV')
+        _dv_tag = ' [DV分歧×0.5]' if _dv_conflict else ''
+        print(f'[Kelly] {sym} p={_p_win_k:.3f} c={_c_mkt_k:.3f} edge={_edge_k:+.3f} → f={_kelly_pct:.1f}%NAV{_dv_tag}')
     else:
         _f_kelly = 0.0
         _kelly_pct = 0.0
