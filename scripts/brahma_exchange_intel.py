@@ -379,7 +379,68 @@ def get_exchange_intel(sym: str) -> dict:
             "score":score,"overall":overall,"signals":signals,"ts":time.time()}
 
 
+# ── 并行版：asyncio加速（改进1 2026-12-25 苏摩111）──────────────────────────
+
+def get_exchange_intel_fast(sym: str) -> dict:
+    """
+    并行版：所有API同时请求，总耗时=最慢单个API≈3s（原串行5~6s）
+    asyncio + ThreadPoolExecutor（兼容现有同步函数）
+    """
+    import concurrent.futures as _cf
+
+    funcs = [
+        ("fr",            lambda: get_premium_fr_signal(sym)),
+        ("liquidation",   lambda: get_large_trade_liquidation(sym)),
+        ("pcr",           lambda: get_options_pcr(sym)),
+        ("cross_oi",      lambda: get_cross_exchange_oi(sym)),
+        ("premium_trend", lambda: get_premium_trend(sym)),
+        ("deribit",       lambda: get_deribit_skew(sym)),
+    ]
+
+    results = {}
+    with _cf.ThreadPoolExecutor(max_workers=6) as pool:
+        futures = {pool.submit(fn): key for key, fn in funcs}
+        for fut, key in futures.items():
+            try: results[key] = fut.result(timeout=12)
+            except Exception as e: results[key] = {"error": str(e)[:40]}
+
+    fr_sig    = results.get("fr", {})
+    liq_sig   = results.get("liquidation", {})
+    pcr_sig   = results.get("pcr", {})
+    cross_sig = results.get("cross_oi", {})
+    prem_sig  = results.get("premium_trend", {})
+    dv_sig    = results.get("deribit", {})
+
+    score = 0; signals = []
+    if dv_sig.get("bias") == "LONG":  score += 2; signals.append(f"Deribit Skew={dv_sig.get('skew',0):+.1f}%看多🟢")
+    if dv_sig.get("bias") == "SHORT": score -= 2; signals.append(f"Deribit Skew={dv_sig.get('skew',0):+.1f}%看空🔴")
+    if fr_sig.get("bias") == "LONG":  score += 1; signals.append("FR托底✅")
+    if fr_sig.get("bias") == "SHORT": score -= 1; signals.append("FR压制⚠️")
+    if fr_sig.get("urgency") == "HIGH" and fr_sig.get("bias") != "NONE":
+        score += (1 if fr_sig["bias"] == "LONG" else -1); signals.append("FR结算临近🔥")
+    if liq_sig.get("bias") == "LONG":  score += 2; signals.append("空头强平🟢")
+    if liq_sig.get("bias") == "SHORT": score -= 2; signals.append("多头强平🔴")
+    if pcr_sig.get("bias") == "LONG":  score += 2; signals.append(f"PCR={pcr_sig.get('pcr',0):.2f}看多🟢")
+    if pcr_sig.get("bias") == "SHORT": score -= 2; signals.append(f"PCR={pcr_sig.get('pcr',0):.2f}看空🔴")
+    if cross_sig.get("bias") == "LONG":  score += 2; signals.append("跨所资金流多🟢")
+    if cross_sig.get("bias") == "SHORT": score -= 2; signals.append("跨所资金流空🔴")
+    if cross_sig.get("signal") == "BOTH_BUILD": score += 1; signals.append("双所建仓最强✅")
+    if prem_sig.get("bias") == "LONG":  score += 1; signals.append("Premium趋势托底✅")
+    if prem_sig.get("bias") == "SHORT": score -= 1; signals.append("Premium趋势压制⚠️")
+
+    if score >= 4:    overall = "STRONG_LONG"
+    elif score >= 2:  overall = "MILD_LONG"
+    elif score <= -4: overall = "STRONG_SHORT"
+    elif score <= -2: overall = "MILD_SHORT"
+    else:             overall = "NEUTRAL"
+
+    return {"sym": sym.upper(), "fr": fr_sig, "liquidation": liq_sig, "pcr": pcr_sig,
+            "cross_oi": cross_sig, "premium_trend": prem_sig, "deribit": dv_sig,
+            "score": score, "overall": overall, "signals": signals, "ts": time.time()}
+
+
 if __name__ == "__main__":
+
     for sym in ["BTC", "ETH"]:
         result = get_exchange_intel(sym)
         print(f"\n{'='*50}")

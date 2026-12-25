@@ -1105,11 +1105,31 @@ def mode_full(results: list, NOW: str):
 
             # S8 波动率/期权物理边界
             print(f"\n▌ S8 波动率/期权物理边界")
-            # [七维交易所底层智能 2026-12-25 苏摩111] S8层融合
+            # [七维底层 改进2 2026-12-25 苏摩111] 优先读SSOT缓存，miss才实时拉取
             try:
                 import sys as _sys8; _sys8.path.insert(0, str(Path(__file__).parent))
-                from brahma_exchange_intel import get_exchange_intel as _get_ei8
-                _ei8 = _get_ei8(sym)
+                from brahma_vip_ssot import read_ssot as _rss8
+                _ssot8 = _rss8(sym)
+                _ei8_cached_score = _ssot8.get('ei_score')
+                if _ei8_cached_score is not None and abs(float(_ei8_cached_score or 0)) >= 0:
+                    # SSOT有缓存，直接用（零延迟）
+                    _ei8 = {
+                        'overall': _ssot8.get('ei_overall',''),
+                        'score': int(_ssot8.get('ei_score',0) or 0),
+                        'signals': str(_ssot8.get('ei_signals','')).split('|') if _ssot8.get('ei_signals') else [],
+                        'deribit': {'skew': float(_ssot8.get('deribit_skew',0) or 0),
+                                    'bias': 'LONG' if float(_ssot8.get('deribit_skew',0) or 0)<-5 else 'SHORT' if float(_ssot8.get('deribit_skew',0) or 0)>5 else 'NONE',
+                                    'desc': f"Deribit Skew={float(_ssot8.get('deribit_skew',0)):+.1f}% [SSOT缓存]"},
+                        'pcr': {'pcr': float(_ssot8.get('pcr',0) or 0),
+                                'bias': 'LONG' if float(_ssot8.get('pcr',0) or 0)<0.8 else 'SHORT' if float(_ssot8.get('pcr',0) or 0)>1.2 else 'NONE',
+                                'desc': f"PCR={float(_ssot8.get('pcr',0)):.2f} [SSOT缓存]"},
+                        'cross_oi': {'signal': _ssot8.get('cross_oi_signal',''), 'bias': 'LONG' if 'INFLOW' in str(_ssot8.get('cross_oi_signal','')) and 'BN' in str(_ssot8.get('cross_oi_signal','')) else 'NONE',
+                                     'desc': f"跨所OI {_ssot8.get('cross_oi_signal','')} [SSOT缓存]"},
+                    }
+                else:
+                    # SSOT无缓存，实时拉取
+                    from brahma_exchange_intel import get_exchange_intel_fast as _get_ei8_live
+                    _ei8 = _get_ei8_live(sym)
                 _dv8 = _ei8.get("deribit", {}); _pc8 = _ei8.get("pcr", {})
                 _cr8 = _ei8.get("cross_oi", {}); _sc8 = _ei8.get("score", 0)
                 _sg8 = " | ".join(_ei8.get("signals", [])[:5])

@@ -3552,6 +3552,27 @@ def _inject_realtime_fields_to_state():
                 except Exception as _p1c_e:
                     pass  # P1-C失败不阻断主链
 
+                # [改进2 七维缓存 2026-12-25 苏摩111] state_refresh时计算七维并写入SSOT
+                # 效果: read_analysis直接读缓存 零延迟（原每次重新拉API 5~6s）
+                try:
+                    import sys as _sys_ei; _sys_ei.path.insert(0, str(Path(__file__).parent))
+                    from brahma_exchange_intel import get_exchange_intel_fast as _get_ei_fast
+                    _ei_cache = _get_ei_fast(_ssot_sym)
+                    _ssot_data['ei_score']   = _ei_cache.get('score', 0)
+                    _ssot_data['ei_overall'] = _ei_cache.get('overall', '')
+                    _ssot_data['ei_signals'] = '|'.join(_ei_cache.get('signals', [])[:5])
+                    _ei_dv = _ei_cache.get('deribit', {})
+                    _ei_pc = _ei_cache.get('pcr', {})
+                    _ei_cr = _ei_cache.get('cross_oi', {})
+                    _ei_fr = _ei_cache.get('fr', {})
+                    if not _ei_dv.get('error'): _ssot_data['deribit_skew'] = _ei_dv.get('skew', 0)
+                    if not _ei_pc.get('error'): _ssot_data['pcr'] = _ei_pc.get('pcr', 0)
+                    if not _ei_cr.get('error'): _ssot_data['cross_oi_signal'] = _ei_cr.get('signal', '')
+                    if not _ei_fr.get('error'): _ssot_data['premium_pct'] = _ei_fr.get('premium_pct', 0)
+                    print(f'[ei_cache] {_ssot_sym} score={_ssot_data["ei_score"]} {_ssot_data["ei_overall"]} dv_skew={_ssot_data.get("deribit_skew",0):+.1f}%')
+                except Exception as _ei_e:
+                    pass  # 七维缓存失败不阻断
+
                 write_ssot(_ssot_sym, _ssot_data, source='state_refresh')
             except Exception as _ssot_e:
                 pass  # SSOT同步失败不阻断主流程

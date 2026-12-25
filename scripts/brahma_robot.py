@@ -101,7 +101,37 @@ def _extract_vip_from_full_report(sym: str, d: dict, live_px: float = 0.0) -> st
 # M1：S级信号自动推送VIP
 # ══════════════════════════════════════════════════════════════════════════════
 def check_signals(state: dict) -> dict:
+    # [改进3 七维主动推送 2026-12-25 苏摩111]
+    # 当七维综合score≥6时主动预警，不等苏摩问
     now = time.time()
+    for sym_ei in ['BTC', 'ETH']:
+        try:
+            _ei_key = f'last_ei_push_{sym_ei}'
+            if now - state.get(_ei_key, 0) < 3600: continue  # 每小时最多1次
+            from brahma_vip_ssot import read_ssot as _rss_ei
+            _ssot_ei = _rss_ei(sym_ei)
+            _ei_score_v = int(_ssot_ei.get('ei_score', 0) or 0)
+            _ei_overall_v = str(_ssot_ei.get('ei_overall', '') or '')
+            if abs(_ei_score_v) >= 6:  # 强信号门槛
+                _ei_sigs = str(_ssot_ei.get('ei_signals', '') or '')
+                _dv_skew = float(_ssot_ei.get('deribit_skew', 0) or 0)
+                _pcr_v   = float(_ssot_ei.get('pcr', 0) or 0)
+                _px_ei   = float(_ssot_ei.get('price', 0) or 0)
+                _bias_icon = "🟢LONG" if _ei_score_v > 0 else "🔴SHORT"
+                _resonance = "⭐ 双市场期权共振 = 高确定性" if ((_dv_skew<-5 and _pcr_v<0.8) or (_dv_skew>5 and _pcr_v>1.2)) else "⚠️ 期权市场分歧 = 降低仓位"
+                _msg_ei = (
+                    f"⚡ 梵天七维底层预警 | {sym_ei} ${_px_ei:,.0f}\n"
+                    f"{_bias_icon} 七维综合score={_ei_score_v}\n"
+                    f"信号链: {_ei_sigs.replace('|', ' | ')}\n"
+                    f"Deribit Skew={_dv_skew:+.1f}% PCR={_pcr_v:.2f}\n"
+                    f"{_resonance}\n"
+                    f"🌿 姓赵不宣 | 不是建议"
+                )
+                if _push(_msg_ei, priority='P1', sym=sym_ei):
+                    state[_ei_key] = now
+        except Exception:
+            pass
+
     for sym in ['btc', 'eth']:
         sf = BASE / 'data' / f'brahma_state_{sym}.json'
         if not sf.exists(): continue
