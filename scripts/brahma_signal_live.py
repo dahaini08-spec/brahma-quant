@@ -151,6 +151,18 @@ def compute_signal(sym: str) -> dict:
             fvg_magnet = float(st.get('fvg_magnet', 0) or 0)
             liq_wall   = float(st.get('liq_wall', 0) or 0)
             liq_pool   = float(st.get('liq_pool', 0) or 0)
+            # [P1-TP① 2026-12-25 苏摩111] SSOT补充：liq_wall从SSOT liq_nearest_up兜底
+            # 若state里liq_wall贴近/低于现价（无效），用liq_nearest_up替换
+            try:
+                from brahma_vip_ssot import read_ssot as _rss_lw
+                _ssot_lw = _rss_lw(sym)
+                _liq_near = float(_ssot_lw.get('liq_nearest_up', 0) or 0)
+                _px_now_lw = float(_ssot_lw.get('price', 0) or 0)
+                # liq_wall=0 或 liq_wall贴近现价(<+0.5%) 时用liq_nearest_up
+                if _liq_near > 0 and (liq_wall == 0 or (_px_now_lw > 0 and liq_wall < _px_now_lw * 1.005)):
+                    liq_wall = _liq_near
+            except Exception:
+                pass
             gex_zf     = float(st.get('gex_zeroflip', 0) or 0)
         else:
             liq_wall = liq_pool = gex_zf = 0.0
@@ -297,7 +309,26 @@ def compute_signal(sym: str) -> dict:
                 e_hi = round(px * 1.005, 1)
                 e_lo = round(px * 0.995, 1)
         sl    = round(e_lo - max(atr1h * 1.5, e_lo * 0.02), 1)
-        tp_ref = liq_wall if liq_wall > px * 1.02 else round(px + atr4h * 2.0, 1)
+        # [P1-TP① 2026-12-25 苏摩111] LONG TP优先用止损墙/FVG磁铁，不用过近目标
+        # 根因: liq_wall>px*1.02条件太严，$49,878距$49,563仅0.6%也满足→TP太近
+        # 修复: 优先用 liq_wall(≥+0.5%) > fvg_1w中点(+15%区域) > atr4h×3.0
+        _tp_cands_l = []
+        if liq_wall > px * 1.005:                 # 止损墙≥+0.5%即可
+            _tp_cands_l.append(liq_wall)
+        # 1W FVG磁铁中点（上方大磁铁）
+        # _sv_sl = compute_signal内已读的SSOT（s_full在此作用域不存在）
+        _fvg1w_lo = float(d.get('fvg_1w_bull_lo', 0) or _sv_sl.get('fvg_1w_bull_lo', 0) or 0)
+        _fvg1w_hi = float(d.get('fvg_1w_bull_hi', 0) or _sv_sl.get('fvg_1w_bull_hi', 0) or 0)
+        if _fvg1w_lo > px * 1.02 and _fvg1w_hi > _fvg1w_lo:
+            _tp_cands_l.append(round((_fvg1w_lo + _fvg1w_hi) / 2, 1))
+        # 兜底: 3×ATR4H（让RR≥2.0）
+        _risk_l = abs(e_lo - sl) if sl > 0 else atr1h * 1.5
+        _tp_fallback_l = round(e_lo + _risk_l * 2.5, 1)
+        _tp_cands_l.append(_tp_fallback_l)
+        # 选最近且合理的TP（>现价+1.5%）
+        # TP需在现价上方+0.5%以上（原1.5%太严格，止损墙$49,950比$49,500高0.9%也被过滤）
+        _tp_valid_l = [t for t in _tp_cands_l if t > px * 1.005]
+        tp_ref = min(_tp_valid_l) if _tp_valid_l else _tp_fallback_l
         tp1   = round(tp_ref, 1)
         tp2   = round(tp_ref * 1.015, 1)
         tp3   = round(tp_ref * 1.030, 1)

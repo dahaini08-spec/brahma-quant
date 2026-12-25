@@ -305,6 +305,11 @@ def print_war_calendar(result: dict):
     if not t:
         print(f"  ⏳ 当前无触发条件，等待价格进入关键区位")
     for tr in t:
+        # [P1-RR② 2026-12-25 苏摩111] RR<1.5不输出可执行触发
+        if tr.get('rr', 0) > 0 and tr['rr'] < 1.5:
+            print(f"  ⏳ 触发{tr['priority']}（距{tr['dist_pct']:.1f}%）: {tr['label']}")
+            print(f"     RR={tr['rr']:.2f}<1.5铁律 → 结构尚不成熟，等待更优入场点")
+            continue
         print(f"  🎯 触发{tr['priority']}（距{tr['dist_pct']:.1f}%）: {tr['label']}")
         print(f"     entry {tr['entry']} SL {tr['sl']} TP {tr['tp']} RR={tr['rr']}")
         print(f"     确认: {tr['confirm']}")

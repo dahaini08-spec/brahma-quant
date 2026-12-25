@@ -252,10 +252,23 @@ def _push_full_in_segments(sym: str, full_output: str, max_chars: int = 3200) ->
     [P0 2026-12-22 苏摩111] 修复: 单条消息超长被Jarvis截断问题
     """
     import re as _re
-    # 按步骤标记切割
-    parts = _re.split(r'(?=\n▌ S)', full_output)
-    
-    # 分组打包
+    # [P0-重复③ 2026-12-25 苏摩111] S26战场日历不切割
+    # 根因: S26段超长时被切入下一段导致重复推送
+    # 修复: 先保护S26完整块，再按▌S切割其他步骤
+
+    # 找S26战场日历完整块（从▌S26到文末或下个██分隔）
+    s26_match = _re.search(r'(\n▌ S26.*?)(?=\n██|\Z)', full_output, _re.DOTALL)
+    if s26_match:
+        pre_s26 = full_output[:s26_match.start()]
+        s26_block = s26_match.group(0)
+        post_s26 = full_output[s26_match.end():]
+    else:
+        pre_s26 = full_output; s26_block = ""; post_s26 = ""
+
+    # 切割S26之前的部分
+    parts = _re.split(r'(?=\n▌ S)', pre_s26)
+
+    # 分组打包（S26不参与切割，单独作为最后一段）
     groups = []
     curr = ""
     for part in parts:
@@ -266,6 +279,21 @@ def _push_full_in_segments(sym: str, full_output: str, max_chars: int = 3200) ->
             curr += part
     if curr:
         groups.append(curr)
+    # S26完整块单独一段（若超出则允许，不再切割）
+    if s26_block.strip():
+        # S26超过max_chars时拆成两段（以╚为界）
+        if len(s26_block) > max_chars:
+            half = s26_block.find('\n  ──────')
+            if half > 0 and half < len(s26_block)-100:
+                groups.append(s26_block[:half])
+                groups.append(s26_block[half:] + post_s26)
+            else:
+                groups.append(s26_block + post_s26)
+        else:
+            groups.append(s26_block + post_s26)
+    elif post_s26.strip():
+        if groups: groups[-1] += post_s26
+        else: groups.append(post_s26)
     
     total = len(groups)
     success = 0
