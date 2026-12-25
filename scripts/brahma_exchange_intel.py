@@ -197,6 +197,74 @@ def get_options_pcr(sym: str = "BTC") -> dict:
             "put_vol":round(p_vol,1),"signal":signal,"bias":bias,"desc":desc,"ts":time.time()}
 
 
+# ── 4b. Deribit IV Skew（第七维：跨市场期权共振）──────────────────────────
+
+def get_deribit_skew(sym: str = "BTC") -> dict:
+    """
+    Deribit OTM 25Delta IV Skew = 机构真实对冲方向
+    
+    计算方法: 
+      OTM PUT IV(±8~15%) - OTM CALL IV(±8~15%)
+      Skew>+8%  = 机构大量买PUT对冲下行 = 看空
+      Skew<-5%  = CALL溢价 = 机构担心踏空 = 看多
+      
+    信号质量: 
+      比Binance PCR更权威（Deribit是全球最大BTC期权交易所）
+      当Binance PCR + Deribit Skew同向 = 双重确认
+    """
+    curr = sym.upper()
+    # 获取BTC现价
+    idx_r = _fetch(f"https://www.deribit.com/api/v2/public/get_index_price?index_name={curr.lower()}_usd")
+    if not idx_r or not idx_r.get("result"):
+        return {"error": "Deribit不可用"}
+    px = float(idx_r["result"].get("index_price", 0) or 0)
+    if px <= 0:
+        return {"error": "价格异常"}
+
+    # 获取所有期权汇总
+    r = _fetch(f"https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency={curr}&kind=option")
+    if not r or not r.get("result"):
+        return {"error": "期权数据不可用"}
+    items = r["result"]
+
+    otm_calls, otm_puts = [], []
+    for x in items:
+        name = x.get("instrument_name", "")
+        parts = name.split("-")
+        if len(parts) < 4: continue
+        try:
+            strike = float(parts[2]); side = parts[3]
+            iv  = float(x.get("mark_iv", 0) or 0)
+            vol = float(x.get("volume", 0) or 0)
+            und = float(x.get("underlying_price", px) or px)
+            dist = (strike - und) / und * 100
+        except: continue
+        if side == "C" and 8 < dist < 15 and iv > 0 and vol > 0:
+            otm_calls.append({"strike": strike, "iv": iv, "vol": vol, "dist": dist})
+        if side == "P" and -15 < dist < -8 and iv > 0 and vol > 0:
+            otm_puts.append({"strike": strike, "iv": iv, "vol": vol, "dist": abs(dist)})
+
+    if not otm_calls or not otm_puts:
+        return {"error": "OTM期权数据不足", "px": px}
+
+    # 成交量加权IV
+    c_tot = sum(c["vol"] for c in otm_calls[:8])
+    p_tot = sum(p["vol"] for p in otm_puts[:8])
+    c_wiv = sum(c["iv"] * c["vol"] for c in otm_calls[:8]) / c_tot if c_tot > 0 else 0
+    p_wiv = sum(p["iv"] * p["vol"] for p in otm_puts[:8]) / p_tot if p_tot > 0 else 0
+    skew  = round(p_wiv - c_wiv, 2)
+
+    if skew > 8:    signal = "PUT_PREMIUM"; bias = "SHORT"; desc = f"Deribit Skew={skew:+.1f}% PUT溢价 → 机构对冲下行🔴"
+    elif skew > 3:  signal = "MILD_PUT";    bias = "SHORT"; desc = f"Deribit Skew={skew:+.1f}% PUT轻微溢价 → 轻偏空⚠️"
+    elif skew < -5: signal = "CALL_PREMIUM";bias = "LONG";  desc = f"Deribit Skew={skew:+.1f}% CALL溢价 → 机构担心踏空🟢"
+    elif skew < -2: signal = "MILD_CALL";   bias = "LONG";  desc = f"Deribit Skew={skew:+.1f}% CALL轻微溢价 → 轻偏多✅"
+    else:           signal = "NEUTRAL";     bias = "NONE";  desc = f"Deribit Skew={skew:+.1f}% 中性"
+
+    return {"sym": curr, "skew": skew, "call_wiv": round(c_wiv, 1), "put_wiv": round(p_wiv, 1),
+            "otm_calls": len(otm_calls), "otm_puts": len(otm_puts),
+            "signal": signal, "bias": bias, "desc": desc, "ts": time.time()}
+
+
 # ── 5. 跨所OI（Binance vs Bybit）→ 大户资金流 ──────────────────────────────
 
 def get_cross_exchange_oi(sym: str) -> dict:
@@ -270,13 +338,17 @@ _get_exchange_intel_v1 = get_exchange_intel
 
 def get_exchange_intel(sym: str) -> dict:
     """综合交易所底层六大信号（v2 2026-12-25 苏摩111）"""
-    fr_sig   = get_premium_fr_signal(sym)
-    liq_sig  = get_large_trade_liquidation(sym)
-    pcr_sig  = get_options_pcr(sym)
-    cross_sig= get_cross_exchange_oi(sym)
-    prem_sig = get_premium_trend(sym)
+    fr_sig    = get_premium_fr_signal(sym)
+    liq_sig   = get_large_trade_liquidation(sym)
+    pcr_sig   = get_options_pcr(sym)
+    cross_sig = get_cross_exchange_oi(sym)
+    prem_sig  = get_premium_trend(sym)
+    dv_sig    = get_deribit_skew(sym)
 
     score=0; signals=[]
+    # Deribit第七维（最高权重跨市场期权共振）
+    if dv_sig.get("bias")=="LONG":  score+=2; signals.append(f"Deribit Skew={dv_sig.get('skew',0):+.1f}%看多🟢")
+    if dv_sig.get("bias")=="SHORT": score-=2; signals.append(f"Deribit Skew={dv_sig.get('skew',0):+.1f}%看空🔴")
     # FR信号
     if fr_sig.get("bias")=="LONG":  score+=1; signals.append("FR托底✅")
     if fr_sig.get("bias")=="SHORT": score-=1; signals.append("FR压制⚠️")
@@ -303,7 +375,7 @@ def get_exchange_intel(sym: str) -> dict:
     else:           overall="NEUTRAL"
 
     return {"sym":sym.upper(),"fr":fr_sig,"liquidation":liq_sig,"pcr":pcr_sig,
-            "cross_oi":cross_sig,"premium_trend":prem_sig,
+            "cross_oi":cross_sig,"premium_trend":prem_sig,"deribit":dv_sig,
             "score":score,"overall":overall,"signals":signals,"ts":time.time()}
 
 

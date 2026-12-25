@@ -1105,6 +1105,30 @@ def mode_full(results: list, NOW: str):
 
             # S8 波动率/期权物理边界
             print(f"\n▌ S8 波动率/期权物理边界")
+            # [七维交易所底层智能 2026-12-25 苏摩111] S8层融合
+            try:
+                import sys as _sys8; _sys8.path.insert(0, str(Path(__file__).parent))
+                from brahma_exchange_intel import get_exchange_intel as _get_ei8
+                _ei8 = _get_ei8(sym)
+                _dv8 = _ei8.get("deribit", {}); _pc8 = _ei8.get("pcr", {})
+                _cr8 = _ei8.get("cross_oi", {}); _sc8 = _ei8.get("score", 0)
+                _sg8 = " | ".join(_ei8.get("signals", [])[:5])
+                print(f"  [七维底层] {_ei8.get('overall','')} score={_sc8} | {_sg8}")
+                if _dv8 and not _dv8.get("error"):
+                    print(f"  Deribit Skew={_dv8.get('skew',0):+.1f}% → {_dv8.get('desc','')}")
+                if _pc8 and not _pc8.get("error"):
+                    print(f"  Binance PCR={_pc8.get('pcr',0):.2f} → {_pc8.get('desc','')}")
+                _dv_b8 = _dv8.get("bias","NONE") if _dv8 else "NONE"
+                _pc_b8 = _pc8.get("bias","NONE") if _pc8 else "NONE"
+                if _dv_b8 != "NONE" and _pc_b8 != "NONE":
+                    if _dv_b8 == _pc_b8:
+                        print(f"  ⭐ 双市场期权共振→{_dv_b8} 高确定性信号")
+                    else:
+                        print(f"  ⚠️ 期权市场分歧 Deribit={_dv_b8}≠Binance={_pc_b8} → 降低仓位/等待")
+                if _cr8 and not _cr8.get("error"):
+                    print(f"  {_cr8.get('desc','')}")
+            except Exception as _e_ei8:
+                pass  # 七维失败不阻断
             _hurst=float(_s16.get('hurst',0)); _kap=float(_s16.get('kappa',0)); _iv=float(_s16.get('iv_pct',0))
             _harv_lo=float(_s16.get('harv_lo',0)); _harv_hi=float(_s16.get('harv_hi',0))
             _atr1h=float(_s16.get('atr_1h',0) or 0); _atr4h=float(_s16.get('atr_4h',0) or 0)
