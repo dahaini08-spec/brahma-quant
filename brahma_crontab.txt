@@ -488,3 +488,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [顶层全局系统化 2026-12-25 苏摩111] 5min轻量刷新 解决延迟瓶颈
 # 只刷price/taker/oi/premium 不跑全量分析 超轻量0.3s
 */5 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_fast.lock timeout 15 python3 scripts/brahma_fast_refresh.py >> logs/fast_refresh.log 2>&1
+
+# [P0根治 2026-12-25 苏摩111] 价格穿越EQL/OB/GEX时立即推送预警
+# 单次检测模式: 每2min运行，检测BTC/ETH价格是否穿越关键价位
+*/2 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_ws.lock timeout 20 python3 scripts/ws_trigger.py --mode once >> logs/ws_trigger.log 2>&1
