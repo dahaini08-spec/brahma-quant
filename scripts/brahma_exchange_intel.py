@@ -174,6 +174,139 @@ def get_exchange_intel(sym: str) -> dict:
     }
 
 
+# ── 4. 期权PCR（Binance eAPI）→ 机构方向 ─────────────────────────────────
+
+def get_options_pcr(sym: str = "BTC") -> dict:
+    """
+    期权Put/Call Ratio = 机构对冲方向的直接观测
+    PCR>1.2 = 机构买PUT = 预期下跌 = 看空
+    PCR<0.8 = 机构买CALL = 预期上涨 = 看多
+    """
+    r = _fetch(f"https://eapi.binance.com/eapi/v1/ticker?underlying={sym}USDT")
+    if not r or not isinstance(r, list):
+        return {"error": "期权API不可用"}
+    calls = [x for x in r if str(x.get("symbol","")).endswith("-C")]
+    puts  = [x for x in r if str(x.get("symbol","")).endswith("-P")]
+    c_vol = sum(float(x.get("volume",0) or 0) for x in calls)
+    p_vol = sum(float(x.get("volume",0) or 0) for x in puts)
+    pcr   = p_vol / c_vol if c_vol > 0 else 0
+    if pcr > 1.2:   signal="BEARISH"; bias="SHORT"; desc=f"PCR={pcr:.2f}>1.2 机构买PUT=预期下跌🔴"
+    elif pcr < 0.8: signal="BULLISH"; bias="LONG";  desc=f"PCR={pcr:.2f}<0.8 机构买CALL=预期上涨🟢"
+    else:           signal="NEUTRAL"; bias="NONE";  desc=f"PCR={pcr:.2f} 中性区间(0.8~1.2)"
+    return {"sym":sym.upper(),"pcr":round(pcr,3),"call_vol":round(c_vol,1),
+            "put_vol":round(p_vol,1),"signal":signal,"bias":bias,"desc":desc,"ts":time.time()}
+
+
+# ── 5. 跨所OI（Binance vs Bybit）→ 大户资金流 ──────────────────────────────
+
+def get_cross_exchange_oi(sym: str) -> dict:
+    """
+    Binance OI增 + Bybit OI减 = 大户在Binance建仓做多
+    Binance OI减 + Bybit OI增 = 大户在Bybit建仓做空
+    双所同向 = 趋势信号最强
+    """
+    ticker = sym.upper() + "USDT"
+    bn_hist = _fetch(f"https://fapi.binance.com/futures/data/openInterestHist?symbol={ticker}&period=1h&limit=4")
+    by_hist = _fetch(f"https://api.bybit.com/v5/market/open-interest?category=linear&symbol={ticker}&intervalTime=1h&limit=4")
+    if not bn_hist or not isinstance(bn_hist,list):
+        return {"error":"Binance OI不可用"}
+    bn_ois=[float(x.get("sumOpenInterest",0)) for x in bn_hist]
+    by_ois=[]
+    if isinstance(by_hist,dict):
+        by_list=by_hist.get("result",{}).get("list",[])
+        by_ois=[float(x.get("openInterest",0)) for x in by_list]
+    if not bn_ois: return {"error":"数据不足"}
+    bn_chg=(bn_ois[-1]-bn_ois[0])/bn_ois[0]*100 if bn_ois[0]>0 else 0
+    by_chg=(by_ois[-1]-by_ois[0])/by_ois[0]*100 if by_ois and by_ois[0]>0 else 0
+    if bn_chg>0.1 and by_chg<-0.05:
+        signal="BN_INFLOW"; bias="LONG"
+        desc=f"资金Bybit→Binance BN{bn_chg:+.2f}% BY{by_chg:+.2f}% = 大户在Binance做多🟢"
+    elif bn_chg<-0.1 and by_chg>0.05:
+        signal="BY_INFLOW"; bias="SHORT"
+        desc=f"资金Binance→Bybit BN{bn_chg:+.2f}% BY{by_chg:+.2f}% = 大户在Bybit做空🔴"
+    elif bn_chg>0.1 and by_chg>0.05:
+        signal="BOTH_BUILD"; bias="LONG"
+        desc=f"双所建仓 BN{bn_chg:+.2f}% BY{by_chg:+.2f}% = 趋势信号最强✅"
+    elif bn_chg<-0.1 and by_chg<-0.05:
+        signal="BOTH_UNWIND"; bias="SHORT"
+        desc=f"双所平仓 BN{bn_chg:+.2f}% BY{by_chg:+.2f}% = 趋势结束⚠️"
+    else:
+        signal="NEUTRAL"; bias="NONE"
+        desc=f"BN{bn_chg:+.2f}% BY{by_chg:+.2f}% 中性"
+    return {"sym":sym.upper(),"bn_oi":round(bn_ois[-1]/1e4,3),"by_oi":round(by_ois[-1]/1e4,3) if by_ois else 0,
+            "bn_chg_pct":round(bn_chg,3),"by_chg_pct":round(by_chg,3),
+            "signal":signal,"bias":bias,"desc":desc,"ts":time.time()}
+
+
+# ── 6. Mark价格Premium趋势 → FR方向预警 ─────────────────────────────────────
+
+def get_premium_trend(sym: str, hours: int = 12) -> dict:
+    """
+    Mark-Spot Premium持续趋势 比单次读取FR更早的信号
+    Premium持续下降 → 下次FR=负 → 空头付费 → 比FR结算早3~5H
+    """
+    ticker = sym.upper() + "USDT"
+    mk = _fetch(f"https://fapi.binance.com/fapi/v1/markPriceKlines?symbol={ticker}&interval=1h&limit={hours}")
+    sk = _fetch(f"https://fapi.binance.com/fapi/v1/klines?symbol={ticker}&interval=1h&limit={hours}")
+    if not mk or not sk or not isinstance(mk,list) or not isinstance(sk,list):
+        return {"error":"K线API不可用"}
+    mk_c=[float(k[4]) for k in mk]; sk_c=[float(k[4]) for k in sk]
+    prems=[(m-s)/s*100 for m,s in zip(mk_c,sk_c)]
+    n=len(prems); mid=n//2
+    early=sum(prems[:mid])/mid if mid>0 else 0
+    late=sum(prems[mid:])/mid if mid>0 else 0
+    trend=late-early
+    avg=sum(prems)/len(prems) if prems else 0
+    if trend<-0.002: signal="FALLING"; bias="LONG"; desc=f"Premium持续下降{trend:+.4f}% → FR预降 → 空头付费托底✅"
+    elif trend>0.002: signal="RISING"; bias="SHORT"; desc=f"Premium持续上升{trend:+.4f}% → FR预升 → 多头付费压制⚠️"
+    else: signal="FLAT"; bias="NONE"; desc=f"Premium平稳(avg={avg:+.4f}%)"
+    return {"sym":sym.upper(),"trend_12h":round(trend,5),"avg_pct":round(avg,4),
+            "recent_6h":prems[-6:],"signal":signal,"bias":bias,"desc":desc,"ts":time.time()}
+
+
+# ── 升级 get_exchange_intel 接入新三维度 ─────────────────────────────────────
+
+_get_exchange_intel_v1 = get_exchange_intel
+
+def get_exchange_intel(sym: str) -> dict:
+    """综合交易所底层六大信号（v2 2026-12-25 苏摩111）"""
+    fr_sig   = get_premium_fr_signal(sym)
+    liq_sig  = get_large_trade_liquidation(sym)
+    pcr_sig  = get_options_pcr(sym)
+    cross_sig= get_cross_exchange_oi(sym)
+    prem_sig = get_premium_trend(sym)
+
+    score=0; signals=[]
+    # FR信号
+    if fr_sig.get("bias")=="LONG":  score+=1; signals.append("FR托底✅")
+    if fr_sig.get("bias")=="SHORT": score-=1; signals.append("FR压制⚠️")
+    if fr_sig.get("urgency")=="HIGH" and fr_sig.get("bias")!="NONE":
+        score+=(1 if fr_sig["bias"]=="LONG" else -1); signals.append("FR结算临近🔥")
+    # 强平信号
+    if liq_sig.get("bias")=="LONG":  score+=2; signals.append("空头强平🟢")
+    if liq_sig.get("bias")=="SHORT": score-=2; signals.append("多头强平🔴")
+    # PCR期权信号
+    if pcr_sig.get("bias")=="LONG":  score+=2; signals.append(f"PCR={pcr_sig.get('pcr',0):.2f}看多🟢")
+    if pcr_sig.get("bias")=="SHORT": score-=2; signals.append(f"PCR={pcr_sig.get('pcr',0):.2f}看空🔴")
+    # 跨所OI
+    if cross_sig.get("bias")=="LONG":  score+=2; signals.append("跨所资金流多🟢")
+    if cross_sig.get("bias")=="SHORT": score-=2; signals.append("跨所资金流空🔴")
+    if cross_sig.get("signal")=="BOTH_BUILD": score+=1; signals.append("双所建仓最强✅")
+    # Premium趋势
+    if prem_sig.get("bias")=="LONG":  score+=1; signals.append("Premium趋势托底✅")
+    if prem_sig.get("bias")=="SHORT": score-=1; signals.append("Premium趋势压制⚠️")
+
+    if score>=4:   overall="STRONG_LONG"
+    elif score>=2: overall="MILD_LONG"
+    elif score<=-4: overall="STRONG_SHORT"
+    elif score<=-2: overall="MILD_SHORT"
+    else:           overall="NEUTRAL"
+
+    return {"sym":sym.upper(),"fr":fr_sig,"liquidation":liq_sig,"pcr":pcr_sig,
+            "cross_oi":cross_sig,"premium_trend":prem_sig,
+            "score":score,"overall":overall,"signals":signals,"ts":time.time()}
+
+
 if __name__ == "__main__":
     for sym in ["BTC", "ETH"]:
         result = get_exchange_intel(sym)
