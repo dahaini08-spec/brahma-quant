@@ -136,6 +136,23 @@ def check_signals(state: dict) -> dict:
                         state[_push_key_ev] = now
             state[_ev_key] = _ev_pc  # 记录当前EV供下次比较
             
+            # [P0 price_alert推送 2026-12-25 苏摩111]
+            # fast_refresh检测到价格穿越EQL/OB/ZF时写price_alert
+            # 这里读取并推送给苏摩（5min内的alert才推）
+            _alert_pc = str(_s_pc.get('price_alert','') or '')
+            _alert_ts_pc = float(_s_pc.get('price_alert_ts',0) or 0)
+            if _alert_pc and (now - _alert_ts_pc) < 300:  # 5min内的alert
+                _push_key_alert = f'last_alert_push_{sym_pc}'
+                if now - state.get(_push_key_alert, 0) > 300:  # 5min不重复
+                    _msg_alert = (
+                        f"⚡ 梵天穿越预警 | {sym_pc} ${_px_pc:{fmt_pc}}\n"
+                        f"{'|'.join(_alert_pc.split('|')[:2])}\n"
+                        f"= 关键价位被触及，确认后入场\n"
+                        f"🌿 姓赵不宣 | 不是建议"
+                    )
+                    if _push(_msg_alert, priority='P0', sym=sym_pc):
+                        state[_push_key_alert] = now
+            
             # 补丁A: 价格突破旧entry区间时预警
             _gap_pc = abs(_px_pc - _ehi_pc) / _px_pc * 100 if _ehi_pc > 0 else 99
             _price_move_key = f'last_price_base_{sym_pc}'
