@@ -132,7 +132,10 @@ def _trigger_list(sym: str, s: dict, state: str) -> list:
         eql_dist = (px - eql) / px * 100
         if 0 < eql_dist < 6:  # EQL在下方6%内才列出
             sl_a = round(eql - atr * 2.5, 1)
-            rr_a = round(abs(tp1 - eql) / abs(eql - sl_a), 2) if tp1 > eql and abs(eql-sl_a) > 0 else 0
+            # [P1 RR重算 2026-12-25 苏摩111] 用SSOT实时TP，非旧值
+            _tp_ssot_a = float(s.get('tp1', 0) or tp1)
+            _tp_use_a = _tp_ssot_a if _tp_ssot_a > eql else tp1
+            rr_a = round(abs(_tp_use_a - eql) / abs(eql - sl_a), 2) if _tp_use_a > eql and abs(eql-sl_a) > 0 else 0
             triggers.append({
                 'priority': 'A',
                 'label': f'EQL${eql:{fmt}}被扫→LONG',
@@ -173,7 +176,9 @@ def _trigger_list(sym: str, s: dict, state: str) -> list:
                 'entry': f'${ob4h_lo:{fmt}}~${ob4h_hi:{fmt}}',
                 'sl': f'${ob4h_lo*0.985:{fmt}}',
                 'tp': f'${tp1:{fmt}}',
-                'rr': round(abs(tp1-ob4h_hi)/abs(ob4h_lo*0.985-ob4h_lo), 2) if abs(ob4h_lo*0.985-ob4h_lo) > 0 else 0,
+                # [P1 RR重算] SSOT TP计算真实RR
+                '_tp_c': float(ssot.get('tp1', tp1) or tp1),
+                'rr': round(abs(float(s.get('tp1',tp1) or tp1)-ob4h_lo)/abs(ob4h_lo-float(s.get('sl',sl_a) or sl_a)), 2) if abs(ob4h_lo-float(s.get('sl',sl_a) or sl_a))>0 else 0,
                 'confirm': 'Taker>1.0 + OI净增',
                 'dist_pct': ob_dist,
             })
