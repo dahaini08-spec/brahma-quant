@@ -1115,6 +1115,22 @@ def mode_full(results: list, NOW: str):
 
             # S9 FR/宏观
             print(f"\n▌ S9 FR/宏观资金成本")
+            # [交易所底层智能 2026-12-25 苏摩111] Premium→FR预测引擎
+            try:
+                import sys as _sys9; _sys9.path.insert(0, str(Path(__file__).parent))
+                from brahma_exchange_intel import get_exchange_intel as _get_ei
+                _ei = _get_ei(sym)
+                _fr_s = _ei.get('fr', {})
+                _liq_s = _ei.get('liquidation', {})
+                if _fr_s.get('bias') != 'NONE':
+                    print(f"  [FR预测] {_fr_s.get('desc','')}")
+                    print(f"  Premium={_fr_s.get('premium_pct',0):+.4f}% 现FR={_fr_s.get('fr_now_pct',0):.4f}% 预测={_fr_s.get('predicted_fr_pct',0):+.4f}% 距结算{_fr_s.get('mins_to_settlement',0):.0f}min")
+                if _liq_s.get('bias') not in ('NONE', None) and _liq_s.get('large_trades'):
+                    print(f"  [强平检测] {_liq_s.get('desc','')}")
+                if _ei.get('overall') not in ('NEUTRAL',None):
+                    print(f"  [交易所综合] {_ei.get('overall')} score={_ei.get('score',0)} 信号={'|'.join(_ei.get('signals',[]))}")
+            except Exception as _e_ei:
+                pass  # 交易所底层智能失败不阻断
             _fr=float(_s16.get('fr',0) or 0); _fr8h=float(_s16.get('fr_8h_avg',0)); _fr_tr=_s16.get('fr_trend','')
             print(f"  FR={_fr:.4%} FR8H={_fr8h*100:.4f}% {_fr_tr}{'🟢空头减仓' if _fr_tr=='FALLING' else '⚠️多头付费增加' if _fr_tr=='RISING' else ''}")
             print(f"  恐贪={_fear} {'极恐=历史底部机会' if _fear<=10 else ''}")
