@@ -316,6 +316,34 @@ def print_war_calendar(result: dict):
 
     print(f"\n  当前建议: {result['action']} → {result['action_reason']}")
 
+    # [双时框架 2026-12-25 苏摩111] 短期信号 vs 中期七维方向
+    try:
+        import sys as _sys_dtf; _sys_dtf.path.insert(0, str(Path(__file__).parent))
+        from brahma_vip_ssot import read_ssot as _rss_dtf
+        _s = _rss_dtf(sym)
+        _sig  = _s.get('signal_dir','?')
+        _ei   = int(_s.get('ei_score',0) or 0)
+        _ei_ov= _s.get('ei_overall','')
+        _dv   = float(_s.get('deribit_skew',0) or 0)
+        _elo  = float(_s.get('entry_lo',0) or 0)
+        _tp   = float(_s.get('tp1',0) or 0)
+        _rr   = float(_s.get('rr',0) or 0)
+        fmt   = ',.0f' if 'BTC' in sym.upper() else ',.2f'
+        print(f"\n  ══ 双时框架 ══")
+        if _ei >= 4 and _sig == 'SHORT':
+            print(f"  ⚡ 短空中多分歧:")
+            print(f"  短期(1~4H): SHORT 等${_elo:{fmt}}反弹触发 → TP=${_tp:{fmt}} RR={_rr:.1f}")
+            print(f"  中期(4H~1D): 七维{_ei_ov}(score={_ei}) Deribit={_dv:+.1f}%")
+            print(f"  → 先做短空(2%NAV) 获利后等触发C LONG")
+        elif _ei <= -4 and _sig == 'SHORT':
+            print(f"  ✅ 双向共振做空: 七维{_ei_ov}(score={_ei}) + SSOT SHORT → 满仓")
+        elif _ei >= 4 and _sig == 'LONG':
+            print(f"  ✅ 双向共振做多: 七维{_ei_ov}(score={_ei}) + SSOT LONG → 满仓")
+        else:
+            print(f"  ⚪ {_sig} 七维{_ei_ov}(score={_ei})")
+    except Exception:
+        pass
+
 
 if __name__ == '__main__':
     for sym in ['BTC', 'ETH']:
