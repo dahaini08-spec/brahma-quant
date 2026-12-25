@@ -382,22 +382,22 @@ def compute_signal(sym: str) -> dict:
         rr = round(_profit_s / _risk_s, 2) if _risk_s > 0 else 0
     else:
         rr = round(abs(tp1 - e_lo) / abs(e_lo - sl), 2) if abs(e_lo - sl) > 0 else 0
-        # [P0 Deribit分歧自动降仓 2026-12-25 苏摩111]
-        # ETH Deribit Skew>+5% 且 PCR<0.8 = 两个独立期权市场分歧 → kelly×0.5
-        try:
-            from brahma_vip_ssot import read_ssot as _rss_dv
-            _ssot_dv = _rss_dv(sym)
-            _dv_skew_dv = float(_ssot_dv.get('deribit_skew', 0) or 0)
-            _ei_sc_dv   = int(_ssot_dv.get('ei_score', 0) or 0)
-            # 分歧条件：Deribit看空但PCR看多（两市场反向）
-            if _dv_skew_dv > 5 and _ei_sc_dv > 0:
-                _dv_conflict = True
-            elif _dv_skew_dv < -5 and _ei_sc_dv < 0:
-                _dv_conflict = True
-            else:
-                _dv_conflict = False
-        except Exception:
+    # [Fix 2026-12-25] _dv_conflict全局初始化，SHORT/LONG均可访问
+    _dv_conflict = False
+    # [P0 Deribit分歧自动降仓 2026-12-25 苏摩111]
+    try:
+        from brahma_vip_ssot import read_ssot as _rss_dv
+        _ssot_dv = _rss_dv(sym)
+        _dv_skew_dv = float(_ssot_dv.get('deribit_skew', 0) or 0)
+        _ei_sc_dv   = int(_ssot_dv.get('ei_score', 0) or 0)
+        if _dv_skew_dv > 5 and _ei_sc_dv > 0:
+            _dv_conflict = True
+        elif _dv_skew_dv < -5 and _ei_sc_dv < 0:
+            _dv_conflict = True
+        else:
             _dv_conflict = False
+    except Exception:
+        _dv_conflict = False
     # [Fix-RR-Cap 2026-12-10 苏摩111] RR上限保护，超过3.0说明入场区或TP设置有问题
     if rr > 3.5:
         # 强制按RR=2.5反算TP
