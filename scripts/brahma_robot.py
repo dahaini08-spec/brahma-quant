@@ -101,6 +101,66 @@ def _extract_vip_from_full_report(sym: str, d: dict, live_px: float = 0.0) -> st
 # M1：S级信号自动推送VIP
 # ══════════════════════════════════════════════════════════════════════════════
 def check_signals(state: dict) -> dict:
+    # [补丁A+C 48H推送失效根治 2026-12-25 苏摩111]
+    # 补丁A: 价格突破entry区间时主动预警（原先EV负=完全静默）
+    # 补丁C: EV从正转负时推送状态变化
+    now = time.time()
+    for sym_pc in ['BTC', 'ETH']:
+        try:
+            from brahma_vip_ssot import read_ssot as _rss_pc
+            _s_pc = _rss_pc(sym_pc)
+            _px_pc  = float(_s_pc.get('price', 0) or 0)
+            _ev_pc  = float(_s_pc.get('ev_pct', 0) or 0)
+            _sig_pc = _s_pc.get('signal_dir', '')
+            _elo_pc = float(_s_pc.get('entry_lo', 0) or 0)
+            _ehi_pc = float(_s_pc.get('entry_hi', 0) or 0)
+            _tp_pc  = float(_s_pc.get('tp1', 0) or 0)
+            _sl_pc  = float(_s_pc.get('sl', 0) or 0)
+            _rr_pc  = float(_s_pc.get('rr', 0) or 0)
+            fmt_pc  = ',.0f' if 'BTC' in sym_pc else ',.2f'
+            
+            # 补丁C: EV转负预警（上次EV正，现在EV负）
+            _ev_key = f'last_ev_{sym_pc}'
+            _last_ev = float(state.get(_ev_key, 0) or 0)
+            if _last_ev > 0.1 and _ev_pc <= 0 and _px_pc > 0:
+                _msg_ev = (
+                    f"⚠️ 梵天行情预警 | {sym_pc} ${_px_pc:{fmt_pc}}\n"
+                    f"EV从+{_last_ev:.3f}%转负({_ev_pc:+.3f}%)\n"
+                    f"= 价格已过入场区，追涨性价比低\n"
+                    f"建议等回调: {sym_pc} ${_elo_pc:{fmt_pc}}~${_ehi_pc:{fmt_pc}}\n"
+                    f"🌿 姓赵不宣 | 不是建议"
+                )
+                _push_key_ev = f'last_ev_warn_{sym_pc}'
+                if now - state.get(_push_key_ev, 0) > 1800:  # 30min内不重复
+                    if _push(_msg_ev, priority='P1', sym=sym_pc):
+                        state[_push_key_ev] = now
+            state[_ev_key] = _ev_pc  # 记录当前EV供下次比较
+            
+            # 补丁A: 价格突破旧entry区间时预警
+            _gap_pc = abs(_px_pc - _ehi_pc) / _px_pc * 100 if _ehi_pc > 0 else 99
+            _price_move_key = f'last_price_base_{sym_pc}'
+            _last_px = float(state.get(_price_move_key, _px_pc) or _px_pc)
+            _move_pct = abs(_px_pc - _last_px) / _last_px * 100 if _last_px > 0 else 0
+            # 价格1H内移动>2%且已超出entry区间
+            if _move_pct > 2.0 and _gap_pc > 2.0 and _ev_pc <= 0:
+                _move_dir = "↑涨" if _px_pc > _last_px else "↓跌"
+                _msg_move = (
+                    f"🚨 梵天行情突破预警 | {sym_pc}\n"
+                    f"{sym_pc} ${_px_pc:{fmt_pc}} {_move_dir}{_move_pct:.1f}%\n"
+                    f"原entry区间${_elo_pc:{fmt_pc}}~${_ehi_pc:{fmt_pc}}已失效\n"
+                    f"系统正在重算新信号，请稍候\n"
+                    f"🌿 姓赵不宣 | 不是建议"
+                )
+                _push_key_move = f'last_move_warn_{sym_pc}'
+                if now - state.get(_push_key_move, 0) > 3600:  # 1H内不重复
+                    if _push(_msg_move, priority='P0', sym=sym_pc):
+                        state[_push_key_move] = now
+                        state[_price_move_key] = _px_pc  # 更新基准价
+            elif _move_pct < 0.5:  # 价格稳定时更新基准
+                state[_price_move_key] = _px_pc
+        except Exception:
+            pass
+
     # [改进3 七维主动推送 2026-12-25 苏摩111]
     # 当七维综合score≥6时主动预警，不等苏摩问
     now = time.time()
