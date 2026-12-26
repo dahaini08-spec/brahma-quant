@@ -2022,8 +2022,9 @@ def main():
         import subprocess as _sp_ma
         print(f"⚠️ 主链缓存过期({aa_age:.1f}h>{MAX_AGE_H}h) → 强制触发主链分析...")
         try:
+            # [刀3 内存优化 2026-12-26 苏摩111] 旧链brahma_manual_analysis → 主链state_refresh
             _sp_ma.run(
-                ['python3','scripts/brahma_manual_analysis.py','--symbols','BTC','ETH','--no-push'],
+                ['python3','scripts/brahma_state_refresh.py'],
                 cwd=str(Path(__file__).parent.parent),
                 timeout=180, capture_output=True
             )
