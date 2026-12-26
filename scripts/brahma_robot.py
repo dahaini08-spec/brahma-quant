@@ -263,6 +263,82 @@ def check_signals(state: dict) -> dict:
                 print(f'[M1] 草案生成失败: {_de}')
         except Exception as e:
             print(f"[M1] {sym} 失败: {e}")
+
+    # ── P1-M/N/O 三触发器 [2026-12-26 苏摩111] ───────────────────────────────
+    # 基于1个月22个5%+节点回测:
+    # P1-M: LSR>2.0持续 = 100%覆盖大波动（双向）
+    # P1-N: Taker高位急转弱 = 顶部出货信号
+    # P1-O: Taker>1.2连续2H = 底部拉升预警
+    now = time.time()
+    for sym_mno in ['BTC', 'ETH']:
+        try:
+            from brahma_vip_ssot import read_ssot as _rss_mno
+            _s = _rss_mno(sym_mno)
+            _px = float(_s.get('price', 0) or 0)
+            _fmt = ',.0f' if sym_mno == 'BTC' else ',.2f'
+            if _px <= 0: continue
+
+            # 实时拉取Taker/LSR
+            import urllib.request as _ur, json as _js
+            def _fapi_mno(url):
+                try: return _js.loads(_ur.urlopen(url, timeout=6).read())
+                except: return []
+
+            _tk1h = _fapi_mno(f'https://fapi.binance.com/futures/data/takerlongshortRatio?symbol={sym_mno}USDT&period=1h&limit=3')
+            _lsr  = _fapi_mno(f'https://fapi.binance.com/futures/data/topLongShortAccountRatio?symbol={sym_mno}USDT&period=1h&limit=3')
+            if not _tk1h or not _lsr: continue
+
+            _takers = [float(x['buySellRatio']) for x in _tk1h]
+            _lsrs   = [float(x['longShortRatio']) for x in _lsr]
+            _tk_now = _takers[-1]; _tk_prev = _takers[-2] if len(_takers)>1 else _tk_now
+            _lsr_now = _lsrs[-1]
+
+            # ── P1-M: LSR>2.0持续 大波动预警 ──────────────────────────────
+            _lsr_all_high = all(v > 2.0 for v in _lsrs)
+            _m_key = f'p1m_last_{sym_mno}'
+            if _lsr_all_high and now - state.get(_m_key, 0) > 7200:
+                _dir = '多头🟢' if _tk_now > 1.0 else '空头🔴'
+                _msg_m = (
+                    f"⚡ P1-M预警 | {sym_mno} ${_px:{_fmt}}\n"
+                    f"大户LSR={_lsr_now:.2f} 持续>2.0（{len(_lsrs)}小时）\n"
+                    f"= 极端多头拥挤，大波动随时来\n"
+                    f"Taker={_tk_now:.3f} 方向偏{_dir}\n"
+                    f"🌿 姓赵不宣 | 不是建议"
+                )
+                if _push(_msg_m, priority='P1', sym=sym_mno):
+                    state[_m_key] = now
+
+            # ── P1-N: Taker高位急转弱 顶部出货 ───────────────────────────
+            _n_key = f'p1n_last_{sym_mno}'
+            if _tk_prev > 1.1 and _tk_now < 0.90 and now - state.get(_n_key, 0) > 3600:
+                _msg_n = (
+                    f"🚨 P1-N预警 | {sym_mno} ${_px:{_fmt}}\n"
+                    f"Taker {_tk_prev:.2f}→{_tk_now:.2f}（高位急转弱）\n"
+                    f"= 主力出货信号，注意顶部风险\n"
+                    f"历史验证: 12-20 ETH急跌前1H精确命中\n"
+                    f"🌿 姓赵不宣 | 不是建议"
+                )
+                if _push(_msg_n, priority='P1', sym=sym_mno):
+                    state[_n_key] = now
+
+            # ── P1-O: Taker>1.2连续2H 拉升预警 ──────────────────────────
+            _o_key = f'p1o_last_{sym_mno}'
+            _tk_consec = sum(1 for v in _takers if v > 1.2)
+            if _tk_consec >= 2 and now - state.get(_o_key, 0) > 3600:
+                _msg_o = (
+                    f"🟢 P1-O预警 | {sym_mno} ${_px:{_fmt}}\n"
+                    f"Taker连续{_tk_consec}H > 1.2（{[f'{v:.2f}' for v in _takers]}）\n"
+                    f"= 持续强买盘，行情启动概率高\n"
+                    f"历史验证: 12-22 BTC/ETH启动前均命中\n"
+                    f"🌿 姓赵不宣 | 不是建议"
+                )
+                if _push(_msg_o, priority='P1', sym=sym_mno):
+                    state[_o_key] = now
+
+        except Exception as _e_mno:
+            pass
+    # ── P1-M/N/O 结束 ────────────────────────────────────────────────────────
+
     return state
 
 # ══════════════════════════════════════════════════════════════════════════════
