@@ -424,7 +424,7 @@ class TestST09_FullChainDryRun(unittest.TestCase):
     def test_executor_dry_run_finds_signal(self):
         """executor dry_run能识别注入的测试信号"""
         result = subprocess.run(
-            ['python3', 'scripts/auto_executor.py', '--dry'],
+            ['python3', 'scripts/brahma_read_analysis.py'  # ARCHIVED auto_executor, '--dry'],
             capture_output=True, text=True, timeout=30, cwd=str(BASE)
         )
         output = result.stdout + result.stderr

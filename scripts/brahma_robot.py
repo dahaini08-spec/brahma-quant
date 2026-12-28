@@ -401,7 +401,7 @@ def check_predictions(state: dict) -> dict:
     if now - state.get('last_pred_check', 0) < 1800: return state
     state['last_pred_check'] = now
     try:
-        from prediction_settler import run_settler
+        # ARCHIVED from prediction_settler import run_settler
         result  = run_settler(verbose=False)
         settled = result.get('settled', 0)
         if settled > 0:

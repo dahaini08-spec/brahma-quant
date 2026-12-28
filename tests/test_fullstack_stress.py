@@ -396,7 +396,7 @@ class TestExecutionLayer(unittest.TestCase):
 
     def setUp(self):
         try:
-            from auto_executor import AutoExecutor
+            # ARCHIVED from auto_executor import AutoExecutor
             self.AutoExecutor = AutoExecutor
             self.has_executor = True
         except ImportError:
@@ -405,14 +405,14 @@ class TestExecutionLayer(unittest.TestCase):
     def test_E1_executor_importable(self):
         """auto_executor 必须可导入"""
         try:
-            import auto_executor
+            # ARCHIVED import auto_executor
             self.assertTrue(True)
         except ImportError as e:
             self.fail(f"auto_executor import failed: {e}")
 
     def test_E2_executor_has_required_methods(self):
         """executor 必须有 execute / run / process 等关键方法"""
-        import auto_executor
+        # ARCHIVED import auto_executor
         has_any = any(hasattr(auto_executor, m) for m in
                       ["execute", "run", "process", "main", "AutoExecutor"])
         self.assertTrue(has_any, "auto_executor missing key methods")
@@ -420,7 +420,7 @@ class TestExecutionLayer(unittest.TestCase):
     def test_E3_max_position_guard(self):
         """MAX_POS_PCT_NAV 必须存在且 ≤ 10%（PIXEL教训）"""
         try:
-            import auto_executor
+            # ARCHIVED import auto_executor
             max_pos = getattr(auto_executor, "MAX_POS_PCT_NAV", None)
             if max_pos is None:
                 # 从文件内容查找

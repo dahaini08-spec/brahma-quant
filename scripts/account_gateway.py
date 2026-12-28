@@ -280,7 +280,7 @@ def execute_draft() -> dict:
     # ── 写入prediction_ledger ──
     try:
         sys.path.insert(0, str(BASE / 'scripts'))
-        from prediction_ledger import record_prediction
+        # ARCHIVED from prediction_ledger import record_prediction
         record_prediction(
             symbol=symbol,
             direction=direction,

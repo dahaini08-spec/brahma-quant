@@ -653,7 +653,7 @@ def main():
                 # [梵天2.0 T1 L0录制 2026-09-27 苏摩111] 决策快照落盘（零执行，纯数据）
                 # 接入位置: scripts/replay_ci.py record_decisions() / reports/brahma_2.0_design.md §6 P1
                 try:
-                    from replay_ci import record_decisions as _l0rec
+                    # ARCHIVED from replay_ci import record_decisions as _l0rec
                     _l0rec([(signal_in, decision)])
                 except Exception:
                     pass  # [WARN-suppressed: no var]
