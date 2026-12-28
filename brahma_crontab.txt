@@ -492,3 +492,14 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [P0根治 2026-12-25 苏摩111] 价格穿越EQL/OB/GEX时立即推送预警
 # 单次检测模式: 每2min运行，检测BTC/ETH价格是否穿越关键价位
 */2 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_ws.lock timeout 20 python3 scripts/ws_trigger.py --mode once >> logs/ws_trigger.log 2>&1
+
+# [整合P2 2026-12-28 苏摩111] 梵天团队总线刷新 - 20员工协作神经网络
+# 每5min聚合所有员工状态到team_bus.json
+*/5 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_bus.lock timeout 30 python3 scripts/brahma_team_bus.py >> logs/team_bus.log 2>&1
+
+# [整合P3 2026-12-28 苏摩111] 记忆整理员 - 每天04:00UTC自动生成日报索引
+0 4 * * * cd /root/.openclaw/workspace/trading-system && timeout 60 python3 scripts/brahma_memory_curator.py >> logs/memory_curator.log 2>&1
+
+# [新员工#21 2026-12-28 苏摩111] 系统稳定工程师 SRE Agent
+# 每5min检查内存/sc/gateway/OOM，自动预警+复活
+*/5 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_sre.lock timeout 30 python3 scripts/brahma_sre_agent.py >> logs/sre_agent.log 2>&1

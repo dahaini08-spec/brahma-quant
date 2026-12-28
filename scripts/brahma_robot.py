@@ -339,6 +339,58 @@ def check_signals(state: dict) -> dict:
             pass
     # ── P1-M/N/O 结束 ────────────────────────────────────────────────────────
 
+    # ── P1-P: 信号失效催办 [整合P1 2026-12-28 苏摩111] ───────────────────────
+    # #8成单教练: signal age>4H + gap>3% → 推送「信号未触发建议重算」
+    # 根因: 信号静默过期4H+，苏摩不知道，错失重算窗口
+    try:
+        import json as _jp
+        _st_path = BASE / 'data' / 'signal_tracker.json'
+        if _st_path.exists():
+            _tracker = json.load(open(_st_path))
+            for _sym_p in ['BTC', 'ETH']:
+                _sig_p = _tracker.get(_sym_p, {})
+                if not _sig_p: continue
+                _ts_p = float(_sig_p.get('ts', 0) or 0)
+                _age_h = (now - _ts_p) / 3600
+                _entry_hi_p = float(_sig_p.get('entry_hi', 0) or 0)
+                _sig_dir_p = _sig_p.get('signal_dir', '')
+                if _age_h < 4 or _entry_hi_p <= 0: continue
+
+                # 拉实时价格
+                import urllib.request as _ur_p
+                _px_p = float(json.loads(_ur_p.urlopen(
+                    f'https://fapi.binance.com/fapi/v1/ticker/price?symbol={_sym_p}USDT',
+                    timeout=5).read()).get('price', 0))
+                if _px_p <= 0: continue
+
+                _fmt_p = ',.0f' if _sym_p == 'BTC' else ',.2f'
+                # gap = 现价距entry_hi的距离
+                if _sig_dir_p == 'LONG':
+                    _gap_p = (_px_p - _entry_hi_p) / _px_p  # 正=现价高于挂单区
+                else:
+                    _gap_p = (_entry_hi_p - _px_p) / _px_p  # 正=现价低于挂单区（SHORT等反弹）
+
+                _p_key = f'p1p_stalert_{_sym_p}'
+                _last_p = float(state.get(_p_key, 0) or 0)
+                if now - _last_p < 14400: continue  # 4H冷却
+
+                if abs(_gap_p) > 0.03:  # gap>3% = 信号已漂移
+                    _health = '🔴已漂移' if abs(_gap_p) > 0.05 else '⚠️偏远'
+                    _msg_p = (
+                        f"⏰ P1-P 信号失效催办 | {_sym_p}\n"
+                        f"信号方向: {_sig_dir_p} entry ${_entry_hi_p:{_fmt_p}}\n"
+                        f"已等待: {_age_h:.1f}H | 价格漂移: {abs(_gap_p)*100:.1f}% {_health}\n"
+                        f"当前价: ${_px_p:{_fmt_p}}\n"
+                        f"= 信号已过期，建议重算新entry\n"
+                        f"🌿 姓赵不宣 | 不是建议"
+                    )
+                    if _push(_msg_p, priority='P2', sym=_sym_p):
+                        state[_p_key] = now
+                        _log(f'[P1-P] {_sym_p} 信号失效催办推送✅ age={_age_h:.1f}H gap={abs(_gap_p)*100:.1f}%')
+    except Exception as _e_p:
+        pass
+    # ── P1-P 结束 ─────────────────────────────────────────────────────────────
+
     return state
 
 # ══════════════════════════════════════════════════════════════════════════════

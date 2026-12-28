@@ -128,6 +128,32 @@ def load_watchlist() -> dict:
                     'priority': 'P1'
                 }
 
+            # [缺口A修复 2026-12-28 苏摩111] 高点回撤2%预警 + 低点反弹2%预警
+            # 根因: $50,469→$49,459(-2%)无任何预警触发
+            try:
+                import urllib.request as _ur2, json as _js2
+                _kl = _js2.loads(_ur2.urlopen(
+                    f'https://fapi.binance.com/fapi/v1/klines?symbol={sym}USDT&interval=1h&limit=24',
+                    timeout=5).read())
+                _h24 = max(float(k[2]) for k in _kl)  # 24H最高价
+                _l24 = min(float(k[3]) for k in _kl)  # 24H最低价
+                _peak_thresh = _h24 * 0.98  # 高点回撤2%触发线
+                _bottom_thresh = _l24 * 1.02  # 低点反弹2%触发线
+                if _peak_thresh > px * 0.95:  # 合理范围内才加
+                    levels['PEAK_PULLBACK'] = {
+                        'price': _peak_thresh, 'dir': 'down',
+                        'label': f'⚠️从24H高点${_h24:{fmt}}回撤2% 顶部出货预警',
+                        'priority': 'P0'
+                    }
+                if _bottom_thresh < px * 1.05:  # 合理范围内才加
+                    levels['BOTTOM_BOUNCE'] = {
+                        'price': _bottom_thresh, 'dir': 'up',
+                        'label': f'✅从24H低点${_l24:{fmt}}反弹2% 底部确认预警',
+                        'priority': 'P1'
+                    }
+            except Exception as _ep:
+                pass  # 拉取失败不影响主流程
+
             watchlist[sym] = {
                 'levels': levels,
                 'last_px': px,
@@ -176,16 +202,89 @@ def check_cross(sym: str, prev_px: float, curr_px: float,
     return alerts
 
 
+def _check_breakout_short(sym: str, curr_px: float) -> dict:
+    """[四重确认破位追空 2026-12-28 苏摩111]
+    触发条件（ALL满足）:
+      1. PEAK_PULLBACK已触发（高点-2%）
+      2. GEX已转负Gamma（做市商助跌）
+      3. Taker<0.85（主动卖盘确认）
+      4. 体制=BEAR_TREND或BEAR_EARLY
+    """
+    try:
+        import sys as _sys2; _sys2.path.insert(0, str(BASE / 'scripts'))
+        from brahma_vip_ssot import read_ssot as _rss_bs
+        import urllib.request as _ur_bs, json as _js_bs
+        s = _rss_bs(sym)
+        regime = s.get('regime', '')
+        zf = float(s.get('zero_flip', 0) or 0)
+        fmt = ',.0f' if sym == 'BTC' else ',.2f'
+
+        # 条件4: 体制检查
+        if regime not in ('BEAR_TREND', 'BEAR_EARLY', 'BEAR_RECOVERY'):
+            return {'ok': False, 'reason': f'体制={regime}不满足'}
+
+        # 条件2: GEX转负Gamma（现价 < ZF）
+        if zf > 0 and curr_px >= zf * 1.005:
+            return {'ok': False, 'reason': f'GEX未转负(px${curr_px:{fmt}}>ZF${zf:{fmt}})'}
+
+        # 条件3: Taker<0.85
+        _tk = _js_bs.loads(_ur_bs.urlopen(
+            f'https://fapi.binance.com/futures/data/takerlongshortRatio'
+            f'?symbol={sym}USDT&period=1h&limit=2', timeout=5).read())
+        taker_now = float(_tk[-1]['buySellRatio']) if _tk else 1.0
+        if taker_now >= 0.85:
+            return {'ok': False, 'reason': f'Taker={taker_now:.3f}≥0.85未满足'}
+
+        # 四重全满足 → 计算追空entry
+        import urllib.request as _ur3, json as _js3
+        _atr_r = _js3.loads(_ur3.urlopen(
+            f'https://fapi.binance.com/fapi/v1/klines?symbol={sym}USDT&interval=1h&limit=14',
+            timeout=5).read())
+        atr = sum(abs(float(k[2])-float(k[3])) for k in _atr_r) / len(_atr_r) if _atr_r else curr_px*0.01
+        entry_lo = curr_px
+        entry_hi = round(curr_px * 1.015, 1 if sym=='ETH' else 0)  # 当前价+1.5%小反弹等待
+        sl = round(entry_hi + max(1.5 * atr, entry_hi * 0.02), 1 if sym=='ETH' else 0)
+        tp = round(curr_px * 0.955, 1 if sym=='ETH' else 0)  # -4.5% 目标
+        rr = round((entry_hi - tp) / (sl - entry_hi), 2) if sl > entry_hi else 0
+
+        return {
+            'ok': True,
+            'regime': regime, 'taker': taker_now, 'zf': zf, 'atr': atr,
+            'entry_lo': entry_lo, 'entry_hi': entry_hi, 'sl': sl, 'tp': tp, 'rr': rr
+        }
+    except Exception as _e_bs:
+        return {'ok': False, 'reason': f'检查失败:{_e_bs}'}
+
+
 def push_alert(alert: dict, state: dict):
     """推送穿越预警"""
     sym = alert['sym']; px = alert['price']
     fmt = ',.0f' if sym == 'BTC' else ',.2f'
     icon = '🚨' if alert['priority'] == 'P0' else '⚡'
+
+    # [四重确认破位追空 2026-12-28 苏摩111]
+    # PEAK_PULLBACK触发时额外检查四重条件，满足则附加追空策略
+    extra_short = ''
+    if alert.get('key') == 'PEAK_PULLBACK':
+        bs = _check_breakout_short(sym, px)
+        if bs.get('ok'):
+            efmt = ',.0f' if sym=='BTC' else ',.2f'
+            extra_short = (
+                f"\n\n🔴 四重确认追空触发:"
+                f"\n  体制={bs['regime']} GEX负Gamma ZF${bs['zf']:{efmt}} Taker={bs['taker']:.3f}"
+                f"\n  entry ${bs['entry_lo']:{efmt}}~${bs['entry_hi']:{efmt}}"
+                f"\n  SL ${bs['sl']:{efmt}} TP ${bs['tp']:{efmt}} RR={bs['rr']}"
+                f"\n  = 等价格小反弹到entry_hi后入场"
+            )
+        else:
+            extra_short = f"\n⚠️ 追空条件未全满足: {bs.get('reason','')}"
+
     msg = (
         f"{icon} 梵天穿越预警 | {sym} ${px:{fmt}}\n"
         f"{alert['label']}\n"
         f"= 关键价位被触及，确认后考虑入场\n"
-        f"确认条件: 15M阳包 + Taker反弹>1.1\n"
+        f"确认条件: 15M阳包 + Taker反弹>1.1"
+        f"{extra_short}\n"
         f"🌿 姓赵不宣 | 不是建议"
     )
     ok = _push(msg)

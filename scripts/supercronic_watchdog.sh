@@ -23,6 +23,11 @@ if ! $SC_ALIVE; then
         if readlink "/proc/$pid/exe" 2>/dev/null | grep -q "supercronic"; then
             echo $pid > "$PIDFILE"
             echo "[watchdog] 拉起成功 PID=$pid"
+            # [缺口B修复 2026-12-28 苏摩111] 复活supercronic后自动重置event-runner error
+            sleep 3
+            openclaw cron enable aa095d56-05db-41ae-94b3-9d74ab500895 >> "$LOG" 2>&1 || true
+            openclaw cron enable 03ecc87e-c613-466c-9043-6df27ed781b8 >> "$LOG" 2>&1 || true
+            echo "[watchdog] brahma-event/whale-runner error已重置" >> "$LOG"
             exit 0
         fi
     done
@@ -38,3 +43,5 @@ else
     done
     echo "HEARTBEAT_OK"
 fi
+
+
