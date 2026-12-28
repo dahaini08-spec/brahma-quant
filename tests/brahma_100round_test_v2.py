@@ -196,7 +196,7 @@ def check_l5_analysis_chain():
         'brahma_brain/brahma_full_report.py',
         'brahma_brain/brahma_core.py',
         'scripts/step11_mandatory_judge.py',
-        'scripts/brahma_manual_analysis.py',
+        'scripts/brahma_read_analysis.py',
     ]
     errors = []
     for mod_path in key_modules:
@@ -385,11 +385,11 @@ def run_l5_full_once():
     print("L5 完整分析链 (单次运行)")
     print("="*60)
     
-    script = BASE / 'scripts' / 'brahma_manual_analysis.py'
+    script = BASE / 'scripts' / 'brahma_read_analysis.py'
     env = os.environ.copy()
     env['PYTHONPATH'] = str(BASE)
     
-    print("Running brahma_manual_analysis.py --symbols BTC ETH...")
+    print("Running brahma_read_analysis.py --symbols BTC ETH...")
     t0 = time.time()
     r = subprocess.run(
         [sys.executable, str(script), '--symbols', 'BTC', 'ETH'],

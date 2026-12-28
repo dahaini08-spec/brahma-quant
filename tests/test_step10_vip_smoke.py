@@ -58,9 +58,9 @@ def _mock_tb(): return {'direction': 'SHORT', 'action': 'WAIT', 'entry_lo': 8550
 def test_step10_vip_no_crash(regime, signal_dir):
     """step10_vip在各体制下不崩溃"""
     try:
-        from brahma_manual_analysis import step10_vip
+        from brahma_read_analysis import step10_vip
     except ImportError:
-        pytest.skip('brahma_manual_analysis import需要完整环境')
+        pytest.skip('brahma_read_analysis import需要完整环境')
 
     d = _mock_d(regime=regime, signal_dir=signal_dir)
     try:
@@ -80,7 +80,7 @@ def test_step10_vip_no_crash(regime, signal_dir):
 def test_step10_vip_wait_contains_label():
     """WAIT状态VIP卡片必须含Step11裁决标签"""
     try:
-        from brahma_manual_analysis import step10_vip
+        from brahma_read_analysis import step10_vip
     except ImportError:
         pytest.skip('需要完整环境')
 
@@ -98,7 +98,7 @@ def test_step10_vip_wait_contains_label():
 def test_step10_vip_l1_gate_dead_combo():
     """L1门控：BEAR_TREND+LONG必须返回等待卡片"""
     try:
-        from brahma_manual_analysis import step10_vip
+        from brahma_read_analysis import step10_vip
     except ImportError:
         pytest.skip('需要完整环境')
 

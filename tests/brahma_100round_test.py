@@ -486,7 +486,7 @@ def phase3_bug_fixes():
                 placeholder = {
                     "timestamp": time.time(),
                     "symbols": {},
-                    "note": "placeholder - run brahma_manual_analysis.py to populate"
+                    "note": "placeholder - run brahma_read_analysis.py to populate"
                 }
                 latest.write_text(json.dumps(placeholder, indent=2))
                 log(f"   ✅ Fixed: Created placeholder auto_analysis_latest.json")
@@ -608,15 +608,15 @@ def run_l5_full_once():
     log("L5: 完整分析链单次运行测试")
     log("="*60)
     
-    script = BASE / 'scripts' / 'brahma_manual_analysis.py'
+    script = BASE / 'scripts' / 'brahma_read_analysis.py'
     if not script.exists():
-        log("❌ brahma_manual_analysis.py not found")
+        log("❌ brahma_read_analysis.py not found")
         return False
     
     env = os.environ.copy()
     env['PYTHONPATH'] = str(BASE)
     
-    log("Running: brahma_manual_analysis.py --symbols BTC ETH (timeout 90s)...")
+    log("Running: brahma_read_analysis.py --symbols BTC ETH (timeout 90s)...")
     start = time.time()
     result = subprocess.run(
         [sys.executable, str(script), '--symbols', 'BTC', 'ETH'],
@@ -660,7 +660,7 @@ def main():
         results["bugs_found"].append({
             "id": "L5_full_run",
             "round": 0,
-            "detail": "brahma_manual_analysis.py failed"
+            "detail": "brahma_read_analysis.py failed"
         })
     
     # Phase 2: 100 rounds
