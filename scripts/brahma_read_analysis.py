@@ -977,6 +977,21 @@ def mode_full(results: list, NOW: str):
 
             # S7 FVG/OB/EQL结构锚点 全周期全方位
             print(f"\n▌ S7 FVG/OB/EQL全周期结构锚点")
+            # [订单簿深度展示 2026-12-28 苏摩111] ob_inject注入的实时深度格局
+            try:
+                _ob_ratio = float(_s25.get('ob_bid_ask_ratio', 0) or 0)
+                _ob_imb   = _s25.get('ob_imbalance', '')
+                _ob_b1    = float(_s25.get('ob_bid_depth_1pct', 0) or 0)
+                _ob_a1    = float(_s25.get('ob_ask_depth_1pct', 0) or 0)
+                _ob_bwall = _s25.get('ob_bid_walls', '')
+                _ob_awall = _s25.get('ob_ask_walls', '')
+                if _ob_imb:
+                    _imb_icon = '🟢' if _ob_imb=='BUY_HEAVY' else '🔴' if _ob_imb=='SELL_HEAVY' else '⚪'
+                    print(f"  【实时订单簿深度 ±1%】")
+                    print(f"  买盘${_ob_b1:.2f}M vs 卖盘${_ob_a1:.2f}M 比={_ob_ratio:.3f} {_imb_icon}{_ob_imb}")
+                    if _ob_bwall and _ob_bwall != '[]': print(f"  买盘墙: {_ob_bwall}")
+                    if _ob_awall and _ob_awall != '[]': print(f"  卖盘墙: {_ob_awall}")
+            except Exception: pass
             # ── P3-A S7b smc_engine接入 [2026-12-21 苏摩111] ──────────
             try:
                 import sys as _sys7b, os as _os7b

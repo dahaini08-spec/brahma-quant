@@ -2162,6 +2162,42 @@ def main():
     except Exception as _eqle:
         print(f'[state_refresh] eql inject err: {_eqle}')
 
+    # [订单簿深度注入 2026-12-28 苏摩111] 实时买卖挂单墙+深度格局
+    try:
+        import urllib.request as _urob2, json as _job2, time as _tob2
+        _base_ob2 = Path(__file__).parent.parent
+        for _sym_ob2 in ['BTC','ETH']:
+            _url_ob = f'https://fapi.binance.com/fapi/v1/depth?symbol={_sym_ob2}USDT&limit=100'
+            _r_ob = _job2.loads(_urob2.urlopen(_url_ob,timeout=6).read())
+            _bids_ob = [(float(p),float(q)) for p,q in _r_ob['bids']]
+            _asks_ob = [(float(p),float(q)) for p,q in _r_ob['asks']]
+            if not _bids_ob or not _asks_ob: continue
+            _px_ob = _bids_ob[0][0]
+            def _dep(ords,pct,px=_px_ob): return sum(p*q for p,q in ords if abs(p-px)/px<=pct)
+            _b1=_dep(_bids_ob,0.01); _a1=_dep(_asks_ob,0.01)
+            _b2=_dep(_bids_ob,0.02); _a2=_dep(_asks_ob,0.02)
+            _ratio=round(_b1/_a1,3) if _a1>0 else 1.0
+            _mb=max(_bids_ob,key=lambda x:x[1]); _ma=max(_asks_ob,key=lambda x:x[1])
+            _bwalls=[(round(p),round(q,1)) for p,q in _bids_ob if q>50 or p*q>2e6][:3]
+            _awalls=[(round(p),round(q,1)) for p,q in _asks_ob if q>50 or p*q>2e6][:3]
+            _imb='BUY_HEAVY' if _b1>_a1*1.3 else 'SELL_HEAVY' if _a1>_b1*1.3 else 'BALANCED'
+            _ob_data2={
+                'ob_bid_depth_1pct':round(_b1/1e6,2),'ob_ask_depth_1pct':round(_a1/1e6,2),
+                'ob_bid_depth_2pct':round(_b2/1e6,2),'ob_ask_depth_2pct':round(_a2/1e6,2),
+                'ob_bid_ask_ratio':_ratio,
+                'ob_max_bid_wall_px':round(_mb[0]),'ob_max_bid_wall_qty':round(_mb[1],1),
+                'ob_max_ask_wall_px':round(_ma[0]),'ob_max_ask_wall_qty':round(_ma[1],1),
+                'ob_bid_walls':str(_bwalls),'ob_ask_walls':str(_awalls),
+                'ob_imbalance':_imb,'ob_ts':_tob2.time(),
+            }
+            _sf_ob=_base_ob2/'data'/f'brahma_state_{_sym_ob2.lower()}.json'
+            if _sf_ob.exists():
+                _st_ob=_job2.loads(_sf_ob.read_text()); _st_ob.update(_ob_data2)
+                _sf_ob.write_text(_job2.dumps(_st_ob,ensure_ascii=False,indent=2))
+                print(f'[ob_inject] {_sym_ob2} 深度±1%: 买${_b1/1e6:.2f}M 卖${_a1/1e6:.2f}M 比={_ratio:.3f} {_imb}')
+    except Exception as _obe:
+        print(f'[state_refresh] orderbook inject err: {_obe}')
+
     # [Fix-Order 2026-11-30 苏摩111] rt_inject已移至GEX+macro_lsr之后执行
     # 根因：在此调用会被后续macro_lsr写state覆盖 → 移至最末位
 
@@ -3764,6 +3800,85 @@ def _inject_fvg_fullperiod_to_state():
         except Exception as _e:
             print(f'[fvg_fullperiod] {sym} err: {_e}')
     print(f'[fvg_fullperiod] 完成 BTC+ETH 5M/15M/1H/4H/1D FVG注入')
+
+
+def _inject_orderbook_to_state():
+    """[订单簿深度注入 2026-12-28 苏摩111]
+    实时获取BTC/ETH合约订单簿，分析挂单墙+买卖深度格局
+    写入brahma_state_*.json
+    接入位置: main() → _inject_orderbook_to_state()
+    """
+    import json as _job, urllib.request as _urob, time as _tob
+    from pathlib import Path as _Pob
+
+    _base_ob = _Pob(__file__).parent.parent
+
+    def _analyze_ob(sym, limit=100):
+        try:
+            url = f'https://fapi.binance.com/fapi/v1/depth?symbol={sym}USDT&limit={limit}'
+            r = _job.loads(_urob.urlopen(url, timeout=6).read())
+            bids = [(float(p), float(q)) for p, q in r['bids']]
+            asks = [(float(p), float(q)) for p, q in r['asks']]
+            if not bids or not asks:
+                return {}
+            px = bids[0][0]
+
+            def depth_pct(orders, pct):
+                return sum(p * q for p, q in orders if abs(p - px) / px <= pct)
+
+            bid1 = depth_pct(bids, 0.01); ask1 = depth_pct(asks, 0.01)
+            bid2 = depth_pct(bids, 0.02); ask2 = depth_pct(asks, 0.02)
+            ratio1 = round(bid1 / ask1, 3) if ask1 > 0 else 1.0
+
+            # 最大挂单墙
+            max_bid = max(bids, key=lambda x: x[1])
+            max_ask = max(asks, key=lambda x: x[1])
+
+            # 挂单墙检测 (>50BTC或>$2M)
+            bid_walls = [(round(p), round(q, 1)) for p, q in bids if q > 50 or p * q > 2e6][:3]
+            ask_walls = [(round(p), round(q, 1)) for p, q in asks if q > 50 or p * q > 2e6][:3]
+
+            imb = ('BUY_HEAVY' if bid1 > ask1 * 1.3
+                   else 'SELL_HEAVY' if ask1 > bid1 * 1.3
+                   else 'BALANCED')
+
+            return {
+                'ob_bid_depth_1pct': round(bid1 / 1e6, 2),
+                'ob_ask_depth_1pct': round(ask1 / 1e6, 2),
+                'ob_bid_depth_2pct': round(bid2 / 1e6, 2),
+                'ob_ask_depth_2pct': round(ask2 / 1e6, 2),
+                'ob_bid_ask_ratio': ratio1,
+                'ob_max_bid_wall_px': round(max_bid[0]),
+                'ob_max_bid_wall_qty': round(max_bid[1], 1),
+                'ob_max_ask_wall_px': round(max_ask[0]),
+                'ob_max_ask_wall_qty': round(max_ask[1], 1),
+                'ob_bid_walls': str(bid_walls),
+                'ob_ask_walls': str(ask_walls),
+                'ob_imbalance': imb,
+                'ob_ts': _tob.time(),
+            }
+        except Exception as _e:
+            print(f'[ob_inject] {sym} err: {_e}')
+            return {}
+
+    for _sym_ob in ['BTC', 'ETH']:
+        _ob_data = _analyze_ob(_sym_ob)
+        if not _ob_data:
+            continue
+        _sf = _base_ob / 'data' / f'brahma_state_{_sym_ob.lower()}.json'
+        if _sf.exists():
+            try:
+                _st = _job.loads(_sf.read_text())
+                _st.update(_ob_data)
+                _sf.write_text(_job.dumps(_st, ensure_ascii=False, indent=2))
+                imb = _ob_data.get('ob_imbalance', '?')
+                ratio = _ob_data.get('ob_bid_ask_ratio', 0)
+                bid1 = _ob_data.get('ob_bid_depth_1pct', 0)
+                ask1 = _ob_data.get('ob_ask_depth_1pct', 0)
+                print(f'[ob_inject] {_sym_ob} 深度±1%: 买${bid1}M 卖${ask1}M 比={ratio:.3f} {imb}')
+            except Exception as _e2:
+                print(f'[ob_inject] {_sym_ob} write err: {_e2}')
+
 
 
 def _inject_eql_to_state():
