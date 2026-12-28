@@ -265,12 +265,23 @@ def _push_full_in_segments(sym: str, full_output: str, max_chars: int = 3200) ->
     else:
         pre_s26 = full_output; s26_block = ""; post_s26 = ""
 
-    # 切割S26之前的部分
-    parts = _re.split(r'(?=\n▌ S)', pre_s26)
+    # [S7保护 2026-12-28 苏摩111] S7 FVG/OB/EQL全周期完整性保护
+    # 根因: S7(~1000字)被合并到后续段，当后续段内容多时FVG周期数据被截断
+    # 修复: S7单独提取为独立段，5M/15M/1H/4H/1D/1W全周期永不截断
+    s7_match = _re.search(r'(\n▌ S7 .*?)(?=\n▌ S[^7])', pre_s26, _re.DOTALL)
+    if s7_match:
+        pre_s7   = pre_s26[:s7_match.start()]
+        s7_block = s7_match.group(0)
+        post_s7  = pre_s26[s7_match.end():]
+    else:
+        pre_s7 = pre_s26; s7_block = ""; post_s7 = ""
 
-    # 分组打包（S26不参与切割，单独作为最后一段）
+    # 切割S7之后到S26之前的部分
+    parts = _re.split(r'(?=\n▌ S)', post_s7)
+
+    # 分组打包 - S7前内容(S0~S6)作为初始curr
     groups = []
-    curr = ""
+    curr = pre_s7
     for part in parts:
         if len(curr) + len(part) > max_chars and curr:
             groups.append(curr)
@@ -279,6 +290,9 @@ def _push_full_in_segments(sym: str, full_output: str, max_chars: int = 3200) ->
             curr += part
     if curr:
         groups.append(curr)
+    # S7完整块插入为第2段（S0~S6之后）
+    if s7_block.strip():
+        groups.insert(1, s7_block) if len(groups) >= 1 else groups.append(s7_block)
     # S26完整块单独一段（若超出则允许，不再切割）
     if s26_block.strip():
         # S26超过max_chars时拆成两段（以╚为界）
