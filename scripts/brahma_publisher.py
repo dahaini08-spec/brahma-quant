@@ -416,3 +416,15 @@ def run_all() -> dict:
 
 if __name__ == '__main__':
     run_all()
+
+
+def push_analysis_to_somo(sym: str, full_output: str) -> bool:
+    """[缺口3修复 2026-12-28 苏摩111]
+    主session分析后调用此函数推送，确保S26完整到达
+    使用 _push_full_in_segments（S26保护逻辑）而非简单行数切割
+    
+    用法: 
+        from brahma_publisher import push_analysis_to_somo
+        push_analysis_to_somo('BTC', full_output)
+    """
+    return _push_full_in_segments(sym, full_output, max_chars=2800)
