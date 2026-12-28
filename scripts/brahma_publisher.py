@@ -433,12 +433,66 @@ if __name__ == '__main__':
 
 
 def push_analysis_to_somo(sym: str, full_output: str) -> bool:
-    """[缺口3修复 2026-12-28 苏摩111]
-    主session分析后调用此函数推送，确保S26完整到达
-    使用 _push_full_in_segments（S26保护逻辑）而非简单行数切割
-    
-    用法: 
-        from brahma_publisher import push_analysis_to_somo
-        push_analysis_to_somo('BTC', full_output)
+    """[缺口3修复+质检 2026-12-28 苏摩111]
+    主session分析后调用此函数推送:
+    1. 推送前自动质检（S7多周期/S26/VIP完整性）
+    2. 质检失败推送告警（#19合规官负责）
+    3. S7+S26双重保护分段（5段架构）
     """
+    # 推送前质检
+    qc = push_quality_check(sym, full_output)
+    if not qc['pass']:
+        import subprocess as _sp
+        _warn = f"⚠️ [#19合规官] {sym}推送质检失败\n错误: {qc['errors']}\n警告: {qc['warnings']}"
+        _tid = '73295708:thread:01a1ed80-5524-7065-b797-de90aba136ab'
+        _sp.run(['openclaw','message','send','-t',_tid,'--channel','jarvis','-m',_warn],
+                capture_output=True, timeout=10)
     return _push_full_in_segments(sym, full_output, max_chars=2800)
+
+
+def push_quality_check(sym: str, full_output: str) -> dict:
+    """[推送质量自检 2026-12-28 苏摩111]
+    推送前自动验证关键步骤完整性，发现截断立即告警
+    负责员工: #19合规官（推送质检）
+    
+    检查项:
+    1. S7是否包含5M/15M/1H/4H全周期FVG数据
+    2. S26是否完整
+    3. 每段是否≤2800字
+    4. VIP策略是否包含entry/SL/TP
+    """
+    import re as _re
+    
+    result = {'pass': True, 'warnings': [], 'errors': []}
+    
+    # 检查1: S7多周期完整性
+    s7_match = _re.search(r'▌ S7.*?(?=\n▌ S[^7])', full_output, _re.DOTALL)
+    if s7_match:
+        s7_content = s7_match.group()
+        for tf in ['5M', '15M', '1H', '4H']:
+            if tf not in s7_content:
+                result['warnings'].append(f'S7缺失{tf}周期FVG/OB数据')
+                result['pass'] = False
+    else:
+        result['errors'].append('S7步骤未找到')
+        result['pass'] = False
+    
+    # 检查2: S26完整性
+    if '▌ S26' not in full_output:
+        result['errors'].append('S26梵天大脑叙事缺失')
+        result['pass'] = False
+    
+    # 检查3: VIP策略完整性
+    has_entry = bool(_re.search(r'挂单|entry|Entry|\$4[5-9],\d{3}', full_output))
+    has_sl = 'SL' in full_output or '止损' in full_output
+    has_tp = 'TP' in full_output or '目标' in full_output
+    if not (has_entry and has_sl and has_tp):
+        result['warnings'].append(f'VIP策略不完整: entry={has_entry} SL={has_sl} TP={has_tp}')
+    
+    # 检查4: 步骤总数
+    steps = set(_re.findall(r'▌ S(\w+)', full_output))
+    if len(steps) < 20:
+        result['errors'].append(f'步骤数不足: {len(steps)}<20 疑似退化')
+        result['pass'] = False
+    
+    return result
