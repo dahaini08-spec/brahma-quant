@@ -1408,7 +1408,9 @@ def mode_full(results: list, NOW: str):
                         if _pat_r.get('note'):
                             print(f"  {_pat_r['note'][:60]}")
             except Exception as _pe_err:
-                pass  # 形态引擎不影响主流程
+                # [缺口1修复 2026-12-28 苏摩111] 异常时输出默认占位，不再静默失败
+                print(f"\n▌ S4c 形态引擎(异常跳过)")
+                print(f"  形态识别不可用: {str(_pe_err)[:40]}, 中性")
 
             # ── S6c 聪明钱6H微观结构 (旧脚本精华融合) ──────────────────────
             try:
