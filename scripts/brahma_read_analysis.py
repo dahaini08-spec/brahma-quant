@@ -979,6 +979,14 @@ def mode_full(results: list, NOW: str):
             print(f"\n▌ S7 FVG/OB/EQL全周期结构锚点")
             # [订单簿深度展示 2026-12-28 苏摩111] ob_inject注入的实时深度格局
             try:
+                # [P4 GEX ZF距离持久化读取 2026-12-28 苏摩111]
+                _gex_zf_dist_s7 = float(_s25.get('gex_zf_dist') or 0)
+                _gex_zf_dir_s7  = _s25.get('gex_zf_direction','')
+                _bybit_prem_s7  = float(_s25.get('bybit_premium') or 0)
+                # [D18 跨所价差展示]
+                if _bybit_prem_s7:
+                    _prem_icon = '🟢' if abs(_bybit_prem_s7)<0.1 else '🟡' if abs(_bybit_prem_s7)<0.3 else '🔴'
+                    print(f"  【跨所价差】Bybit-Binance={_bybit_prem_s7:+.4f}% {_prem_icon}")
                 _ob_ratio = float(_s25.get('ob_bid_ask_ratio', 0) or 0)
                 _ob_imb   = _s25.get('ob_imbalance', '')
                 _ob_b1    = float(_s25.get('ob_bid_depth_1pct', 0) or 0)
@@ -1415,6 +1423,17 @@ def mode_full(results: list, NOW: str):
                     _sig_dir_ra = _sig_u if _sig_u in ('LONG','SHORT') else 'LONG'
                     _pat_r = _ps_fn(_highs_ra, _lows_ra, _closes_ra, _sig_dir_ra)
                     _pat_sc = int(_pat_r.get('score',0)); _pats = _pat_r.get('patterns',[])
+                    # [D20 PIPs持久化 2026-12-28 苏摩111] 写入state供后续步骤读取
+                    try:
+                        import json as _jp4c
+                        _sf4c = _BASE_ra / 'data' / f'brahma_state_{sym.lower()}.json'
+                        if _sf4c.exists():
+                            _st4c = _jp4c.loads(_sf4c.read_text())
+                            _st4c['pattern_score'] = _pat_sc
+                            _st4c['pattern_type'] = str(_pats[0]) if _pats else 'NONE'
+                            _st4c['pip_signal'] = _pat_r.get('note','')[:60]
+                            _sf4c.write_text(_jp4c.dumps(_st4c, ensure_ascii=False, indent=2))
+                    except Exception: pass
                     if _pats or _pat_sc>0:
                         print(f"\n▌ S4c 形态引擎(K线形态识别)")
                         print(f"  形态得分={_pat_sc} {'🔥强信号' if _pat_sc>=30 else '🟡中等' if _pat_sc>=10 else '中性'}")

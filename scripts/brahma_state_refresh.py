@@ -2198,6 +2198,43 @@ def main():
     except Exception as _obe:
         print(f'[state_refresh] orderbook inject err: {_obe}')
 
+    # [D18跨所价差+P4 GEX ZF距离持久化 2026-12-28 苏摩111]
+    # 缺口① bybit_premium → state  缺口P4 gex_zf_dist → state
+    try:
+        import urllib.request as _ur_d18, json as _jd18, time as _td18
+        _base_d18 = Path(__file__).parent.parent
+        for _sym_d18 in ['BTC','ETH']:
+            _sf_d18 = _base_d18 / 'data' / f'brahma_state_{_sym_d18.lower()}.json'
+            if not _sf_d18.exists(): continue
+            _st_d18 = _jd18.loads(_sf_d18.read_text())
+            # D18: bybit_premium (现货-合约价差%)
+            try:
+                _fapi_px = float(_st_d18.get('price') or _st_d18.get('rt_px') or 0)
+                _bybit_url = f'https://api.bybit.com/v5/market/tickers?category=linear&symbol={_sym_d18}USDT'
+                _bybit_r = _jd18.loads(_ur_d18.urlopen(_bybit_url, timeout=5).read())
+                _bybit_px = float(_bybit_r['result']['list'][0]['lastPrice'])
+                if _fapi_px > 0 and _bybit_px > 0:
+                    _premium = round((_bybit_px - _fapi_px) / _fapi_px * 100, 4)
+                    _st_d18['bybit_premium'] = _premium
+                    _st_d18['bybit_last_px'] = _bybit_px
+            except Exception as _e18: pass
+            # P4: gex_zf_dist (GEX ZF距离%)
+            try:
+                _zf = float(_st_d18.get('gex_zero_flip') or 0)
+                _px = float(_st_d18.get('price') or _st_d18.get('rt_px') or 0)
+                if _zf > 0 and _px > 0:
+                    _zf_dist = round((_zf - _px) / _px * 100, 4)
+                    _zf_dir = 'ABOVE' if _zf > _px else 'BELOW'
+                    _st_d18['gex_zf_dist'] = _zf_dist
+                    _st_d18['gex_zf_direction'] = _zf_dir
+            except Exception: pass
+            _sf_d18.write_text(_jd18.dumps(_st_d18, ensure_ascii=False, indent=2))
+            _prem = _st_d18.get('bybit_premium', 'N/A')
+            _zfd  = _st_d18.get('gex_zf_dist', 'N/A')
+            print(f'[d18_p4_inject] {_sym_d18} bybit_premium={_prem}% gex_zf_dist={_zfd}%')
+    except Exception as _ed18:
+        print(f'[state_refresh] d18_p4 inject err: {_ed18}')
+
     # [Fix-Order 2026-11-30 苏摩111] rt_inject已移至GEX+macro_lsr之后执行
     # 根因：在此调用会被后续macro_lsr写state覆盖 → 移至最末位
 
