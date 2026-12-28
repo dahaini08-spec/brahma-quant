@@ -503,3 +503,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [新员工#21 2026-12-28 苏摩111] 系统稳定工程师 SRE Agent
 # 每5min检查内存/sc/gateway/OOM，自动预警+复活
 */5 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_sre.lock timeout 30 python3 scripts/brahma_sre_agent.py >> logs/sre_agent.log 2>&1
+
+# [团队负责人#0 2026-12-28 苏摩111] Commander指挥中枢
+# 每20min汇总22员工 → 生成最终策略 → 推送苏摩
+*/20 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_cmd.lock timeout 60 python3 scripts/brahma_commander.py >> logs/commander.log 2>&1
