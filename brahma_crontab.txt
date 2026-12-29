@@ -507,3 +507,5 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [团队负责人#0 2026-12-28 苏摩111] Commander指挥中枢
 # 每20min汇总22员工 → 生成最终策略 → 推送苏摩
 */20 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_cmd.lock timeout 60 python3 scripts/brahma_commander.py >> logs/commander.log 2>&1
+
+50 23 * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 brahma_brain/brahma_square_officer.py --report >> logs/square_officer.log 2>&1  # [2026-12-29 苏摩111 #22] 广场运营官每日质量报告
