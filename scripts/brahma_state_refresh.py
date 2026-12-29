@@ -1703,6 +1703,9 @@ def main():
                 _state_copy['ob_4h_hi']     = round(_ob_4h_hi, 2)
                 _state_copy['ob_bull_count'] = _ob_bull_cnt
                 _state_copy['ob_bear_count'] = _ob_bear_cnt
+                # [OB字段别名 2026-12-29 苏摩111] S7读ob_{tf}_bear_lo/bull_lo格式
+                if _ob_1h_lo > 0: _state_copy['ob_1h_bear_lo'] = round(_ob_1h_lo, 2); _state_copy['ob_1h_bear_hi'] = round(_ob_1h_hi, 2)
+                if _ob_4h_lo > 0: _state_copy['ob_4h_bear_lo'] = round(_ob_4h_lo, 2); _state_copy['ob_4h_bear_hi'] = round(_ob_4h_hi, 2)
             except Exception as _p3_warn_e:
                 _WARN_LEDGER[_sym if "_sym" in dir() else "?"] = _WARN_LEDGER.get(_sym if "_sym" in dir() else "?", {})  # noqa
 
@@ -3824,6 +3827,10 @@ def _inject_fvg_fullperiod_to_state():
                     bear_fvg, bull_fvg = _find_fvg(klines, px)
                     updates[f'fvg_{key_prefix}_lo'] = round(bear_fvg[0], 2)
                     updates[f'fvg_{key_prefix}_hi'] = round(bear_fvg[1], 2)
+                    # [字段别名修复 2026-12-29 苏摩111] S7代码读bear_lo/hi，同时写入
+                    if bear_fvg[0] > 0:
+                        updates[f'fvg_{key_prefix}_bear_lo'] = round(bear_fvg[0], 2)
+                        updates[f'fvg_{key_prefix}_bear_hi'] = round(bear_fvg[1], 2)
                     if bull_fvg[0] > 0:
                         updates[f'fvg_{key_prefix}_bull_lo'] = round(bull_fvg[0], 2)
                         updates[f'fvg_{key_prefix}_bull_hi'] = round(bull_fvg[1], 2)

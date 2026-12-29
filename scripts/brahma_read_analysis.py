@@ -1017,36 +1017,55 @@ def mode_full(results: list, NOW: str):
                     print(f"  · {_d7b}")
             except Exception as _e7b: pass
             # FVG字段全量
-            _fvg5lo=float(_s16.get('fvg_5m_lo',0)); _fvg5hi=float(_s16.get('fvg_5m_hi',0))
-            _fvg15lo=float(_s16.get('fvg_15m_lo',0)); _fvg15hi=float(_s16.get('fvg_15m_hi',0))
-            _fvg1hlo=float(_s16.get('fvg_1h_lo',0)); _fvg1hhi=float(_s16.get('fvg_1h_hi',0))
-            _fvg4hlo=float(_s16.get('fvg_4h_lo',0)); _fvg4hhi=float(_s16.get('fvg_4h_hi',0))
-            _fvg4hdir=_s16.get('fvg_4h','')
-            _fvg1dlo=float(_s16.get('fvg_1d_lo',0)); _fvg1dhi=float(_s16.get('fvg_1d_hi',0))
-            _fvg1ddir=_s16.get('fvg_1d','')
-            _fvg1wlo=float(_s16.get('fvg_1w_lo',0)); _fvg1whi=float(_s16.get('fvg_1w_hi',0))
-            _fvg1wdir=_s16.get('fvg_1w_dir',''); _fvg1wage=int(_s16.get('fvg_1w_age',0) or 0)
-            _bl15lo=float(_s16.get('fvg_15m_bull_lo',0)); _bl15hi=float(_s16.get('fvg_15m_bull_hi',0))
-            # OB字段全量
-            _ob5blo=float(_s16.get('ob_5m_bull_lo',0)); _ob5bhi=float(_s16.get('ob_5m_bull_hi',0) or 0)
-            _ob5elo=float(_s16.get('ob_5m_bear_lo',0)); _ob5ehi=float(_s16.get('ob_5m_bear_hi',0))
-            _ob15blo=float(_s16.get('ob_15m_bear_lo',0) or 0); _ob15bhi=float(_s16.get('ob_15m_bear_hi',0) or 0)
+            # [字段别名修复 2026-12-29 苏摩111] 优先用bear_lo/hi新格式，fallback旧_lo/hi格式
+            def _fvg_lo(tf): return float(_s16.get(f'fvg_{tf}_bear_lo') or _s16.get(f'fvg_{tf}_lo') or 0)
+            def _fvg_hi(tf): return float(_s16.get(f'fvg_{tf}_bear_hi') or _s16.get(f'fvg_{tf}_hi') or 0)
+            def _fvg_blo(tf): return float(_s16.get(f'fvg_{tf}_bull_lo') or 0)
+            def _fvg_bhi(tf): return float(_s16.get(f'fvg_{tf}_bull_hi') or 0)
+            def _ob_lo(tf,side): return float(_s16.get(f'ob_{tf}_{side}_lo') or _s16.get(f'ob_{tf}_lo') or 0)
+            def _ob_hi(tf,side): return float(_s16.get(f'ob_{tf}_{side}_hi') or _s16.get(f'ob_{tf}_hi') or 0)
+            _fvg5lo=_fvg_lo('5m'); _fvg5hi=_fvg_hi('5m')
+            _fvg15lo=_fvg_lo('15m'); _fvg15hi=_fvg_hi('15m')
+            _fvg1hlo=_fvg_lo('1h'); _fvg1hhi=_fvg_hi('1h')
+            _fvg4hlo=_fvg_lo('4h'); _fvg4hhi=_fvg_hi('4h')
+            _fvg4hdir=_s16.get('fvg_4h','BEAR')
+            _fvg1dlo=_fvg_lo('1d'); _fvg1dhi=_fvg_hi('1d')
+            _fvg1ddir=_s16.get('fvg_1d','BEAR')
+            _fvg1wlo=_fvg_lo('1w'); _fvg1whi=_fvg_hi('1w')
+            _fvg1wdir=_s16.get('fvg_1w_dir','BEAR'); _fvg1wage=int(_s16.get('fvg_1w_age',0) or 0)
+            # BULL FVG各周期下方支撑
+            _bl5lo=_fvg_blo('5m'); _bl5hi=_fvg_bhi('5m')
+            _bl15lo=_fvg_blo('15m'); _bl15hi=_fvg_bhi('15m')
+            _bl1hlo=_fvg_blo('1h'); _bl1hhi=_fvg_bhi('1h')
+            _bl4hlo=_fvg_blo('4h'); _bl4hhi=_fvg_bhi('4h')
+            _bl1dlo=_fvg_blo('1d'); _bl1dhi=_fvg_bhi('1d')
+            # OB字段全量 新+旧格式兼容
+            _ob5blo=_ob_lo('5m','bull'); _ob5bhi=_ob_hi('5m','bull')
+            _ob5elo=_ob_lo('5m','bear'); _ob5ehi=_ob_hi('5m','bear')
+            _ob15blo=_ob_lo('15m','bear'); _ob15bhi=_ob_hi('15m','bear')
+            _ob1hblo=_ob_lo('1h','bull'); _ob1hbhi=_ob_hi('1h','bull')
+            _ob1helo=_ob_lo('1h','bear'); _ob1hehi=_ob_hi('1h','bear')
+            _ob4hblo=_ob_lo('4h','bull'); _ob4hbhi=_ob_hi('4h','bull')
+            _ob4helo=_ob_lo('4h','bear'); _ob4hehi=_ob_hi('4h','bear')
             # EQL/EQH
             _eql_lo=float(_s16.get('eql_lo',0)); _eql_hi=float(_s16.get('eql_hi',0))
             _eql_lo_sw=bool(_s16.get('eql_lo_swept',False)); _eql_hi_sw=bool(_s16.get('eql_hi_swept',False))
             _eql_lo_dist=float(_s16.get('eql_lo_dist',0) or 0); _eql_hi_dist=float(_s16.get('eql_hi_dist',0) or 0)
             # --- FVG上方(阻力) / 下方(支撑) ---
             print(f"  【FVG 上方阻力区】")
-            _fvg_above = [(tf,lo,hi,d) for tf,lo,hi,d in [
-                ('5M',_fvg5lo,_fvg5hi,'BEAR'),('15M',_fvg15lo,_fvg15hi,'BEAR'),
-                ('1H',_fvg1hlo,_fvg1hhi,'BEAR'),('4H',_fvg4hlo,_fvg4hhi,_fvg4hdir),
-                ('1D',_fvg1dlo,_fvg1dhi,_fvg1ddir),('1W',_fvg1wlo,_fvg1whi,_fvg1wdir)
-            ] if lo and lo > _px16]
-            _fvg_below = [(tf,lo,hi,d) for tf,lo,hi,d in [
-                ('5M',_fvg5lo,_fvg5hi,'BEAR'),('15M',_fvg15lo,_fvg15hi,'BEAR'),
-                ('1H',_fvg1hlo,_fvg1hhi,'BEAR'),('4H',_fvg4hlo,_fvg4hhi,_fvg4hdir),
-                ('1D',_fvg1dlo,_fvg1dhi,_fvg1ddir)
-            ] if lo and lo < _px16]
+            # [S7升级 2026-12-29 苏摩111] BEAR+BULL全周期，上下分区展示
+            _fvg_above = []
+            for tf,lo,hi in [('5M',_fvg5lo,_fvg5hi),('15M',_fvg15lo,_fvg15hi),
+                ('1H',_fvg1hlo,_fvg1hhi),('4H',_fvg4hlo,_fvg4hhi),
+                ('1D',_fvg1dlo,_fvg1dhi),('1W',_fvg1wlo,_fvg1whi)]:
+                if lo and lo > _px16: _fvg_above.append((tf,lo,hi,'BEAR'))
+            for tf,lo,hi in [('5M',_bl5lo,_bl5hi),('15M',_bl15lo,_bl15hi),
+                ('1H',_bl1hlo,_bl1hhi),('4H',_bl4hlo,_bl4hhi),('1D',_bl1dlo,_bl1dhi)]:
+                if lo and lo > _px16: _fvg_above.append((tf,lo,hi,'BULL未回测'))
+            _fvg_below = []
+            for tf,lo,hi in [('5M',_fvg5lo,_fvg5hi),('15M',_fvg15lo,_fvg15hi),
+                ('1H',_fvg1hlo,_fvg1hhi),('4H',_fvg4hlo,_fvg4hhi),('1D',_fvg1dlo,_fvg1dhi)]:
+                if lo and lo < _px16: _fvg_below.append((tf,lo,hi,'BEAR'))
             if _fvg_above:
                 for tf,lo,hi,d in sorted(_fvg_above, key=lambda x: x[1]):
                     dist=(lo-_px16)/_px16*100
@@ -1054,14 +1073,25 @@ def mode_full(results: list, NOW: str):
             else:
                 print(f"    无上方FVG")
             print(f"  【FVG 下方支撑区】")
-            if _bl15lo: print(f"    15M BULL ${_bl15lo:,.{_fmt16}f}~${_bl15hi:,.{_fmt16}f} (当前支撑)")
+            _bull_support = [(tf,lo,hi) for tf,lo,hi in [
+                ('5M',_bl5lo,_bl5hi),('15M',_bl15lo,_bl15hi),
+                ('1H',_bl1hlo,_bl1hhi),('4H',_bl4hlo,_bl4hhi),('1D',_bl1dlo,_bl1dhi)
+            ] if lo and lo < _px16]
+            if _bull_support:
+                for tf,lo,hi in sorted(_bull_support, key=lambda x: -x[1]):
+                    dist=(_px16-hi)/_px16*100
+                    print(f"    {tf} BULL ${lo:,.{_fmt16}f}~${hi:,.{_fmt16}f} (-{dist:.2f}%)支撑")
             if _fvg_below:
                 for tf,lo,hi,d in sorted(_fvg_below, key=lambda x: -x[1]):
                     dist=(_px16-hi)/_px16*100
                     print(f"    {tf} {d} ${lo:,.{_fmt16}f}~${hi:,.{_fmt16}f} (-{dist:.2f}%)")
-            # --- OB全量 ---
+            if not _bull_support and not _fvg_below:
+                print(f"    无下方FVG")
+            # --- OB全量 1H/4H/15M/5M全周期 ---
             print(f"  【OB 上方阻力区】")
             _obs_above = []
+            if _ob1helo and _ob1helo > _px16: _obs_above.append(('1H','BEAR',_ob1helo,_ob1hehi))
+            if _ob4helo and _ob4helo > _px16: _obs_above.append(('4H','BEAR',_ob4helo,_ob4hehi))
             if _ob15blo and _ob15blo > _px16: _obs_above.append(('15M','BEAR',_ob15blo,_ob15bhi))
             if _ob5elo and _ob5elo > _px16: _obs_above.append(('5M','BEAR',_ob5elo,_ob5ehi))
             # OBvol强阻力
@@ -1078,6 +1108,9 @@ def mode_full(results: list, NOW: str):
                 print(f"    无上方OB")
             print(f"  【OB 下方支撑区】")
             _obs_below = []
+            # [S7升级 2026-12-29 苏摩111] 1H/4H bull OB全周期
+            if _ob1hblo and _ob1hblo < _px16: _obs_below.append(('1H','BULL',_ob1hblo,_ob1hbhi))
+            if _ob4hblo and _ob4hblo < _px16: _obs_below.append(('4H','BULL',_ob4hblo,_ob4hbhi))
             if _ob5blo and _ob5blo < _px16: _obs_below.append(('5M','BULL',_ob5blo,_ob5bhi))
             if _ob15blo and _ob15blo < _px16: _obs_below.append(('15M','BEAR',_ob15blo,_ob15bhi))
             if _ob5elo and _ob5elo < _px16: _obs_below.append(('5M','BEAR',_ob5elo,_ob5ehi))
