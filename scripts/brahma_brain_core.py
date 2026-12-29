@@ -68,15 +68,20 @@ def evaluate_entry(sym: str, st: dict) -> dict:
     score = 0
     reasons = []
     
-    # ── 层1: 体制评分（最高30分）──
-    regime_scores = {
-        'BULL_TREND': 30, 'BULL_EARLY': 25, 'BULL_PEAK': 10,
-        'BEAR_TREND': -30, 'BEAR_EARLY': -15, 'BEAR_RECOVERY': 5,
-        'CHOP_MID': 0, 'CHOP_HIGH': -5, 'CHOP_LOW': 5,
-    }
-    rs = regime_scores.get(regime, 0)
-    score += rs
-    if abs(rs) >= 20: reasons.append(f'体制{regime}({rs:+}分)')
+    # ── 层1: 体制=参数调节（非预判分数）──
+    # [梵天铁律 多次封印] 体制是确认型滞后指标，不能作为预判方向的评分来源
+    # 体制只影响: 仓位大小/SL距离/门槛高低，不影响信号方向评分
+    regime_sl_mult  = {'BULL_TREND': 1.0, 'BULL_EARLY': 1.1, 'BEAR_TREND': 1.5,
+                       'BEAR_EARLY': 1.3, 'BEAR_RECOVERY': 1.2, 'CHOP_MID': 1.4}
+    regime_pos_mult = {'BULL_TREND': 1.0, 'BULL_EARLY': 0.8, 'BEAR_TREND': 0.3,
+                       'BEAR_EARLY': 0.5, 'BEAR_RECOVERY': 0.6, 'CHOP_MID': 0.5}
+    sl_mult = regime_sl_mult.get(regime, 1.2)
+    pos_mult = regime_pos_mult.get(regime, 0.5)
+    # 体制只用于门槛调整：BEAR体制下多单阈值提高
+    bear_regime = regime.startswith('BEAR')
+    if bear_regime:
+        reasons.append(f'体制{regime}→多单门槛+10(确认型参数)')
+    # score不变，体制不加分
 
     # ── 层2: 物理信号（最高30分，优先级最高）──
     phys = 0
@@ -200,42 +205,33 @@ def run_brain():
     }
     BRAIN_STATE.write_text(json.dumps(brain_state, ensure_ascii=False, indent=2))
 
-    # 决策推送条件
-    # 1. 有明确信号(非WAIT)
-    # 2. KPI有员工<6分(系统告警)
-    # 3. 体制切换
+    # [对齐主链铁律 2026-12-29 苏摩111] 
+    # brain_core不独立推送策略，只做三件事:
+    # 1. KPI监控告警（员工<6分）
+    # 2. 物理信号触发告警（非体制，是GEX/EQL/fear）
+    # 3. 把KPI结果写入state供Commander读取
     
-    last_state = {}
-    if BRAIN_STATE.exists():
-        try: last_state = json.loads(BRAIN_STATE.read_text())
-        except: pass
+    # 保存状态（供Commander读取）
+    brain_state = {
+        'ts': now,
+        'btc': btc_eval,
+        'eth': eth_eval,
+        'kpi_avg': kpi_result['avg_score'] if kpi_result else 0,
+        'kpi_fails': kpi_result['fails'] if kpi_result else [],
+    }
+    BRAIN_STATE.write_text(json.dumps(brain_state, ensure_ascii=False, indent=2))
     
-    last_btc_sig = last_state.get('btc', {}).get('signal', 'WAIT')
-    last_eth_sig = last_state.get('eth', {}).get('signal', 'WAIT')
-    sig_changed = (btc_eval['signal'] != last_btc_sig or 
-                   eth_eval['signal'] != last_eth_sig)
-
-    # 推送决策
-    should_push = (
-        btc_eval['signal'] != 'WAIT' or
-        eth_eval['signal'] != 'WAIT' or
-        sig_changed or
-        (kpi_result and len(kpi_result.get('fails',[])) > 0)
-    )
-
-    if should_push:
-        msg = format_strategy(btc_eval, eth_eval)
-        
-        # 附加KPI告警
-        if kpi_result and kpi_result.get('fails'):
-            fails = kpi_result['fails']
-            msg += f'\n\n⚠️ KPI告警: {" ".join(fails)} 未达标→Commander派遣'
-        
-        _push(msg)
-        print(f'[brain] 策略推送✅ BTC={btc_eval["signal"]} ETH={eth_eval["signal"]}')
+    # 只推送KPI告警（员工<6分），不推策略（主链负责策略）
+    if kpi_result and kpi_result.get('fails'):
+        fails = kpi_result['fails']
+        kpi_msg = f'⚠️ [梵天KPI告警] 员工未达标: {" ".join(fails)}\n→ Commander已派遣修复'
+        _push(kpi_msg)
+        print(f'[brain] KPI告警推送✅ fails={fails}')
     else:
-        print(f'[brain] 等待 BTC={btc_eval["signal"]}(score={btc_eval["score"]}) '
-              f'ETH={eth_eval["signal"]}(score={eth_eval["score"]})')
+        print(f'[brain] KPI正常 avg={kpi_result["avg_score"] if kpi_result else "?"}')
+    
+    # 物理信号告警（由ws_trigger负责，brain_core不重复）
+    print(f'[brain] 完成 BTC score={btc_eval["score"]:+} ETH score={eth_eval["score"]:+}')
 
     print(f'[brain] KPI={kpi_result["avg_score"] if kpi_result else "?"}')
 
