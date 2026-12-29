@@ -1813,6 +1813,58 @@ def mode_full(results: list, NOW: str):
             # ── S26 梵天大脑·五层因果链 [升级 2026-12-22 苏摩111] ──
             # 旧版: 各句独立叙事 → 新版: 因果链每层引用前置步骤数据
             print(f"\n▌ S26 梵天大脑·交易员叙事")
+            # ══ [周期匹配架构 2026-12-29 苏摩111] ══════════════════════
+            # 铁律: 1W/1D=趋势 4H/1H=结构 15M=入场 三层不能错位
+            # ───────────────────────────────────────────────────────────
+            _rsi1w_s26 = float(_s25.get('rsi_1w', 0) or 0)
+            _rsi1d_s26 = float(_s25.get('rsi_1d', 0) or 0)
+            _rsi4h_s26 = float(_s25.get('rsi_4h', 0) or 0)
+            _rsi1h_s26 = float(_s25.get('rsi_1h', 0) or 0)
+            _rsi15_s26 = float(_s25.get('rsi_15m', 0) or 0)
+            _px_s26    = float(_s25.get('price', 0) or 0)
+            _fvg15b_bear = float(_s25.get('fvg_15m_bear_lo') or _s25.get('fvg_15m_lo', 0) or 0)
+            _fvg1h_bear  = float(_s25.get('fvg_1h_bear_lo') or _s25.get('fvg_1h_lo', 0) or 0)
+            _fvg4h_bear  = float(_s25.get('fvg_4h_bear_lo') or _s25.get('fvg_4h_lo', 0) or 0)
+            _fvg15_bull  = float(_s25.get('fvg_15m_bull_lo', 0) or 0)
+            _fvg1h_bull  = float(_s25.get('fvg_1h_bull_lo', 0) or 0)
+            _fvg4h_bull  = float(_s25.get('fvg_4h_bull_lo', 0) or 0)
+            _swing_hi    = float(_s25.get('swing_high', 0) or 0)
+            _swing_lo    = float(_s25.get('swing_low', 0) or 0)
+            _regime_s26  = _s25.get('regime', '')
+            _fear_s26    = int(_s25.get('fear_greed', 50) or 50)
+            # ── 层A: 趋势层（1W/1D） ──
+            _trend_1w = 'UP' if _rsi1w_s26 > 50 else ('BOTTOM' if _rsi1w_s26 < 25 else 'DOWN')
+            _trend_1d = 'UP' if _rsi1d_s26 > 55 else ('DOWN' if _rsi1d_s26 < 45 else 'NEUTRAL')
+            print(f"  ── 趋势层(1W/1D) ──")
+            print(f"  1W RSI={_rsi1w_s26:.0f}→{'极度超卖=大级别底部区' if _rsi1w_s26<25 else '上升趋势' if _trend_1w=='UP' else '下行趋势'}")
+            print(f"  1D RSI={_rsi1d_s26:.0f}→{'中期偏多' if _trend_1d=='UP' else '中期偏空' if _trend_1d=='DOWN' else '中性震荡'}")
+            _trend_verdict = '大级别底部+中线偏多' if (_rsi1w_s26 < 25 and _rsi1d_s26 > 50) else                              '趋势向下' if (_rsi1w_s26 < 50 and _rsi1d_s26 < 50) else                              '趋势向上' if (_rsi1w_s26 > 50 and _rsi1d_s26 > 50) else '趋势分歧'
+            print(f"  趋势裁决: {_trend_verdict}")
+            # ── 层B: 结构层（4H/1H）──
+            print(f"  ── 结构层(4H/1H) ──")
+            _struct_dir = 'DOWN' if (_rsi4h_s26 < 45 and _rsi1h_s26 < 50) else                           'UP'   if (_rsi4h_s26 > 55 and _rsi1h_s26 > 50) else 'RANGE'
+            print(f"  4H RSI={_rsi4h_s26:.0f} 1H RSI={_rsi1h_s26:.0f} → 结构{'下行' if _struct_dir=='DOWN' else '上行' if _struct_dir=='UP' else '震荡'}")
+            if _fvg4h_bear > _px_s26:
+                print(f"  4H阻力: BEAR FVG ${_fvg4h_bear:,.0f} (+{(_fvg4h_bear-_px_s26)/_px_s26*100:.1f}%) ← 中线空头参考价")
+            if _fvg4h_bull > 0 and _fvg4h_bull < _px_s26:
+                print(f"  4H支撑: BULL FVG ${_fvg4h_bull:,.0f} (-{(_px_s26-_fvg4h_bull)/_px_s26*100:.1f}%) ← 中线多头参考价")
+            if _fvg1h_bear > _px_s26:
+                print(f"  1H阻力: BEAR FVG ${_fvg1h_bear:,.0f} (+{(_fvg1h_bear-_px_s26)/_px_s26*100:.1f}%) ← 短线空头参考价")
+            if _fvg1h_bull > 0 and _fvg1h_bull < _px_s26:
+                print(f"  1H支撑: BULL FVG ${_fvg1h_bull:,.0f} (-{(_px_s26-_fvg1h_bull)/_px_s26*100:.1f}%) ← 短线多头参考价")
+            # ── 层C: 入场层（15M）──
+            print(f"  ── 入场层(15M) ──")
+            print(f"  15M RSI={_rsi15_s26:.0f} → {'超卖回弹区' if _rsi15_s26<35 else '超买回落区' if _rsi15_s26>65 else '中性等待'}")
+            if _fvg15b_bear > _px_s26:
+                print(f"  15M空头触发: ${_fvg15b_bear:,.0f} ← 进入BEAR FVG即挂空")
+            if _fvg15_bull > 0 and _fvg15_bull < _px_s26:
+                print(f"  15M多头触发: ${_fvg15_bull:,.0f} ← 进入BULL FVG即挂多")
+            # ── 周期一致性检验 ──
+            _cycle_ok = (_trend_verdict != '大级别底部+中线偏多') or (_struct_dir != 'DOWN')
+            if not _cycle_ok:
+                print(f"  ⚠️ 周期矛盾: 1W底部+中线多 vs 4H/1H结构空 → 以1H结构为入场依据，1W/1D只定大方向")
+            print()
+            # ═══════════════════════════════════════════════════════════
             # [S26-Conductor 战场日历三层 2026-12-24 苏摩111]
             try:
                 import sys as _sys_c

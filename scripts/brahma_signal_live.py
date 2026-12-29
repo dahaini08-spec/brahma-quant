@@ -296,16 +296,29 @@ def compute_signal(sym: str) -> dict:
             # [Fix-LONG-Entry-OB 2026-12-11 苏摩111]
             # 根因: FVG=0时兆底用px*0.97，比BULL_OB还低$1258点，错误
             # 修复: 优先用swing_low作为BULL_OB代理位，swing_low是近期最强支撇
-            if gex_zf > 0 and px * 0.985 <= gex_zf <= px * 1.005:
-                # GEX ZF在当前价上下1.5%内=有效支撇
+            # [周期匹配修复 2026-12-29 苏摩111] LONG entry优先1H/15M BULL FVG
+            _fvg1h_b  = float(st.get('fvg_1h_bull_lo', 0) or 0)
+            _fvg1h_bh = float(st.get('fvg_1h_bull_hi', 0) or 0)
+            _fvg15_b  = float(st.get('fvg_15m_bull_lo', 0) or 0)
+            _fvg15_bh = float(st.get('fvg_15m_bull_hi', 0) or 0)
+            _used_bull_fvg = False
+            # 1H BULL FVG在现价下方1%~5%=最优买入区
+            if _fvg1h_b > px * 0.95 and _fvg1h_b < px * 0.995:
+                e_lo = round(_fvg1h_b, 1)
+                e_hi = round(_fvg1h_bh if _fvg1h_bh > _fvg1h_b else _fvg1h_b * 1.003, 1)
+                _used_bull_fvg = True
+            # 15M BULL FVG（更精确入场）
+            elif _fvg15_b > px * 0.97 and _fvg15_b < px * 0.998:
+                e_lo = round(_fvg15_b, 1)
+                e_hi = round(_fvg15_bh if _fvg15_bh > _fvg15_b else _fvg15_b * 1.003, 1)
+                _used_bull_fvg = True
+            elif gex_zf > 0 and px * 0.985 <= gex_zf <= px * 1.005:
                 e_hi = round(gex_zf + atr1h * 0.3, 1)
                 e_lo = round(gex_zf - atr1h * 0.3, 1)
             elif swing_low > 0 and swing_low >= px * 0.95:
-                # swing_low在当前价-5%内=有效BULL_OB代理
                 e_hi = round(swing_low + atr1h * 0.5, 1)
                 e_lo = round(swing_low, 1)
             else:
-                # 终极兆底: 当前价附近（不往下踢）
                 e_hi = round(px * 1.005, 1)
                 e_lo = round(px * 0.995, 1)
         sl    = round(e_lo - max(atr1h * 1.5, e_lo * 0.02), 1)
@@ -336,16 +349,39 @@ def compute_signal(sym: str) -> dict:
         # [Fix-RR-SHORT 2026-12-10 苏摩111]
         # 根因: entry=swing_high 和 TP=liq_pool距离过大→RR虹高至4.75
         # 修复: entry锁定liq_wall(近期阻力)，SL=1.5×ATR1H，TP=当前价-2×ATR4H
-        if liq_wall > px * 1.005 and liq_wall < px * 1.08:
-            # liq_wall在当前价上方0.5%~8%=最有效阻力位
+        # [周期匹配修复 2026-12-29 苏摩111]
+        # 铁律: SHORT entry必须在当前执行周期(1H/15M)的最近阻力
+        #       不能跳过近端FVG直接锚定高周期目标
+        # 优先级: 1H_BEAR_FVG > 15M_BEAR_FVG > liq_wall > swing_high
+        _fvg1h_e  = float(st.get('fvg_1h_bear_lo') or st.get('fvg_1h_lo') or 0)
+        _fvg15m_e = float(st.get('fvg_15m_bear_lo') or st.get('fvg_15m_lo') or 0)
+        _fvg1h_hi = float(st.get('fvg_1h_bear_hi') or st.get('fvg_1h_hi') or 0)
+        _fvg15_hi = float(st.get('fvg_15m_bear_hi') or st.get('fvg_15m_hi') or 0)
+        _used_fvg_entry = False
+        # 1H BEAR FVG在现价上方1%~5%=最优入场区（执行周期）
+        if _fvg1h_e > px * 1.005 and _fvg1h_e < px * 1.05:
+            e_lo  = round(_fvg1h_e, 1)
+            e_hi  = round(_fvg1h_hi if _fvg1h_hi > _fvg1h_e else _fvg1h_e * 1.003, 1)
+            _used_fvg_entry = True
+        # 15M BEAR FVG备选（入场精度更高）
+        elif _fvg15m_e > px * 1.003 and _fvg15m_e < px * 1.03:
+            e_lo  = round(_fvg15m_e, 1)
+            e_hi  = round(_fvg15_hi if _fvg15_hi > _fvg15m_e else _fvg15m_e * 1.003, 1)
+            _used_fvg_entry = True
+        # liq_wall（流动性墙，仅当FVG无效时）
+        elif liq_wall > px * 1.005 and liq_wall < px * 1.08:
             e_lo  = round(liq_wall, 1)
             e_hi  = round(liq_wall * 1.005, 1)
         elif swing_high > px * 1.01 and swing_high < px * 1.08:
-            # 近期高点作为备选
-            e_lo  = round(swing_high, 1)
-            e_hi  = round(swing_high * 1.005, 1)
+            # 仅当swing_high在5%以内才用（避免入场遥不可及）
+            if swing_high < px * 1.05:
+                e_lo  = round(swing_high, 1)
+                e_hi  = round(swing_high * 1.005, 1)
+            else:
+                # swing_high>5%=周期错位，改用当前价+1.5%
+                e_hi  = round(px * 1.018, 1)
+                e_lo  = round(px * 1.013, 1)
         else:
-            # 兖底: 当前价+2%~3%
             e_hi  = round(px * 1.025, 1)
             e_lo  = round(px * 1.020, 1)
         sl    = round(e_hi + max(atr1h * 1.5, e_hi * 0.02), 1)
