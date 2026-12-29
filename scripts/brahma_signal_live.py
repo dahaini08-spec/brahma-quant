@@ -450,6 +450,21 @@ def compute_signal(sym: str) -> dict:
     wr = float(wr_data.get('wr', 0.45))
     ev_pct = round(wr * rr - (1 - wr), 3)
 
+    # [P0-TPGuard 2026-12-29 苏摩111] 全局TP方向守卫
+    # 防止任何代码路径产生TP方向错误（SHORT TP>entry / LONG TP<entry）
+    if direction == 'SHORT' and tp1 > 0 and e_lo > 0 and tp1 >= e_lo:
+        _tp_fix = round(e_lo - max(atr1h * 2.0, e_lo * 0.03), 1)
+        print(f'[P0-TPGuard] {sym} SHORT TP={tp1:,.0f}>=entry={e_lo:,.0f} 修正→{_tp_fix:,.0f}')
+        tp1 = _tp_fix; tp2 = round(_tp_fix * 0.993, 1); tp3 = round(_tp_fix * 0.985, 1)
+        rr = round(abs(tp1 - e_lo) / max(abs(e_lo - sl), 1), 2)
+        ev_pct = round(wr * rr - (1 - wr), 3)
+    elif direction == 'LONG' and tp1 > 0 and e_hi > 0 and tp1 <= e_hi:
+        _tp_fix = round(e_hi + max(atr1h * 2.0, e_hi * 0.03), 1)
+        print(f'[P0-TPGuard] {sym} LONG TP={tp1:,.0f}<=entry={e_hi:,.0f} 修正→{_tp_fix:,.0f}')
+        tp1 = _tp_fix; tp2 = round(_tp_fix * 1.007, 1); tp3 = round(_tp_fix * 1.015, 1)
+        rr = round(abs(tp1 - e_hi) / max(abs(e_hi - sl), 1), 2)
+        ev_pct = round(wr * rr - (1 - wr), 3)
+
     # [P0-SyncFix 2026-12-16 苏摩111] 物理信号改方向时同步entry/sl/tp
     # 根因: P0-A改direction但entry/sl/tp还是旧方向值 → 铁律违反
     try:
@@ -770,8 +785,14 @@ def run_all() -> dict:
                     sig_reset = 'LONG'
                     d['entry_hi'] = round(px * 0.998, 1)
                     d['entry_lo'] = round(px * 0.998 - _atr_reset * 0.5, 1)
+                    # [P0-TPSync 2026-12-29 苏摩111] 方向切换时TP必须同步
+                    # 根因: SHORT→LONG时TP=$50,362仍是SHORT的TP残留 → TP>entry = P0违反
+                    _tp_long_reset = round(px * 1.025, 1)  # LONG TP=现价+2.5%
+                    d['tp'] = _tp_long_reset; d['tp1'] = _tp_long_reset
+                    d['sl'] = round(d['entry_lo'] - max(_atr_reset * 1.5, d['entry_lo'] * 0.02), 1)
+                    d['rr'] = round(abs(_tp_long_reset - d['entry_lo']) / max(abs(d['entry_lo'] - d['sl']), 1), 2)
                     d['lock_src'] = f'GapReset→LONG(物理豁免:fear={_fear_gr},RSI1W={_rsi1w_gr:.0f},gap={dist_pct:.1f}%)'
-                    print(f'[P3-GapReset豁免] {sym} 物理底部fear={_fear_gr} RSI1W={_rsi1w_gr:.0f} → SHORT强制→LONG entry${d["entry_lo"]:,.1f}~${d["entry_hi"]:,.1f}')
+                    print(f'[P3-GapReset豁免] {sym} 物理底部fear={_fear_gr} RSI1W={_rsi1w_gr:.0f} → SHORT强制→LONG entry${d["entry_lo"]:,.1f}~${d["entry_hi"]:,.1f} tp${_tp_long_reset:,.0f}')
                 elif sig_reset == 'SHORT':
                     d['entry_lo'] = round(px * 1.010, 1)
                     d['entry_hi'] = round(px * 1.015, 1)
