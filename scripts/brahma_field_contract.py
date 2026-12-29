@@ -51,11 +51,12 @@ FIELD_CONTRACT = [
     ("fvg_1h_bull_lo",   float, "1H Bull FVG低点",  "P0"),
     ("fvg_15m_lo",       float, "15M Bear FVG旧格式 (0=无FVG合法值)", "P1"),
     # [字段契约升级 2026-12-29 苏摩111 #2信号员问责] S7读取用bear_lo新格式
-    ("fvg_15m_bear_lo",  float, "15M Bear FVG新格式(state_refresh写入)", "P1"),
-    ("fvg_1h_bear_lo",   float, "1H Bear FVG新格式",  "P1"),
-    ("fvg_4h_bear_lo",   float, "4H Bear FVG新格式",  "P0"),
-    ("fvg_15m_bull_lo",  float, "15M Bull FVG低点",   "P1"),
-    ("fvg_5m_bull_lo",   float, "5M Bull FVG低点",    "P1"),
+    # FVG字段0=无信号是合法值，降为P1且用"exists_ok"标记跳过0值检查
+    ("fvg_15m_bear_lo",  float, "15M Bear FVG新格式(0=无FVG)", "P1"),  # 允许0值
+    ("fvg_1h_bear_lo",   float, "1H Bear FVG新格式(0=无FVG)",  "P1"),  # 允许0值
+    ("fvg_4h_bear_lo",   float, "4H Bear FVG新格式(0=无FVG)",  "P1"),  # 允许0值降P1
+    ("fvg_15m_bull_lo",  float, "15M Bull FVG低点(0=无FVG)",   "P1"),  # 允许0值
+    ("fvg_5m_bull_lo",   float, "5M Bull FVG低点(0=无FVG)",    "P1"),  # 允许0值
     ("ob_4h_bear_lo",    float, "4H Bear OB低点",  "P0"),
     ("eql_hi",           float, "EQH价格",          "P0"),
     ("eql_lo",           float, "EQL价格",          "P0"),
@@ -80,14 +81,19 @@ def validate(sym: str) -> dict:
     s = read_ssot(sym)
     missing_p0, missing_p1 = [], []
     
+    # FVG字段0=无信号是合法值，只检查key是否存在
+    FVG_ALLOW_ZERO = {f for f,_,d,_ in FIELD_CONTRACT if '(0=' in d or '允许0' in d}
     for field, ftype, desc, prio in FIELD_CONTRACT:
         v = s.get(field)
-        is_missing = (v is None or v == 0 or v == 0.0 or v == "" or 
-                     (isinstance(v, list) and len(v) == 0))
-        if ftype == float and v is not None:
-            try:
-                is_missing = float(v) == 0.0
-            except: pass
+        if field in FVG_ALLOW_ZERO:
+            is_missing = (v is None)  # 只检查key存在
+        else:
+            is_missing = (v is None or v == 0 or v == 0.0 or v == "" or 
+                         (isinstance(v, list) and len(v) == 0))
+            if ftype == float and v is not None:
+                try:
+                    is_missing = float(v) == 0.0
+                except: pass
         if is_missing:
             (missing_p0 if prio == "P0" else missing_p1).append((field, desc))
     
