@@ -509,3 +509,10 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 */20 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_cmd.lock timeout 60 python3 scripts/brahma_commander.py >> logs/commander.log 2>&1
 
 50 23 * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 brahma_brain/brahma_square_officer.py --report >> logs/square_officer.log 2>&1  # [2026-12-29 苏摩111 #22] 广场运营官每日质量报告
+
+# [梵天大脑24H核心决策 2026-12-29 苏摩111] 23员工委员会→精准策略
+# 每30min评估入场信号，KPI自检，推送苏摩策略
+*/30 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_brain.lock timeout 60 python3 scripts/brahma_brain_core.py >> logs/brain_core.log 2>&1
+
+# [KPI追踪 2026-12-29 苏摩111] 每小时自检23员工表现
+8 * * * * cd /root/.openclaw/workspace/trading-system && flock -n /tmp/brahma_kpi.lock timeout 30 python3 scripts/brahma_kpi_tracker.py >> logs/kpi_tracker.log 2>&1
