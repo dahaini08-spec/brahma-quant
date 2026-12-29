@@ -288,6 +288,93 @@ def format_push(strategy: dict, scores: dict) -> str:
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # Main
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+# ── [Grok University·Directing Agents 2026-12-29 苏摩111] ────────────────
+# 事件驱动调度：体制切换/GEX穿越/OOM/维度失效 → Commander主动派遣员工
+# 对应课程: Grok University · Directing Agents (同时指挥多个智能体协作)
+
+EVENT_TRIGGERS = {
+    'regime_change':  {'threshold': 'any',   'assign': '#16体制',    'priority': 'P0'},
+    'gex_zf_cross':   {'threshold': 1.5,     'assign': '#17哨兵',    'priority': 'P0'},
+    'oom_risk':       {'threshold': 800,     'assign': '#21 SRE',   'priority': 'P0'},  # RAM<800MB
+    'hcme_no_data':   {'threshold': 0,       'assign': '#4量研',     'priority': 'P1'},
+    'sc_down':        {'threshold': 'any',   'assign': '#21 SRE',   'priority': 'P0'},
+    'contract_fail':  {'threshold': 1,       'assign': '#3数工',     'priority': 'P0'},
+    'push_truncated': {'threshold': 'any',   'assign': '#19合规官',  'priority': 'P0'},
+    'fvg_empty':      {'threshold': 3,       'assign': '#2信号员',   'priority': 'P1'},
+}
+
+def event_dispatch(bus: dict) -> list:
+    """[Directing Agents 2026-12-29 苏摩111]
+    事件驱动调度：检测系统异常事件，派遣对应员工立即响应
+    触发条件：体制切换/GEX穿越/OOM告警/维度失效
+    返回: 事件告警列表
+    """
+    import time as _t
+    events = []
+    now = _t.time()
+
+    # E1: 体制切换检测
+    btc_regime = bus.get('btc_regime', '')
+    last_regime = bus.get('last_btc_regime', btc_regime)
+    if btc_regime and last_regime and btc_regime != last_regime:
+        events.append({
+            'type': 'regime_change',
+            'msg': f'⚡体制切换: {last_regime}→{btc_regime}',
+            'assign': '#16体制+#0Commander',
+            'priority': 'P0',
+            'ts': now,
+        })
+
+    # E2: GEX ZF穿越（dist绝对值<0.5%=极近临界）
+    gex_dist = abs(float(bus.get('btc_gex_dist', 99) or 99))
+    if gex_dist < 0.5:
+        events.append({
+            'type': 'gex_zf_cross',
+            'msg': f'⚡GEX临界: dist={gex_dist:.2f}%<0.5% ZF即将穿越',
+            'assign': '#17哨兵',
+            'priority': 'P0',
+            'ts': now,
+        })
+
+    # E3: OOM风险（RAM<900MB）
+    try:
+        with open('/proc/meminfo') as _f:
+            mem_avail = int([l for l in _f if 'MemAvailable' in l][0].split()[1]) // 1024
+        if mem_avail < 900:
+            events.append({
+                'type': 'oom_risk',
+                'msg': f'🔴OOM风险: RAM={mem_avail}MB<900MB',
+                'assign': '#21 SRE',
+                'priority': 'P0',
+                'ts': now,
+            })
+    except Exception: pass
+
+    # E4: HCME失效检测
+    fc_n = int(bus.get('btc_fc_n', -1) or -1)
+    if fc_n == 0:
+        events.append({
+            'type': 'hcme_no_data',
+            'msg': '⚠️S11 HCME: n_similar=0 案例库可能失效',
+            'assign': '#4量研+#23记忆',
+            'priority': 'P1',
+            'ts': now,
+        })
+
+    # E5: 字段契约失败
+    p0_missing = int(bus.get('contract_p0_missing', 0) or 0)
+    if p0_missing > 0:
+        events.append({
+            'type': 'contract_fail',
+            'msg': f'🔴字段契约P0缺失{p0_missing}个',
+            'assign': '#3数工',
+            'priority': 'P0',
+            'ts': now,
+        })
+
+    return events
+
 def run():
     now = time.time()
     _log("Commander启动 · 22员工汇总")
@@ -311,12 +398,24 @@ def run():
     strategy = generate_final_strategy(bus)
     _log(f"策略生成: BTC RR={strategy['btc']['rr']:.2f} ETH RR={strategy['eth']['rr']:.2f}")
 
+    # 4b. [Directing Agents] 事件驱动调度
+    events = event_dispatch(bus)
+    if events:
+        _log(f"⚡事件调度: {len(events)}个事件")
+        p0_events = [e for e in events if e.get('priority') == 'P0']
+        if p0_events:
+            evt_lines = ["⚡ [Commander事件调度]"]
+            for e in p0_events:
+                evt_lines.append(f"  {e['msg']} → 派遣{e['assign']}")
+            _push('\n'.join(evt_lines))
+
     # 5. 保存状态
     state = {
         'ts': now,
         'scores': scores,
         'strategy': strategy,
-        'avg_score': avg
+        'avg_score': avg,
+        'events': events,
     }
     CMD_STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2))
 

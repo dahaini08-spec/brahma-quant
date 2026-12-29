@@ -219,6 +219,41 @@ def refresh_bus():
         print(f"[team_bus] 刷新失败: {e}")
 
 
+
+# ── [Grok University·AI Adoption for Teams 2026-12-29 苏摩111] ───────────
+# SLA协议: 员工接口超时自动告警
+# #3数工→7min / #2信号员→5min / #19合规官→1min / #21 SRE→5min
+
+SLA_SPECS = {
+    'state_refresh': {'owner': '#3数工',    'sla_min': 7,  'ts_field': 'state_ts_btc'},
+    'signal_live':   {'owner': '#2信号员',  'sla_min': 5,  'ts_field': 'signal_ts'},
+    'fast_refresh':  {'owner': '#3数工',    'sla_min': 5,  'ts_field': 'fast_refresh_ts'},
+    'supercronic':   {'owner': '#21 SRE',  'sla_min': 5,  'ts_field': 'sc_last_ts'},
+}
+
+def sla_check(bus: dict) -> list:
+    """[SLA协议检查 Grok University 2026-12-29 苏摩111]
+    检查各员工SLA是否超时，返回超时告警列表
+    触发: Commander event_dispatch()调用
+    """
+    import time as _t
+    now = _t.time()
+    alerts = []
+    for task, spec in SLA_SPECS.items():
+        ts = float(bus.get(spec['ts_field'], 0) or 0)
+        if ts == 0:
+            continue  # 无数据跳过
+        elapsed_min = (now - ts) / 60
+        if elapsed_min > spec['sla_min'] * 2:  # 超时2倍才告警，避免误报
+            alerts.append({
+                'task': task,
+                'owner': spec['owner'],
+                'elapsed_min': elapsed_min,
+                'sla_min': spec['sla_min'],
+                'msg': f'⏰SLA超时: {task} {elapsed_min:.0f}min>{spec["sla_min"]}min × 2 → {spec["owner"]}响应'
+            })
+    return alerts
+
 def get_summary() -> str:
     """获取总线摘要（供推送使用）"""
     bus = read_bus()
