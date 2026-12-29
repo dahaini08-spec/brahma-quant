@@ -465,7 +465,8 @@ def push_quality_check(sym: str, full_output: str) -> dict:
     
     result = {'pass': True, 'warnings': [], 'errors': []}
     
-    # 检查1: S7多周期完整性
+    # 检查1: S7多周期完整性 [升级 2026-12-29 苏摩111 #19合规官问责纠错]
+    # 升级: 增加FVG条数≥3验证，防止"标题在但内容空"的截断盲区
     s7_match = _re.search(r'▌ S7.*?(?=\n▌ S[^7])', full_output, _re.DOTALL)
     if s7_match:
         s7_content = s7_match.group()
@@ -473,6 +474,14 @@ def push_quality_check(sym: str, full_output: str) -> dict:
             if tf not in s7_content:
                 result['warnings'].append(f'S7缺失{tf}周期FVG/OB数据')
                 result['pass'] = False
+        # [新增] S7 FVG条数≥3验证: 防止字段名错误导致内容空但标题有
+        fvg_lines = [l for l in s7_content.split('\n') if 'FVG' in l and ('$' in l or 'BEAR' in l or 'BULL' in l)]
+        ob_lines  = [l for l in s7_content.split('\n') if 'OB' in l and ('$' in l or 'age=' in l or 'str=' in l)]
+        if len(fvg_lines) < 3:
+            result['errors'].append(f'S7 FVG数据严重不足: {len(fvg_lines)}行<3行 疑似字段名错误')
+            result['pass'] = False
+        if len(ob_lines) < 1:
+            result['warnings'].append(f'S7 OB数据为空: {len(ob_lines)}行 疑似字段名错误')
     else:
         result['errors'].append('S7步骤未找到')
         result['pass'] = False
