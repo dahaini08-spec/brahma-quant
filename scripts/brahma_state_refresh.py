@@ -3810,6 +3810,29 @@ def _inject_fvg_fullperiod_to_state():
         bull_near = max(below, key=lambda x:x[1]) if below else (0.0, 0.0)
         return bear_near, bull_near
 
+    def _find_ob(klines, px, lookback=30):
+        """[OB多周期修复 2026-12-29 苏摩111 #3数工自审发现]
+        从fapi K线直接计算实体最大OB（BEAR上方阻力/BULL下方支撑）
+        接入位置: TF_MAP循环, 写入ob_{tf}_bear_lo/hi + ob_{tf}_bull_lo/hi
+        """
+        bear_obs = []; bull_obs = []
+        recent = klines[-lookback:] if len(klines) >= lookback else klines
+        for k in recent:
+            try:
+                o,h,l,c = float(k[1]),float(k[2]),float(k[3]),float(k[4])
+                body = abs(c - o); total = h - l
+                if total <= 0 or body / total < 0.55: continue  # 实体≥55%
+                if c < o and o > px:  # 阴线 + 在现价上方 = BEAR OB
+                    bear_obs.append((c, o))
+                elif c > o and c < px:  # 阳线 + 在现价下方 = BULL OB
+                    bull_obs.append((o, c))
+            except Exception: continue
+        # 最近的上方BEAR OB（lo最小=最近）
+        bear_near = min(bear_obs, key=lambda x: x[0]) if bear_obs else (0.0, 0.0)
+        # 最近的下方BULL OB（hi最大=最近）
+        bull_near = max(bull_obs, key=lambda x: x[1]) if bull_obs else (0.0, 0.0)
+        return bear_near, bull_near
+
     TF_MAP = [('5m','5m'), ('15m','15m'), ('1h','1h'), ('4h','4h'), ('1d','1d')]
 
     for sym in ['BTC','ETH']:
@@ -3834,6 +3857,14 @@ def _inject_fvg_fullperiod_to_state():
                     if bull_fvg[0] > 0:
                         updates[f'fvg_{key_prefix}_bull_lo'] = round(bull_fvg[0], 2)
                         updates[f'fvg_{key_prefix}_bull_hi'] = round(bull_fvg[1], 2)
+                    # [OB多周期修复 2026-12-29 苏摩111] 同时计算OB写入
+                    bear_ob, bull_ob = _find_ob(klines, px)
+                    if bear_ob[0] > 0:
+                        updates[f'ob_{key_prefix}_bear_lo'] = round(bear_ob[0], 2)
+                        updates[f'ob_{key_prefix}_bear_hi'] = round(bear_ob[1], 2)
+                    if bull_ob[1] > 0:
+                        updates[f'ob_{key_prefix}_bull_lo'] = round(bull_ob[0], 2)
+                        updates[f'ob_{key_prefix}_bull_hi'] = round(bull_ob[1], 2)
                 except Exception:
                     pass
             # OI squeeze标记
