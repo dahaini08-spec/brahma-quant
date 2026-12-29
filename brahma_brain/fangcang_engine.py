@@ -1374,6 +1374,36 @@ def _load_fangcang_cases() -> list:
             _log.warning(f'[fangcang] 统一主库加载失败: {_e}，回退到分散加载')
             cases = []
 
+    # [HCME修复 2026-12-29 苏摩111] 若主库不可用，优先用hcme_index.json
+    # 根因: fangcang_merged_v2.json归档后，回退路径也无数据 → 0条案例
+    # 修复: hcme_index.json(1154条)作为备用主库，格式兼容
+    if not cases:
+        hcme_path = Path(__file__).parent.parent / 'data' / 'hcme_index.json'
+        if hcme_path.exists():
+            try:
+                raw_hcme = json.loads(hcme_path.read_text())
+                if isinstance(raw_hcme, list):
+                    for d in raw_hcme:
+                        if not isinstance(d, dict): continue
+                        sym = str(d.get('symbol', 'BTCUSDT')).upper().replace('USDT','')
+                        if not sym: sym = 'BTC'
+                        # hcme_index已有vec字段，直接用
+                        c = {
+                            'symbol': sym, '_src_sym': sym + 'USDT',
+                            'regime': d.get('regime', 'CHOP_MID'),
+                            'direction': d.get('direction', 'NONE'),
+                            'outcome': d.get('outcome', 'UNKNOWN'),
+                            'is_win': bool(d.get('is_win', False)),
+                            'is_loss': bool(d.get('is_loss', False)),
+                            'score': float(d.get('score', 0)),
+                            'pnl_pct': float(d.get('pnl_pct', 0)),
+                            'vec': d.get('vec', []),
+                        }
+                        cases.append(c)
+                    _log.info(f'[fangcang] hcme_index备用库加载: {len(cases)}条')
+            except Exception as _eh:
+                _log.warning(f'[fangcang] hcme_index加载失败: {_eh}')
+
     # ② 备用：若主库不可用，回退到旧分散加载
     if not cases:
         _log.warning('[fangcang] 回退到旧分散加载模式')
