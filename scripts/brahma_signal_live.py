@@ -178,6 +178,31 @@ def compute_signal(sym: str) -> dict:
         except Exception:
             regime = 'CHOP_MID'
 
+    # ══ [体制→策略模板映射 2026-12-29 苏摩111] ══════════════════════
+    # 铁律: 体制=确认型环境标签，不决定方向
+    #        体制决定: ①策略类型 ②SL倍数 ③仓位基数 ④TP延伸
+    # 方向由物理信号链路决定（macro_bias→RSI→CVD→GEX）
+    # ════════════════════════════════════════════════════════════════
+    _REGIME_TEMPLATE = {
+        # 体制          策略类型         SL倍数  仓位基数  TP延伸  多单门槛加成
+        'BULL_TREND':  ('回踩多为主',    1.0,    1.0,     1.5,    0),
+        'BULL_EARLY':  ('确认多',        1.1,    0.8,     1.2,    0),
+        'BULL_PEAK':   ('轻仓谨慎',      1.3,    0.5,     0.8,    +20),
+        'BEAR_TREND':  ('反弹空为主',    1.5,    0.5,     1.0,    +30),
+        'BEAR_EARLY':  ('双向埋单',      1.2,    0.6,     1.0,    +15),
+        'BEAR_RECOVERY':('弱反弹',       1.3,    0.6,     0.9,    +10),
+        'CHOP_MID':    ('区间操作',      1.4,    0.5,     0.8,    0),
+        'CHOP_HIGH':   ('高位震荡',      1.5,    0.4,     0.7,    +15),
+        'CHOP_LOW':    ('低位震荡',      1.2,    0.6,     1.0,    -10),
+    }
+    _rt = _REGIME_TEMPLATE.get(regime, ('未知体制', 1.2, 0.6, 1.0, 0))
+    _regime_strategy  = _rt[0]  # 策略类型文字描述
+    _regime_sl_mult   = _rt[1]  # SL倍数（相对ATR1H×1.5基准）
+    _regime_pos_mult  = _rt[2]  # 仓位基数乘数
+    _regime_tp_extend = _rt[3]  # TP延伸倍数
+    _regime_long_gate = _rt[4]  # 多单额外门槛（BEAR体制多单需更强信号）
+    # ════════════════════════════════════════════════════════════════
+
     # [Fix-MacroGuard 2026-12-11 苏摩111] 大周期守卫先于体制
     macro = _macro_guard(sym)
     rsi_1w = macro['rsi_1w']; rsi_1d = macro['rsi_1d']
@@ -321,7 +346,7 @@ def compute_signal(sym: str) -> dict:
             else:
                 e_hi = round(px * 1.005, 1)
                 e_lo = round(px * 0.995, 1)
-        sl    = round(e_lo - max(atr1h * 1.5, e_lo * 0.02), 1)
+        sl    = round(e_lo - max(atr1h * _regime_sl_mult, e_lo * 0.02), 1)  # 体制SL倍数
         # [P1-TP① 2026-12-25 苏摩111] LONG TP优先用止损墙/FVG磁铁，不用过近目标
         # 根因: liq_wall>px*1.02条件太严，$49,878距$49,563仅0.6%也满足→TP太近
         # 修复: 优先用 liq_wall(≥+0.5%) > fvg_1w中点(+15%区域) > atr4h×3.0
@@ -384,7 +409,7 @@ def compute_signal(sym: str) -> dict:
         else:
             e_hi  = round(px * 1.025, 1)
             e_lo  = round(px * 1.020, 1)
-        sl    = round(e_hi + max(atr1h * 1.5, e_hi * 0.02), 1)
+        sl    = round(e_hi + max(atr1h * _regime_sl_mult, e_hi * 0.02), 1)  # 体制SL倍数
         # [Fix-TPDirection 2026-12-15 苏摩111]
         # TP必须在现价下方：优先liq_dn，其次px-1.5×ATR4H(控制RR在合理范围)
         # 根因: liq_pool条件 liq_pool<px*0.97 当liq_pool接近现价时落到fallback
