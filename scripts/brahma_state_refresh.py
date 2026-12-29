@@ -3759,8 +3759,18 @@ def _write_light_state():
             pass
 
 if __name__ == '__main__':
+    # [内存优化 2026-12-29 苏摩111] 替代Swap: gc强制回收+内存上限保护
+    import gc as _gc
+    _gc.collect()
+    import os as _os
+    try:
+        import resource as _res
+        # 软限制2.5GB，防止单进程OOM
+        _res.setrlimit(_res.RLIMIT_AS, (2500*1024*1024, _res.RLIM_INFINITY))
+    except Exception: pass
     _write_light_state()
     main()
+    _gc.collect()
 
 def _inject_fvg_fullperiod_to_state():
     """
