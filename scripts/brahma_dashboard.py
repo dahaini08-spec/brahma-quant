@@ -71,8 +71,11 @@ def run_dashboard():
     ehi = float(btc.get('entry_hi', 0))
     sl  = float(btc.get('sl', 0))
     tp_ok = (tp < elo) if sig == 'SHORT' else (tp > ehi)
-    rr_b = abs(tp-elo)/abs(elo-sl) if sig=='SHORT' and elo>sl and tp<elo else \
-           abs(tp-ehi)/abs(ehi-sl) if sig=='LONG' and ehi>sl and tp>ehi else 0
+    # [Fix-RRDashboard 2026-12-30] 对齐signal_live公式
+    # SHORT: profit=|e_hi-tp| risk=|sl-e_hi|
+    # LONG:  profit=|tp1-e_lo| risk=|e_lo-sl|
+    rr_b = round(abs(ehi-tp)/abs(sl-ehi), 2) if sig=='SHORT' and ehi>0 and sl>ehi and tp<elo else \
+           round(abs(tp-elo)/abs(elo-sl), 2) if sig=='LONG'  and elo>0 and elo>sl and tp>elo else 0
 
     # ── KPI评分（快速版） ──────────────────────────────────
     kpi_scores = {}
@@ -89,8 +92,9 @@ def run_dashboard():
         ob_ok = sum(1 for tf in ['15m','1h','4h','1d','1w']
                     if float(btc.get(f'ob_{tf}_lo',0) or 0) > 0)
         kpi_scores['#3数工'] = ob_ok * 2
-        # 风控
-        rr_score = 10 if rr_b >= 2.0 else 7 if rr_b >= 1.5 else 4
+        # 风控: 用state.rr(signal_live计算),与dashboard重算rr_b独立
+        _rr_state = float(btc.get('rr', 0))
+        rr_score = 10 if _rr_state >= 2.0 else 7 if _rr_state >= 1.5 else 4
         kpi_scores['#5风控'] = rr_score
         # 时序
         taker = float(btc.get('taker_ratio_1h', 1))
