@@ -2753,6 +2753,39 @@ def _inject_macro_lsr_to_state():
                 state_f.write_text(_j.dumps(state, ensure_ascii=False))
         except Exception as _e:
             pass
+    # ══ [第95维度 USDT.D 2026-12-30 苏摩111] ══════════════════════
+    # USDT.D = 市场风险偏好总阀门
+    # USDT.D↑ → 资金逃入稳定币 → BTC承压
+    # USDT.D↓ → 资金流出稳定币买BTC → 上涨
+    # 铁律: USDT.D>9.5%+上升 → 多单门槛+20
+    #        USDT.D<9.0%+下降 → 多单门槛-10
+    try:
+        import urllib.request as _ur2
+        _cg_url = 'https://api.coingecko.com/api/v3/global'
+        _cg_data = _j.loads(_ur2.urlopen(_cg_url, timeout=5).read())
+        _usdt_d = float(_cg_data['data']['market_cap_percentage'].get('usdt', 0))
+        # 趋势判断（与上次对比）
+        _prev_usdt_d = 0.0
+        for _sf in [BASE / 'data' / 'brahma_state_btc.json',
+                    BASE / 'data' / 'brahma_state_eth.json']:
+            if _sf.exists():
+                _prev = float(_j.loads(_sf.read_text()).get('usdt_dominance', 0) or 0)
+                if _prev > 0: _prev_usdt_d = _prev; break
+        _usdt_d_trend = 'UP' if _usdt_d > _prev_usdt_d + 0.05 else                         'DOWN' if _usdt_d < _prev_usdt_d - 0.05 else 'FLAT'
+        # 写入两个state
+        for _sf in [BASE / 'data' / 'brahma_state_btc.json',
+                    BASE / 'data' / 'brahma_state_eth.json']:
+            if _sf.exists():
+                _st = _j.loads(_sf.read_text())
+                _st['usdt_dominance'] = round(_usdt_d, 4)
+                _st['usdt_d_trend']   = _usdt_d_trend
+                # 策略参数调整
+                _st['usdt_d_long_gate_adj'] = -10 if (_usdt_d < 9.0 and _usdt_d_trend == 'DOWN') else                                                20 if (_usdt_d > 9.5 and _usdt_d_trend == 'UP') else 0
+                _sf.write_text(_j.dumps(_st, ensure_ascii=False))
+        print(f'[usdt_d] USDT.D={_usdt_d:.3f}% trend={_usdt_d_trend} ✅')
+    except Exception as _ue:
+        print(f'[usdt_d] 失败: {_ue}')
+    # ═══════════════════════════════════════════════════════════════
     print(f'[state_refresh] macro+lsr_big注入完成')
 
 

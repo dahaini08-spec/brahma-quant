@@ -89,9 +89,10 @@ def run_dashboard():
                      if btc.get(f'fvg_{tf}_bear_lo') or btc.get(f'fvg_{tf}_lo',0))
         kpi_scores['#2信号员'] = min(10, fvg_ok * 2)
         # 数工OB
+        # [P1-OBField 2026-12-30] ob字段名对齐: state用bear_lo，非_lo
         ob_ok = sum(1 for tf in ['15m','1h','4h','1d','1w']
-                    if float(btc.get(f'ob_{tf}_lo',0) or 0) > 0)
-        kpi_scores['#3数工'] = ob_ok * 2
+                    if float(btc.get(f'ob_{tf}_bear_lo') or btc.get(f'ob_{tf}_lo',0) or 0) > 0)
+        kpi_scores['#3数工'] = min(10, ob_ok * 2)
         # 风控: 用state.rr(signal_live计算),与dashboard重算rr_b独立
         _rr_state = float(btc.get('rr', 0))
         rr_score = 10 if _rr_state >= 2.0 else 7 if _rr_state >= 1.5 else 4
