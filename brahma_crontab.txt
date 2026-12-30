@@ -511,3 +511,7 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 50 23 * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 brahma_brain/brahma_square_officer.py --report >> logs/square_officer.log 2>&1  # [2026-12-29 苏摩111 #22] 广场运营官每日质量报告
 
 # [回滚 2026-12-29] brain_core+kpi_tracker cron已移除，违反≤33次/天宪法
+
+# [Dashboard推送 2026-12-30 苏摩111] 每20min推送仪表盘到Jarvis
+# 职责: 让苏摩不需要手动查，自动收到系统状态
+*/20 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_dashboard_push.py >> logs/dashboard_push.log 2>&1
