@@ -586,6 +586,25 @@ def compute_signal(sym: str) -> dict:
         direction = 'WAIT'
         e_lo = e_hi = sl = tp1 = tp2 = tp3 = 0.0
         rr = ev_pct = 0.0
+    # [P1-DualSymConsistency 2026-12-30 苏摩111]
+    # 铁律: BULL体制下ETH SHORT = 方向矛盾 → WAIT
+    # 原因: BTC/ETH相关性0.85+ 同底部1WRSI<30 大涨一起涨，ETH逆势空必亏
+    if sym == 'ETH' and direction == 'SHORT':
+        _btc_sp = Path(__file__).parent.parent / 'data' / 'brahma_state_btc.json'
+        try:
+            import json as _jds; _btc_s = _jds.loads(_btc_sp.read_text()) if _btc_sp.exists() else {}
+            _btc_dir = _btc_s.get('signal_dir', '')
+            _eth_rgm = st.get('regime', '')
+            _rsi1w_e = float(st.get('rsi_1w', 50) or 50)
+            _rsi1w_b = float(_btc_s.get('rsi_1w', 50) or 50)
+            # 触发条件: BTC=LONG + ETH在BULL体制 + 双底部(1W RSI<30)
+            if _btc_dir == 'LONG' and 'BULL' in _eth_rgm and _rsi1w_e < 30 and _rsi1w_b < 30:
+                direction = 'WAIT'
+                e_lo = e_hi = sl = tp1 = tp2 = tp3 = rr = ev_pct = 0.0
+                print(f'[P1-DualSym] ETH SHORT→WAIT: BTC={_btc_dir} ETH={_eth_rgm} 1WRSI={_rsi1w_e:.0f}/{_rsi1w_b:.0f} 双底部方向矛盾')
+        except Exception as _dse:
+            print(f'[P1-DualSym] 检查异常: {_dse}')
+
     # [P0-SLFinal 2026-12-22 苏摩111] 写入前强制以最终entry重算SL，消灭路径不同步
     # 根因: B层/锁定/路径切换后entry_hi/entry_lo被重算，但SL可能是另一条路径的旧值
     # [P0-SLFinal-Sync 2026-12-23 苏摩111] GapReset/B层重算写入d[]但不更新局部变量e_hi/e_lo
