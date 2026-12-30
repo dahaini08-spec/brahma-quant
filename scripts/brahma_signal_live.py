@@ -605,6 +605,22 @@ def compute_signal(sym: str) -> dict:
         except Exception as _dse:
             print(f'[P1-DualSym] 检查异常: {_dse}')
 
+    # [P1-BullTrendShortBan 2026-12-30 苏摩111]
+    # 铁律: BULL_TREND + Hurst>0.75 → 不做空
+    # 原因: 强趋势里阻力区=短暂减速而非反转
+    #        BEAR FVG阻力区的正确用法=多单止盈，不是空单入场
+    # 苏摩111: "BULL_TREND下同时挂空单=完全矛盾"
+    if direction == 'SHORT':
+        try:
+            _h = float(st.get('hurst', 0) or 0)
+            _rgm = st.get('regime', '')
+            if _h > 0.75 and 'BULL' in _rgm:
+                direction = 'WAIT'
+                e_lo = e_hi = sl = tp1 = tp2 = tp3 = rr = ev_pct = 0.0
+                print(f'[P1-BullShortBan] {sym} SHORT→WAIT: {_rgm} Hurst={_h:.3f}>0.75 强趋势不做空')
+        except Exception as _bse:
+            pass
+
     # [P0-SLFinal 2026-12-22 苏摩111] 写入前强制以最终entry重算SL，消灭路径不同步
     # 根因: B层/锁定/路径切换后entry_hi/entry_lo被重算，但SL可能是另一条路径的旧值
     # [P0-SLFinal-Sync 2026-12-23 苏摩111] GapReset/B层重算写入d[]但不更新局部变量e_hi/e_lo
