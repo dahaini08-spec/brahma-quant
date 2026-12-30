@@ -2716,13 +2716,28 @@ def _inject_macro_lsr_to_state():
                         state['loss_streak'] = int(_dd.get('loss_streak', 0) or 0); changed = True
                 except Exception: pass
 
-            # tp兜底: tp=None时从tp1/swing_low/liq_dn推算
-            if not state.get('tp') or float(state.get('tp') or 0) == 0:
-                _tp_v = (float(state.get('tp1') or 0) or
+            # tp兜底+方向验证: [P0-TPStateGuard 2026-12-30 苏摩111]
+            # 根因: state.tp=$50,362(LONG旧值) 但信号已切换SHORT
+            # = tp兜底只检查tp==0，不检查方向是否正确
+            # 修复: 同时验证TP方向，方向错误=强制用tp1重算
+            _tp_cur  = float(state.get('tp') or 0)
+            _tp1_cur = float(state.get('tp1') or 0)
+            _sig_cur = state.get('signal_dir', '')
+            _elo_cur = float(state.get('entry_lo') or 0)
+            _ehi_cur = float(state.get('entry_hi') or 0)
+            _tp_dir_wrong = (
+                (_sig_cur == 'SHORT' and _tp_cur > 0 and _elo_cur > 0 and _tp_cur >= _elo_cur) or
+                (_sig_cur == 'LONG'  and _tp_cur > 0 and _ehi_cur > 0 and _tp_cur <= _ehi_cur)
+            )
+            if not _tp_cur or _tp_cur == 0 or _tp_dir_wrong:
+                if _tp_dir_wrong:
+                    print(f'[P0-TPStateGuard] {_sig_cur} TP方向错误: tp={_tp_cur:,.0f} entry={_elo_cur:,.0f}~{_ehi_cur:,.0f} → 强制用tp1')
+                _tp_v = (_tp1_cur or
                          float(state.get('swing_low') or 0) or
                          float(state.get('liq_dn') or 0))
                 if _tp_v > 0:
                     state['tp'] = round(_tp_v, 1); changed = True
+                    print(f'[P0-TPStateGuard] tp修正: {_tp_cur:,.0f}→{_tp_v:,.0f}')
 
             if changed:
                 state_f.write_text(_j.dumps(state, ensure_ascii=False))
