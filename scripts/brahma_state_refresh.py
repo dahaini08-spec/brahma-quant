@@ -1679,7 +1679,11 @@ def main():
                 try:
                     _ma_d2 = _j_ob.loads(_ma_path.read_text()) if _ma_path.exists() else {}
                 except Exception: _ma_d2 = {}
-                _ob_list = _ma_d2.get('ob_list', [])
+                # [P1-OBSource 2026-12-30 苏摩111] ob_list优先从state读（来源更新鲜）
+                # _ma_d2的ob_list可能为空；state.ob_list由_find_ob注入，含1H/4H/15M/1D
+                _ob_list_ma   = _ma_d2.get('ob_list', [])
+                _ob_list_state= _state_copy.get('ob_list', [])
+                _ob_list = _ob_list_ma if _ob_list_ma else _ob_list_state
                 if isinstance(_ob_list, list):
                     _valid_obs = [o for o in _ob_list if o.get('valid', False)]
                     _ob_bull_cnt = sum(1 for o in _valid_obs if o.get('side','').upper()=='BULL')
@@ -1692,6 +1696,7 @@ def main():
                         if not _obs_1h:
                             _obs_1h_all = [o for o in _ob_list if o.get('tf','')=='1H']
                             _obs_1h = _obs_1h_all  # 无valid时用全量1H OB
+                        _st_px = float(_state_copy.get('price', 0) or 0)
                         if _obs_1h:
                             _best_1h = min(_obs_1h, key=lambda _o: abs(float(_o.get('lo',0)) - _st_px))
                             _ob_1h_lo = float(_best_1h['lo'])
