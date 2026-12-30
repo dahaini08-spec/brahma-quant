@@ -327,13 +327,16 @@ def compute_signal(sym: str) -> dict:
             _fvg15_b  = float(st.get('fvg_15m_bull_lo', 0) or 0)
             _fvg15_bh = float(st.get('fvg_15m_bull_hi', 0) or 0)
             _used_bull_fvg = False
-            # 1H BULL FVG在现价下方1%~5%=最优买入区
-            if _fvg1h_b > px * 0.95 and _fvg1h_b < px * 0.995:
+            # [Fix-EntryFVGThreshold 2026-12-30 苏摩111]
+            # 根因: px*0.995阈值把紧贴现价的FVG排除(如$48,512<$48,566×0.995=$48,323不满足)
+            # 修复: 扩宽阈值→ px*1.001(允许FVG上沿略高于现价=价格刚突破FVG上沿即可用)
+            # 铁律: 1H BULL FVG=执行周期正确锚点，优先于swing_lo
+            if _fvg1h_b > px * 0.95 and _fvg1h_b < px * 1.001:
                 e_lo = round(_fvg1h_b, 1)
                 e_hi = round(_fvg1h_bh if _fvg1h_bh > _fvg1h_b else _fvg1h_b * 1.003, 1)
                 _used_bull_fvg = True
             # 15M BULL FVG（更精确入场）
-            elif _fvg15_b > px * 0.97 and _fvg15_b < px * 0.998:
+            elif _fvg15_b > px * 0.97 and _fvg15_b < px * 1.001:
                 e_lo = round(_fvg15_b, 1)
                 e_hi = round(_fvg15_bh if _fvg15_bh > _fvg15_b else _fvg15_b * 1.003, 1)
                 _used_bull_fvg = True
