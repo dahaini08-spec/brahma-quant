@@ -12,7 +12,37 @@ cd /root/.openclaw/workspace/trading-system
 # 1. supercronic [修复 2026-10-29 苏摩111] 改用supercronic_watchdog.sh直接验证
 # 原因：start_supercronic.sh有重操作(lightgbm/jesse检查)，2s内未必完成
 # watchdog.sh: readlink验证真实二进制 + setsid直接启动 + 验证成功
-bash /root/.openclaw/workspace/trading-system/scripts/supercronic_watchdog.sh >> logs/watchdog.log 2>&1
+# [P1-SCDoubleFork 2026-12-30 苏摩111] 双fork确保PPid=1，彻底脱离任何exec session
+# 根因: nohup/setsid在某些shell下仍绑定到控制终端，session结束时SIGHUP带走
+# 修复: Python双fork = 最强脱离，PPid=1已验证
+python3 -c "
+import subprocess, os, sys
+p = Path = __import__('pathlib').Path
+WORK = '/root/.openclaw/workspace/trading-system'
+SC   = WORK + '/supercronic'
+CRON = WORK + '/brahma_crontab.txt'
+LOG  = WORK + '/logs/supercronic.log'
+# 检查是否已运行
+import subprocess as sp
+alive=False
+for pid in sp.run(['pgrep','-f','supercronic.*brahma_crontab'],capture_output=True,text=True).stdout.split():
+    try:
+        import os.path
+        if 'supercronic' in open(f'/proc/{pid.strip()}/exe').read() if os.path.exists(f'/proc/{pid.strip()}/exe') else False: alive=True
+    except: pass
+if alive: sys.exit(0)
+# 双fork脱离
+pid=os.fork()
+if pid==0:
+    os.setsid()
+    pid2=os.fork()
+    if pid2==0:
+        os.chdir(WORK)
+        with open(LOG,'ab') as log:
+            sp.Popen([SC,CRON],stdout=log,stderr=log,close_fds=True,start_new_session=True)
+    os._exit(0)
+os.waitpid(pid,0)
+" 2>/dev/null || bash /root/.openclaw/workspace/trading-system/scripts/supercronic_watchdog.sh >> logs/watchdog.log 2>&1
 
 # 2. CVD采集器
 if ! pgrep -f "cvd_ws_collector" > /dev/null; then
