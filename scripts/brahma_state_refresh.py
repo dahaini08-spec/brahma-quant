@@ -1685,10 +1685,15 @@ def main():
                     _ob_bull_cnt = sum(1 for o in _valid_obs if o.get('side','').upper()=='BULL')
                     _ob_bear_cnt = sum(1 for o in _valid_obs if o.get('side','').upper()=='BEAR')
                     if _ob_1h_lo == 0.0 or _ob_1h_hi == 0.0:
+                        # [P1-OB1H 2026-12-30 苏摩111] valid_only过滤导致1H OB=0
+                        # 根因: 1H OB距现价3~5%时被标为invalid，但仍是有效结构参考
+                        # 修复: 先找valid，无valid时退化到所有1H OB取最近
                         _obs_1h = [o for o in _valid_obs if o.get('tf','')=='1H']
+                        if not _obs_1h:
+                            _obs_1h_all = [o for o in _ob_list if o.get('tf','')=='1H']
+                            _obs_1h = _obs_1h_all  # 无valid时用全量1H OB
                         if _obs_1h:
-                            # 取age最小（最近）的OB
-                            _best_1h = min(_obs_1h, key=lambda _o: _o.get('age',99))
+                            _best_1h = min(_obs_1h, key=lambda _o: abs(float(_o.get('lo',0)) - _st_px))
                             _ob_1h_lo = float(_best_1h['lo'])
                             _ob_1h_hi = float(_best_1h['hi'])
                     if _ob_4h_lo == 0.0 or _ob_4h_hi == 0.0:
