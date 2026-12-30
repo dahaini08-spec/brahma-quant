@@ -2786,6 +2786,31 @@ def _inject_macro_lsr_to_state():
     except Exception as _ue:
         print(f'[usdt_d] 失败: {_ue}')
     # ═══════════════════════════════════════════════════════════════
+    # [P1-EMAAlign 2026-12-30 苏摩111] ema_align字段计算注入
+    # 职责: #11 EMA体制员工 → 四线对齐度评判
+    for _sym in ['btc','eth']:
+        _sf = _base / 'data' / f'brahma_state_{_sym}.json'
+        if not _sf.exists(): continue
+        try:
+            _st = _j.loads(_sf.read_text())
+            _px = float(_st.get('price', 0))
+            if _px <= 0: continue
+            _emas = {k: float(_st.get(k,0) or 0) for k in
+                     ['ema_8_1h','ema_21_1h','ema_50_1h','ema_200_1h']}
+            _bull = sum(1 for v in _emas.values() if v > 0 and _px > v)
+            _bear = sum(1 for v in _emas.values() if v > 0 and _px < v)
+            _tot  = sum(1 for v in _emas.values() if v > 0)
+            if _tot == 0: continue
+            _st['ema_align'] = ('BULL_ALIGN' if _bull>=3 else
+                                'BEAR_ALIGN' if _bear>=3 else
+                                'BULL_LEAN'  if _bull>_bear else
+                                'BEAR_LEAN'  if _bear>_bull else 'NEUTRAL')
+            # pips_pattern别名
+            if not _st.get('pips_pattern') and _st.get('pip_signal'):
+                _st['pips_pattern'] = _st['pip_signal']
+            _sf.write_text(_j.dumps(_st, ensure_ascii=False))
+        except Exception as _ee:
+            pass
     print(f'[state_refresh] macro+lsr_big注入完成')
 
 
