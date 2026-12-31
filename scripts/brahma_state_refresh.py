@@ -2811,6 +2811,36 @@ def _inject_macro_lsr_to_state():
             _sf.write_text(_j.dumps(_st, ensure_ascii=False))
         except Exception as _ee:
             pass
+    # [P1-StateFieldSync 2026-12-31 苏摩111审计发现]
+    # 问题: SSOT有值但state字段名不一致→read_analysis读state=0
+    # 修复: 从SSOT同步4个字段别名到state
+    _ssot_p = _base / 'data' / 'brahma_vip_ssot.json'
+    if _ssot_p.exists():
+        try:
+            _ssot_all = _j.loads(_ssot_p.read_text())
+            for _sym in ['BTC','ETH']:
+                _sf = _base / 'data' / f'brahma_state_{_sym.lower()}.json'
+                if not _sf.exists(): continue
+                _st = _j.loads(_sf.read_text())
+                _sv = _ssot_all.get(_sym, {})
+                # macd别名: macd_hist_1h→macd_1h
+                if _sv.get('macd_hist_1h') and not _st.get('macd_1h'):
+                    _st['macd_1h'] = float(_sv['macd_hist_1h'])
+                if _sv.get('macd_hist_4h') and not _st.get('macd_4h'):
+                    _st['macd_4h'] = float(_sv['macd_hist_4h'])
+                # deribit_skew同步
+                if _sv.get('deribit_skew') and not _st.get('deribit_skew'):
+                    _st['deribit_skew'] = float(_sv['deribit_skew'])
+                # fr_8h同步
+                if _sv.get('fr_8h_avg') and not _st.get('fr_8h'):
+                    _st['fr_8h'] = float(_sv['fr_8h_avg'])
+                # bybit_oi同步
+                if _sv.get('bybit_oi_chg') and not _st.get('bybit_oi_chg'):
+                    _st['bybit_oi_chg'] = float(_sv['bybit_oi_chg'])
+                _sf.write_text(_j.dumps(_st, ensure_ascii=False))
+            print(f'[state_field_sync] SSOT→state 5字段别名同步完成')
+        except Exception as _sfe:
+            print(f'[state_field_sync] 异常: {_sfe}')
     print(f'[state_refresh] macro+lsr_big注入完成')
 
 
