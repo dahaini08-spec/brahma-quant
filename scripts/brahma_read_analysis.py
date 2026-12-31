@@ -812,6 +812,17 @@ def mode_full(results: list, NOW: str):
                 print(f"\n✅ FRESH: SSOT age={_age_gate:.0f}min < 30min 数据新鲜")
             # ────────────────────────────────────────────────────────────────
 
+            # [P0-StateAgeGuard 2026-12-31 苏摩111]
+            # state_age>30min = 数据污染区 必须在每个步骤前标注
+            _sr_ts = float(_s16.get('ts', 0) or 0)
+            _sr_age = (time.time() - _sr_ts) / 60 if _sr_ts > 0 else 999
+            if _sr_age > 30:
+                print(f"\n{'🚨'*20}")
+                print(f"⚠️ DATA_STALE: state_age={_sr_age:.0f}min > 30min")
+                print(f"⚠️ 以下所有步骤数据来自{_sr_age:.0f}分钟前的快照")
+                print(f"⚠️ 清算/CVD/Taker/FR等实时字段可能严重失真")
+                print(f"⚠️ 信号仅供参考，建议等state刷新后重跑")
+                print(f"{'🚨'*20}\n")
             print(f"\n▌ S1 RSI全周期神经矩阵")
             _rsi_map = {}
             for _tf16 in ['5M','15M','1H','4H','1D','1W']:
@@ -823,16 +834,35 @@ def mode_full(results: list, NOW: str):
                     _ico = '🟢' if float(_rsi16)<35 else '🔴' if float(_rsi16)>70 else ''
                     print(f"  {_tf16}: RSI={_rsi16}{_ico} St={_st16} EMA={_ema16} BB={_bb16}%")
 
-            # S2 清算地图
+            # S2 清算地图 [P0-S2DirectionFix 2026-12-31 苏摩111]
+            # 根因: _liq_up16/dn16用liq_nearest_up/dn
+            #        state_age>30min时这两字段是0
+            #        改用更稳定的 liq_up/liq_dn/liq_short/liq_long字段
+            #        并加入现价方向校验，防止倒置
             print(f"\n▌ S2 清算地图·主力猎杀坐标")
-            _liq_up16=float(_s16.get('liq_nearest_up',0) or 0)
-            _liq_dn16=float(_s16.get('liq_nearest_dn',0) or 0)
-            if _liq_up16: print(f"  上方止损墙: ${_liq_up16:,.{_fmt16}f}({(_liq_up16-_px16)/_px16*100:+.1f}%)")
-            if _liq_dn16: print(f"  下方支撑池: ${_liq_dn16:,.{_fmt16}f}({(_liq_dn16-_px16)/_px16*100:+.1f}%)")
-            if _liq_up16 and _liq_dn16:
-                _up_dist=abs(_liq_up16-_px16)/_px16*100; _dn_dist=abs(_liq_dn16-_px16)/_px16*100
-                _bias = '偏多(上方更近)' if _up_dist<_dn_dist else '偏空(下方更近)'
-                print(f"  主力路径: {_bias} → 先拉${_liq_up16:,.{_fmt16}f}轧空")
+            _liq_up16   = float(_s16.get('liq_up',0) or _s16.get('liq_nearest_up',0) or 0)
+            _liq_dn16   = float(_s16.get('liq_dn',0) or _s16.get('liq_nearest_dn',0) or 0)
+            _liq_short16= float(_s16.get('liq_short',0) or 0)   # 空头集中=上方止损
+            _liq_long16 = float(_s16.get('liq_long',0) or 0)    # 多头集中=下方止损
+            _liq_wall16 = float(_s16.get('liq_wall',0) or 0)
+            # 方向校验: 上方止损墙必须在现价上方
+            _true_above = [v for v in [_liq_up16, _liq_short16] if v > _px16]
+            _true_below = [v for v in [_liq_dn16, _liq_long16, _liq_wall16] if 0 < v < _px16]
+            if _true_above:
+                _best_above = min(_true_above)   # 最近的上方止损
+                print(f"  上方止损墙: ${_best_above:,.{_fmt16}f}({(_best_above-_px16)/_px16*100:+.1f}%)")
+            else:
+                # 现价已突破所有历史止损位 → 无上方止损集群
+                print(f"  上方止损墙: 无(现价已突破所有历史止损位)")
+            if _true_below:
+                _best_below = max(_true_below)   # 最近的下方止损
+                print(f"  下方支撑池: ${_best_below:,.{_fmt16}f}({(_best_below-_px16)/_px16*100:+.1f}%)")
+            if _true_above and _true_below:
+                _up_d=abs(_best_above-_px16)/_px16*100; _dn_d=abs(_best_below-_px16)/_px16*100
+                _bias16='偏多(上方更近)→先轧空' if _up_d<_dn_d else '偏空(下方更近)→先猎多'
+                print(f"  主力路径: {_bias16}")
+            elif not _true_above and _true_below:
+                print(f"  主力路径: 下方猎杀→扫多头止损池")
 
             # S3 EMA结构
             print(f"\n▌ S3 EMA趋势骨架")

@@ -2841,6 +2841,40 @@ def _inject_macro_lsr_to_state():
             print(f'[state_field_sync] SSOT→state 5字段别名同步完成')
         except Exception as _sfe:
             print(f'[state_field_sync] 异常: {_sfe}')
+    # [P1-HCMEInject 2026-12-31 苏摩111]
+    # 根因: hcme_index.json里symbol=BTCUSDT/ETHUSDT
+    #        state_refresh查询时用BTC/ETH → 匹配=0条
+    # 修复: 注入hcme_n/hcme_wr到state（统计历史胜率）
+    _hcme_p = _base / 'data' / 'hcme_index.json'
+    if _hcme_p.exists():
+        try:
+            _hcme_all = _j.loads(_hcme_p.read_text())
+            for _sym in ['BTC','ETH']:
+                _sf = _base / 'data' / f'brahma_state_{_sym.lower()}.json'
+                if not _sf.exists(): continue
+                _st2 = _j.loads(_sf.read_text())
+                _sym_key = f'{_sym}USDT'
+                _regime2 = _st2.get('regime','')
+                # 匹配同symbol+同regime的历史案例
+                _matched = [c for c in _hcme_all
+                            if c.get('symbol','') == _sym_key
+                            and c.get('regime','') == _regime2]
+                _n = len(_matched)
+                _wins = sum(1 for c in _matched if c.get('is_win'))
+                _wr = _wins / _n if _n > 0 else 0.0
+                # 同向胜率
+                _sig2 = _st2.get('signal_dir','') or _st2.get('sig','')
+                _dir_matched = [c for c in _matched if c.get('direction','') == _sig2]
+                _n_dir = len(_dir_matched)
+                _wr_dir = sum(1 for c in _dir_matched if c.get('is_win')) / _n_dir if _n_dir > 0 else 0.0
+                _st2['hcme_n']     = _n
+                _st2['hcme_wr']    = round(_wr, 4)
+                _st2['hcme_n_dir'] = _n_dir
+                _st2['hcme_wr_dir']= round(_wr_dir, 4)
+                _sf.write_text(_j.dumps(_st2, ensure_ascii=False))
+            print(f'[hcme_inject] 完成 BTC/ETH历史胜率注入')
+        except Exception as _he:
+            print(f'[hcme_inject] 异常: {_he}')
     print(f'[state_refresh] macro+lsr_big注入完成')
 
 
