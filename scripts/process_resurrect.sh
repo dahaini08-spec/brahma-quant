@@ -45,9 +45,9 @@ os.waitpid(pid,0)
 " 2>/dev/null || bash /root/.openclaw/workspace/trading-system/scripts/supercronic_watchdog.sh >> logs/watchdog.log 2>&1
 
 # 2. CVD采集器
-if ! pgrep -f "cvd_ws_collector" > /dev/null; then
+if ! pgrep -f "gex_cvd_refresh" > /dev/null; then
     echo "[$(date -u '+%H:%M')] CVD死 → 拉起(setsid)"
-    setsid python3 scripts/cvd_ws_collector.py >> logs/cvd_ws.log 2>&1 < /dev/null &
+    setsid python3 scripts/gex_cvd_refresh.py --symbols BTC ETH >> logs/cvd_ws.log 2>&1 < /dev/null &
     sleep 1
 fi
 
@@ -181,12 +181,12 @@ print('[heal] GEX完成')
 " >> "$_STATE_HEAL_LOG" 2>&1
 
         # Step2: HAR-RV
-        timeout 45 python3 scripts/har_rv_refresh.py >> "$_STATE_HEAL_LOG" 2>&1
+        timeout 45 python3 scripts/brahma_state_refresh.py BTC ETH >> "$_STATE_HEAL_LOG" 2>&1
         echo "[heal] HAR-RV完成" >> "$_STATE_HEAL_LOG"
 
         # Step3: liq_heatmap
-        timeout 20 python3 scripts/liq_heatmap.py BTCUSDT >> "$_STATE_HEAL_LOG" 2>&1
-        timeout 20 python3 scripts/liq_heatmap.py ETHUSDT >> "$_STATE_HEAL_LOG" 2>&1
+        timeout 20 python3 scripts/brahma_liq_map.py --sym BTC >> "$_STATE_HEAL_LOG" 2>&1
+        timeout 20 python3 scripts/brahma_liq_map.py --sym ETH >> "$_STATE_HEAL_LOG" 2>&1
         echo "[heal] liq完成" >> "$_STATE_HEAL_LOG"
 
         # Step4: state_refresh（注入GEX/FVG/liq）
