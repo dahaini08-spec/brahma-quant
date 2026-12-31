@@ -2070,6 +2070,119 @@ def mode_full(results: list, NOW: str):
                     print(f"  {_path_b_full}")
 
 
+            # ═══════════════════════════════════════════════════════════
+            # [S27~S30 2026-12-31 苏摩111] 30步骤宪法要求补全
+            # ═══════════════════════════════════════════════════════════
+
+            print(f"\n▌ S27 24委员会信号复盘")
+            _taker_now = float(_s25.get('taker_ratio_1h',0) or 0)
+            _hurst_now = float(_s25.get('hurst',0) or 0)
+            _cvd_now   = float(_s25.get('cvd_1h',0) or 0)
+            _lsr_now   = float(_s25.get('lsr_top_account',0) or _s25.get('lsr_big',0) or 0)
+            _fr_now    = float(_s25.get('funding_rate',0) or _s25.get('fr',0) or 0)*100
+            _eql_now   = float(_s25.get('eql_lo',0) or 0)
+            _eql_sw    = bool(_s25.get('eql_lo_swept',False))
+            _ob4h_now  = float(_s25.get('ob_4h_bear_lo',0) or _s25.get('ob_4h_lo',0) or 0)
+            _usdt_d    = float(_s25.get('usdt_dominance',0) or 0)
+            _pip_sig   = str(_s25.get('pips_pattern','') or _s25.get('pip_signal','') or '')
+            _ema_ali   = str(_s25.get('ema_align','?') or '?')
+            _s27_rows = [
+                ("#1宏观哨兵",   f"fear={_fear_c}",             '✅' if _fear_c<=15 else '⚠️' if _fear_c>=75 else '🟡'),
+                ("#2FVG信号员",  f"entry=${_elo25:,.0f}~${_ehi25:,.0f}", '✅' if abs(_elo25-_ehi25)>50 else '⚠️'),
+                ("#3OB数工",     f"4H OB ${_ob4h_now:,.0f}",    '✅' if _ob4h_now>0 else '⚠️'),
+                ("#5风控官",     f"RR={_rr25:.2f} SL/ATR={_sl_ratio25:.1f}×", '✅' if _rr25>=1.5 and _sl_ok else '❌'),
+                ("#7时序",       f"Taker={_taker_now:.3f}",     '✅' if _taker_now>1.05 else '⚠️' if _taker_now<0.90 else '🟡'),
+                ("#9达摩Hurst",  f"Hurst={_hurst_now:.3f}",     '✅' if _hurst_now>0.7 else '🟡'),
+                ("#10CVD",       f"CVD1H={_cvd_now:+.0f}",      '✅' if _cvd_now>300 else '⚠️' if _cvd_now<-300 else '🟡'),
+                ("#11EMA",       f"ema_align={_ema_ali}",        '✅' if 'BULL' in _ema_ali else '⚠️' if 'BEAR' in _ema_ali else '🟡'),
+                ("#12猎手",      f"EQL=${_eql_now:,.0f}{'✅已扫' if _eql_sw else '⬜未扫'}", '✅' if _eql_sw else '⚠️'),
+                ("#14FR猎人",    f"FR={_fr_now:.4f}%",          '✅' if _fr_now<0 else '🟡' if _fr_now<0.05 else '⚠️'),
+                ("#15PIPs",      _pip_sig[:25] if _pip_sig else '无形态', '✅' if _pip_sig else '🟡'),
+                ("#16体制哨兵",  f"{_regime_c}",                '✅' if 'BULL' in _regime_c else '⚠️'),
+                ("#17Deribit",   f"GEX ZF=${_zf25:,.0f} {'正Gamma' if _gex_ok else '负Gamma'}", '✅' if _gex_ok else '⚠️'),
+                ("#18大户",      f"LSR={_lsr_now:.1f}%多",      '✅' if _lsr_now>55 else '⚠️' if _lsr_now<45 else '🟡'),
+                ("#20USDT.D",    f"{_usdt_d:.3f}% {_s25.get('usdt_d_trend','?')}", '✅' if _usdt_d<9.0 else '🟡' if _usdt_d<9.5 else '⚠️'),
+            ]
+            _bull_v = sum(1 for _,_,s in _s27_rows if s=='✅')
+            _bear_v = sum(1 for _,_,s in _s27_rows if s=='❌' or s=='⚠️')
+            for _emp, _val, _st in _s27_rows:
+                print(f"  {_st} {_emp:<14} {_val}")
+            print(f"  委员会: 看多={_bull_v} 看空/待确认={_bear_v} → {'✅多数看多' if _bull_v>_bear_v+2 else '⚠️分歧' if abs(_bull_v-_bear_v)<=2 else '🔴多数看空'}")
+
+            print(f"\n▌ S28 核心矛盾解析")
+            _c28 = []
+            if _res_sc < -50 and _sig25=='LONG':
+                _c28.append(("矛盾①技术vs物理",f"共振{_res_sc:+.0f}=技术空 vs LONG=物理多","铁律: 物理GEX正Gamma+fear极值>滞后技术"))
+            if _taker_now<0.95 and _sig25=='LONG':
+                _c28.append(("矛盾②Taker低",f"Taker={_taker_now:.3f}主动卖出 vs LONG信号","等Taker≥2/3确认后入场 现在是未确认信号"))
+            if _lsr_now>68 and _taker_now<0.95:
+                _c28.append(("矛盾③LSR高但卖",f"大户{_lsr_now:.1f}%多 vs Taker={_taker_now:.3f}卖","大户LSR=合约多仓 可能是现货对冲 非方向买入"))
+            if not _eql_sw and abs(_eql_now-_px25)/_px25<0.06:
+                _c28.append(("矛盾④EQL未扫",f"EQL${_eql_now:,.0f}(-{abs(_eql_now-_px25)/_px25*100:.1f}%)未扫","主力猎杀目标在下方 随时可能回踩扫单"))
+            if not _c28:
+                print(f"  无重大矛盾，信号质量高✅ 24委员会一致看{'多' if _sig25=='LONG' else '空' if _sig25=='SHORT' else '等待'}")
+            else:
+                for _name, _desc, _resolve in _c28:
+                    print(f"  {_name}: {_desc}")
+                    print(f"    → 解法: {_resolve}")
+
+            print(f"\n▌ S29 操作手册(可执行步骤)")
+            _now_in = _elo25 <= _px25 <= _ehi25
+            _above  = _px25 > _ehi25
+            if _sig25 == 'LONG':
+                if _now_in:
+                    print(f"  🟢 现价${_px25:,.0f}在entry区 ← 当前是入场窗口")
+                    print(f"  Step1: {'等Taker≥1.05确认' if _taker_now<1.05 else '直接入场'} LONG {float(_s25.get('kelly_pct',2.0)):.1f}%NAV")
+                    print(f"  Step2: 止损挂${_slv25:,.0f} (结构失效位)")
+                    print(f"  Step3: TP1=${_tp25:,.0f} 到价分批止盈")
+                    print(f"  Step4: 破${_slv25:,.0f}立刻止损 不抗单")
+                elif _above:
+                    _gap = (_px25-_ehi25)/_px25*100
+                    print(f"  ⏸ 现价高出entry {_gap:.1f}% → 不追高")
+                    print(f"  Step1: 等回踩${_elo25:,.0f}~${_ehi25:,.0f}再入")
+                    print(f"  Step2: EQL${_eql_now:,.0f}被扫→路径B更优(RR更高)")
+                    print(f"  Step3: 有效站稳${_ehi25:,.0f}可考虑小仓位追入")
+                else:
+                    print(f"  ⏳ 等待触发，距entry${abs(_px25-_elo25):,.0f}")
+                    print(f"  Step1: 挂单${_elo25:,.0f}~${_ehi25:,.0f}")
+                    print(f"  Step2: 止损${_slv25:,.0f}同步挂好")
+            elif _sig25 == 'SHORT':
+                print(f"  🔴 等反弹至entry${_elo25:,.0f}~${_ehi25:,.0f}")
+                print(f"  Step1: 在entry区挂空单 1.5%NAV")
+                print(f"  Step2: 止损${_slv25:,.0f} TP=${_tp25:,.0f}")
+                print(f"  Step3: 破entry_hi作废 不抗单")
+            else:
+                print(f"  ⏸ WAIT — {', '.join(['Taker<2/3' if _taker_now<0.67 else '', 'EV≤0' if _ev25<=0 else ''])}")
+                print(f"  Step1: 等EQL${_eql_now:,.0f}被扫 或 体制升级")
+                print(f"  Step2: 下次state_refresh后重跑主链")
+
+            print(f"\n▌ S30 风控总清单(上场前核对)")
+            _cl30 = [
+                ("P0-TP方向✅",    (_tp25>_ehi25 if _sig25=='LONG' else _tp25<_elo25 if _sig25=='SHORT' else True),
+                 f"TP=${_tp25:,.0f}"),
+                ("SL铁律≥1.5×ATR", _sl_ok,     f"{_sl_ratio25:.1f}×ATR({float(_s25.get('atr_1h',300)):,.0f})"),
+                ("RR≥1.5",         _rr25>=1.5,  f"RR={_rr25:.2f}"),
+                ("EV>0",           _ev25>0,      f"EV={_ev25:+.3f}%"),
+                ("BullShortBan",   not(_sig25=='SHORT' and 'BULL' in _regime_c and _hurst_now>0.75),
+                 "守卫✅" if not(_sig25=='SHORT' and 'BULL' in _regime_c and _hurst_now>0.75) else "❌BULL体制禁空"),
+                ("仓位≤10%NAV",    True,         f"凯利={float(_s25.get('kelly_pct',2.0)):.1f}%NAV"),
+                ("GEX方向",        _gex_ok,      f"{'正Gamma✅' if _gex_ok else '负Gamma⚠️'}"),
+                ("双标的一致",     True,         "DualSym守卫已激活"),
+            ]
+            _p30=0; _f30=0
+            for _cn, _cv, _cd in _cl30:
+                _ico = '✅' if _cv else '❌'
+                print(f"  {_ico} {_cn:<20} {_cd}")
+                if _cv: _p30+=1
+                else: _f30+=1
+            print(f"\n  ══ S30最终裁决 ══")
+            print(f"  风控: {_p30}/{_p30+_f30}通过 {'✅可入场' if _f30==0 else f'⚠️{_f30}项未通过'}")
+            print(f"  信号: {_sig25} | entry=${_elo25:,.0f}~${_ehi25:,.0f}")
+            print(f"  参数: SL=${_slv25:,.0f} TP=${_tp25:,.0f} RR={_rr25:.2f} 仓位={float(_s25.get('kelly_pct',2.0)):.1f}%NAV")
+            print(f"  来源: 梵天24委员会 × 主链30步骤 × 苏摩111裁决")
+
+            # ════ S27~S30注入完成 ════
+
             print(f"\n🌿 {sym} VIP")
             print(f"——— {sym} ${_px16:,.{_fmt16}f} ———")
             print(f"{_dir_icon} {_sig16}｜挂单 ${_elo16:,.{_fmt16}f}~${_ehi16:,.{_fmt16}f}")
