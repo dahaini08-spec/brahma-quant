@@ -2397,6 +2397,43 @@ def mode_full(results: list, NOW: str):
                 _one_liner = f'系统WAIT：{", ".join(_confirm_signals[:2]) if _confirm_signals else "等待条件成熟"}。'
             if _one_liner:
                 print(f"\n  ★梵天大脑一句话: {_one_liner}")
+            # [P0-DirectionConflict 2026-12-31 苏摩111]
+            # 根因: 同一价位既出多单又出空单 → 逻辑矛盾无法执行
+            # 修复: 按GEX ZF划分方向区间 确保策略方向自洽
+            print(f"  {'─'*50}")
+            print(f"  ▌ S26-ZONE 价格区间方向矩阵（百倍合约铁律）")
+            _zf26 = float(_s25.get('gex_zero_flip', 0) or _zf25)
+            _swhi26 = float(_s25.get('swing_high', 0) or 0)
+            _in_pos_gamma = _px25 > _zf26
+            _near_swing   = _swhi26 > 0 and abs(_px25 - _swhi26) / _px25 < 0.015
+            # 方向分区
+            if _in_pos_gamma and not _near_swing:
+                _zone = 'POS_GAMMA_LONG_ONLY'
+                _zone_desc = f'正Gamma区(现价${_px25:,.0f}>ZF${_zf26:,.0f}) → 只做多'
+                _short_ok = False
+                _short_trigger = f'等跌破ZF${_zf26:,.0f}后才激活空单'
+            elif not _in_pos_gamma:
+                _zone = 'NEG_GAMMA_BOTH'
+                _zone_desc = f'负Gamma区(现价${_px25:,.0f}<ZF${_zf26:,.0f}) → 多空双向'
+                _short_ok = True
+                _short_trigger = '已在负Gamma区 空单可激活'
+            elif _near_swing:
+                _zone = 'SWING_REJECTION_ZONE'
+                _zone_desc = f'接近swing_hi${_swhi26:,.0f}(距{abs(_px25-_swhi26)/_px25*100:.1f}%) → 多单谨慎+结构空单埋伏'
+                _short_ok = True
+                _short_trigger = f'触碰${_swhi26:,.0f}+阴包确认后激活空单'
+            else:
+                _zone = 'NEUTRAL'
+                _zone_desc = '中性区'
+                _short_ok = True
+                _short_trigger = '根据结构决定'
+            print(f"  当前区间: {_zone}")
+            print(f"  方向规则: {_zone_desc}")
+            if not _short_ok:
+                print(f"  ⚠️ 空单封锁: {_short_trigger}")
+            else:
+                print(f"  ✅ 空单条件: {_short_trigger}")
+            print(f"  → 本轮策略只出{'多单' if not _short_ok else '多单+条件空单'}")
             # ══ S26升级注入完成 ══
 
             # ════ S27~S30注入完成 ════
