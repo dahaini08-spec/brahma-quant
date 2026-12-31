@@ -1984,6 +1984,8 @@ def mode_full(results: list, NOW: str):
                 _oi_desc = 'OI7日堆积 多头建仓中✅' if _oi7d26 > 3 else 'OI7日减少 多头离场⚠️' if _oi7d26 < -3 else 'OI中性'
                 print(f"  层3OI7日(S5): {_oi7d26:+.1f}% {_oi_desc}")
 
+            # [P0-BugFix-px_chg26 2026-12-31 苏摩111] _px_chg26未定义修复
+            _px_chg26 = (_px25 - float(_s25.get('prev_close', _px25) or _px25)) / _px25 * 100 if _px25 > 0 else 0.0
             # [S26-TimeSeq 2026-12-24 苏摩111] 轧空vs真实建仓识别层
             # 三方评估落地: 价格↑+OI↓+Taker<0.9 = 轧空反弹（空头被迫平仓，非主力建仓）
             _oi1h_chg26 = float(_s25.get('oi_1h_chg', 0) or 0)
