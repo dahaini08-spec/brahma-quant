@@ -2211,6 +2211,194 @@ def mode_full(results: list, NOW: str):
             print(f"  参数: SL=${_slv25:,.0f} TP=${_tp25:,.0f} RR={_rr25:.2f} 仓位={float(_s25.get('kelly_pct',2.0)):.1f}%NAV")
             print(f"  来源: 梵天24委员会 × 主链30步骤 × 苏摩111裁决")
 
+
+            # ══ [S26升级 2026-12-31 苏摩111] 注入S8/S17/S18/S19b缺失12维度 ══
+            # 合约视角最复杂解读层：期权物理/波动率/跨所/RRF/精准挂单
+
+            print(f"  {'─'*50}")
+            print(f"  ▌ S26-OPT 期权物理边界（S8维度整合）")
+            # _kap/_iv/_harv_lo/_harv_hi 在S8定义，S26可直接引用
+            _kap_s26   = float(_s25.get('kappa', 0) or _kap if '_kap' in dir() else 0)
+            _iv_s26    = float(_s25.get('iv_pct', 0) or _iv if '_iv' in dir() else 0)
+            _harv_lo26 = float(_s25.get('harv_lo', 0) or _harv_lo if '_harv_lo' in dir() else 0)
+            _harv_hi26 = float(_s25.get('harv_hi', 0) or _harv_hi if '_harv_hi' in dir() else 0)
+            _skew_s26  = float(_s25.get('deribit_skew', 0) or 0)
+            _pcr_s26   = float(_s25.get('pcr', 0) or 0)
+            # 期权解读
+            _opt_bias = '看涨(机构买CALL)' if _kap_s26 < -0.05 else '看跌(机构买PUT)' if _kap_s26 > 0.05 else '中性'
+            _skew_bias = '空头保险(市场担忧下跌)' if _skew_s26 > 10 else '看涨(市场乐观)' if _skew_s26 < -10 else '中性'
+            print(f"  κ={_kap_s26:+.3f} → {_opt_bias}")
+            print(f"  Deribit Skew={_skew_s26:+.1f}% → {_skew_bias}")
+            if _pcr_s26 > 0:
+                _pcr_bias = 'PUT>CALL 市场买保险(偏多反指)' if _pcr_s26 > 1.0 else 'CALL>PUT 乐观' if _pcr_s26 < 0.7 else '均衡'
+                print(f"  PCR={_pcr_s26:.2f} → {_pcr_bias}")
+            if _iv_s26 > 0:
+                _iv_desc = f"IV={_iv_s26:.0f}% {'⚡大波动临近(>90%)' if _iv_s26 >= 90 else '中等波动'}"
+                print(f"  {_iv_desc}")
+            if _harv_lo26 > 0:
+                _harv_desc = f"HAR-RV波动预测区间: ${_harv_lo26:,.{_fmt_u}f}~${_harv_hi26:,.{_fmt_u}f}"
+                _harv_pct = abs(_px25 - _harv_lo26) / _px25 * 100
+                _harv_warn = f" ← {'⚠️极端下行风险' if _harv_pct > 10 else f'预测最大跌幅-{_harv_pct:.1f}%'}"
+                print(f"  {_harv_desc}{_harv_warn}")
+            # 期权综合判断
+            _opt_summary = ''
+            if _iv_s26 >= 90 and _skew_s26 > 5:
+                _opt_summary = '高IV+PUT偏斜 = 大波动+下行对冲 机构在hedging'
+            elif _iv_s26 >= 90 and _kap_s26 > 0.05:
+                _opt_summary = '高IV+κ看涨 = 大波动预期+多头押注并存'
+            elif _skew_s26 < -10:
+                _opt_summary = '负偏斜 = 市场不对称看涨 机构净买CALL'
+            else:
+                _opt_summary = '期权市场中性偏谨慎'
+            print(f"  期权综合: {_opt_summary}")
+
+            print(f"  {'─'*50}")
+            print(f"  ▌ S26-FR 资金费率历史+跨所（S17/S18维度整合）")
+            _fr_8h_s26   = float(_s25.get('fr_8h_avg', 0) or _s25.get('fr_8h', 0) or 0)
+            _bybit_s26   = float(_s25.get('multiex_bybit_chg', 0) or _s25.get('bybit_oi_chg', 0) or 0)
+            _bybit_oi_s26= float(_s25.get('multiex_bybit_oi', 0) or 0)
+            _fr_tr_s26   = str(_s25.get('fr_trend', '') or '')
+            _fr_s26      = float(_s25.get('funding_rate', 0) or _s25.get('fr', 0) or 0) * 100
+            # FR解读
+            _fr_contract = ''
+            if _fr_s26 > 0.05:
+                _fr_contract = f'FR={_fr_s26:.4f}% 多头付费过高 → 多单持有成本高 追高风险'
+            elif _fr_s26 < -0.01:
+                _fr_contract = f'FR={_fr_s26:.4f}% 空头付费 → 市场过度做空 反转信号'
+            elif 'FALLING' in _fr_tr_s26:
+                _fr_contract = f'FR={_fr_s26:.4f}% 下降趋势 → 空头减仓✅ 多头成本降低'
+            else:
+                _fr_contract = f'FR={_fr_s26:.4f}% 正常范围'
+            print(f"  合约FR解读: {_fr_contract}")
+            if _fr_8h_s26 != 0:
+                print(f"  FR8H均值={_fr_8h_s26*100:.4f}% ({'偏多付费' if _fr_8h_s26 > 0 else '偏空付费'})")
+            # Bybit跨所解读
+            if _bybit_s26 != 0:
+                _bybit_desc = f"Bybit OI变化={_bybit_s26:+.2f}%"
+                if _bybit_oi_s26 > 0:
+                    _bybit_desc += f" (规模${_bybit_oi_s26/1e9:.2f}B)"
+                _bybit_signal = '跨所一致增仓✅' if _bybit_s26 > 0 else '跨所减仓⚠️'
+                print(f"  {_bybit_desc} → {_bybit_signal}")
+                # 跨所一致性
+                _oi_1h_s26 = float(_s25.get('oi_1h_chg', 0) or 0)
+                if _bybit_s26 > 0 and _oi_1h_s26 > 0:
+                    print(f"  BN+Bybit双所同向增仓 = 机构级建仓信号✅")
+                elif _bybit_s26 < 0 and _oi_1h_s26 < 0:
+                    print(f"  BN+Bybit双所同向减仓 = 机构级离场信号⚠️")
+
+            print(f"  {'─'*50}")
+            print(f"  ▌ S26-OI OI分类+Z-Score（S5b维度整合）")
+            _z_s26      = float(_s25.get('oi_z_score', 0) or 0)
+            _oi_cls_s26 = str(_s25.get('oi_class', '') or _s25.get('oi_category', '') or '')
+            _oi1h_s26   = float(_s25.get('oi_1h_chg', 0) or 0)
+            _oi4h_s26   = float(_s25.get('oi_4h_chg', 0) or 0)
+            _oi7d_s26   = float(_s25.get('oi_7d_chg_pct', 0) or 0)
+            _sws_s26    = int(_s25.get('taker_sws_score', 0) or 0)
+            # OI解读
+            _oi_interp = ''
+            if _oi1h_s26 > 0.5 and float(_s25.get('taker_ratio_1h', 1)) > 1.05:
+                _oi_interp = f'OI{_oi1h_s26:+.2f}%+Taker>{1.05:.2f} = 主动开多✅'
+            elif _oi1h_s26 > 0.5 and float(_s25.get('taker_ratio_1h', 1)) < 0.95:
+                _oi_interp = f'OI{_oi1h_s26:+.2f}%+Taker<0.95 = 主动开空(砸盘式建空仓)'
+            elif _oi1h_s26 < -0.3:
+                _oi_interp = f'OI{_oi1h_s26:+.2f}% 去杠杆/平仓 → 波动率预期降低'
+            else:
+                _oi_interp = f'OI{_oi1h_s26:+.2f}% 温和变动'
+            print(f"  1H OI: {_oi_interp}")
+            if _oi4h_s26 != 0:
+                print(f"  4H OI={_oi4h_s26:+.2f}% 7日={_oi7d_s26:+.1f}% SWS={_sws_s26}/3")
+            if abs(_z_s26) > 1.5:
+                print(f"  Z-Score={_z_s26:.2f} {'⚠️异常建仓(|Z|>1.5) 可能预示大行情' if abs(_z_s26)>1.5 else ''}")
+            if _oi_cls_s26:
+                print(f"  OI分类: {_oi_cls_s26}")
+
+            print(f"  {'─'*50}")
+            print(f"  ▌ S26-RRF 多模型融合裁决（S19b整合）")
+            _rrf_s26 = _rrf_score if '_rrf_score' in dir() else 0
+            _rrf_v26 = _rrf_verdict if '_rrf_verdict' in dir() else '未知'
+            _mc_p_s26  = float(_s25.get('mc_p_up', 0) or _mc_p25 if '_mc_p25' in dir() else 0)
+            _mc_e_s26  = float(_s25.get('mc_edge', 0) or _mc_edge if '_mc_edge' in dir() else 0)
+            _res_sc26  = int(_res_sc if '_res_sc' in dir() else _s25.get('resonance_score', 0) or 0)
+            _whale_s26 = str(_s25.get('whale_signal', '') or _whale25 if '_whale25' in dir() else '')
+            _toxic_s26 = float(_s25.get('toxic_score', 0) or 0)
+            print(f"  RRF融合={_rrf_s26:.0f}/100 {_rrf_v26}")
+            # RRF维度解读
+            _gex_ok26  = _px25 > _zf25 if _zf25 > 0 else False
+            _cvd_ok26  = _cvd_c > 300 if '_cvd_c' in dir() else False
+            _fear_ok26 = _fear_c <= 20 if '_fear_c' in dir() else False
+            _taker_s26 = float(_s25.get('taker_ratio_1h', 0) or 0)
+            print(f"  GEX正Gamma={_gex_ok26} CVD>300={_cvd_ok26} fear≤20={_fear_ok26} Taker>{1.0}={_taker_s26>1.0}")
+            # MC概率院
+            if _mc_p_s26 > 0:
+                print(f"  MC概率院: P(上涨4H)={_mc_p_s26:.3f} edge={_mc_e_s26:+.3f}")
+                _mc_desc = '✅正期望可入场' if _mc_p_s26 > 0.52 else '⚠️胜率不足等待'
+                print(f"  → {_mc_desc} (基准胜率=0.480)")
+            # 鲸鱼解读
+            if _whale_s26:
+                _whale_desc = {'WHALE_BULL': '鲸鱼主动买入✅ 聪明钱方向多',
+                               'WHALE_BEAR': '鲸鱼主动卖出⚠️ 聪明钱方向空',
+                               'MILD_BULL': '鲸鱼轻度偏多',
+                               'MILD_BEAR': '鲸鱼轻度偏空'}.get(_whale_s26, _whale_s26)
+                print(f"  鲸鱼: {_whale_desc}")
+            # 毒性分
+            if _toxic_s26 > 0:
+                _tox_desc = '✅低毒性 安全入场' if _toxic_s26 < 50 else '⚠️高毒性 操控风险'
+                print(f"  毒性分={_toxic_s26:.1f} {_tox_desc}")
+            # 共振解读
+            print(f"  跨周期共振={_res_sc26:+.0f} {'⚠️技术极度看空 物理优先' if _res_sc26 <= -80 else '✅技术看多' if _res_sc26 >= 50 else '中性分化'}")
+
+            print(f"  {'─'*50}")
+            print(f"  ▌ S26-EXEC 合约精准执行方案（总裁决）")
+            # 合约视角三维度：方向/仓位/止损
+            _kelly_s26 = float(_s25.get('kelly_pct', 2.0) or 2.0)
+            _regime_desc_full = {
+                'BULL_TREND': '趋势多头｜顺势做多 SL倍数×2.0 可加仓',
+                'BULL_EARLY': '多头初期｜轻仓建仓 SL倍数×2.5 等确认',
+                'BEAR_RECOVERY': '熊市反弹｜控仓1%NAV SL倍数×2.0',
+                'BEAR_EARLY': '空头初期｜空单优先 SL倍数×2.0',
+                'BEAR_TREND': '趋势空头｜只空不多 SL倍数×1.5',
+                'CHOP': '震荡体制｜双向均危 仓位减半'
+            }.get(_regime_c, f'{_regime_c}')
+            print(f"  体制: {_regime_c} → {_regime_desc_full}")
+            # 合约关键风控
+            _lev_ok = True  # 杠杆建议
+            _lev_suggest = '10x' if _rrf_s26 >= 60 else '5~10x'
+            print(f"  凯利仓位: {_kelly_s26:.1f}%NAV | 建议杠杆: {_lev_suggest}")
+            # 入场条件矩阵
+            _in_entry = _elo25 <= _px25 <= _ehi25
+            _above_entry = _px25 > _ehi25
+            print(f"  当前状态: {'✅在entry区' if _in_entry else '⚠️高于entry_hi' if _above_entry else '⏳等待触发'}")
+            if _above_entry:
+                _gap_pct26 = (_px25 - _ehi25) / _px25 * 100
+                print(f"  现价高于entry_hi {_gap_pct26:.1f}% → 禁止追入")
+                print(f"  等待: ①回踩entry_lo=${_elo25:,.{_fmt_u}f} 或 ②EQL扫单反弹")
+            # 确认信号清单
+            _confirm_signals = []
+            if _taker_s26 < 1.0: _confirm_signals.append(f'Taker从{_taker_s26:.3f}升>1.05')
+            if not _cvd_ok26: _confirm_signals.append(f'CVD从{_cvd_c if "_cvd_c" in dir() else 0:+.0f}转正>+300')
+            if not _gex_ok26: _confirm_signals.append(f'站回GEX ZF${_zf25:,.{_fmt_u}f}')
+            if _confirm_signals:
+                print(f"  入场确认清单(需满足):")
+                for s in _confirm_signals:
+                    print(f"    □ {s}")
+            else:
+                print(f"  入场确认: 条件已满足✅可执行")
+            # 作废条件
+            print(f"  作废条件: {'跌破' if _sig25=='LONG' else '突破'}${_slv25:,.{_fmt_u}f} → 立刻止损")
+            # 最终一句话
+            _one_liner = ''
+            if _sig25 == 'LONG' and _above_entry and not _gex_ok26:
+                _one_liner = f'现价${_px25:,.{_fmt_u}f}在GEX负Gamma区且高于entry {_gap_pct26:.1f}%，等回踩${_elo25:,.{_fmt_u}f}~${_ehi25:,.{_fmt_u}f}后确认Taker>1.05再入，止损${_slv25:,.{_fmt_u}f}，目标${_tp25:,.{_fmt_u}f}。'
+            elif _sig25 == 'LONG' and not _gex_ok26:
+                _one_liner = f'GEX负Gamma做市商助跌，等站回${_zf25:,.{_fmt_u}f}转正Gamma后轻仓入场，或等EQL被扫反弹更优。'
+            elif _sig25 == 'LONG' and _gex_ok26:
+                _one_liner = f'GEX正Gamma✅当前entry区间有效，确认Taker>1.05+CVD>0即可入场LONG。'
+            elif _sig25 == 'WAIT':
+                _one_liner = f'系统WAIT：{", ".join(_confirm_signals[:2]) if _confirm_signals else "等待条件成熟"}。'
+            if _one_liner:
+                print(f"\n  ★梵天大脑一句话: {_one_liner}")
+            # ══ S26升级注入完成 ══
+
             # ════ S27~S30注入完成 ════
 
             print(f"\n🌿 {sym} VIP")
