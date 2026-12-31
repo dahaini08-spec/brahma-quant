@@ -1,86 +1,30 @@
 {
-  "date": "2026-12-30",
-  "daily_count": 10,
+  "date": "2026-12-31",
+  "daily_count": 3,
   "slots": {
     "eg_00:30": {
       "status": "published",
       "type": "evergreen",
-      "post_id": "404272800925396",
+      "post_id": "404627215307356",
       "gate_result": "pass",
       "reason": "",
-      "updated_at": "2026-12-30T00:30:14.328745+00:00"
-    },
-    "data_01:00": {
-      "status": "published",
-      "type": "data",
-      "post_id": "404280165324399",
-      "gate_result": "pass",
-      "reason": "",
-      "updated_at": "2026-12-30T01:00:12.286629+00:00"
-    },
-    "eg_02:00": {
-      "status": "published",
-      "type": "evergreen",
-      "post_id": "404294920372070",
-      "gate_result": "pass",
-      "reason": "",
-      "updated_at": "2026-12-30T02:00:14.600676+00:00"
+      "updated_at": "2026-12-31T00:32:21.290675+00:00"
     },
     "eg_04:00": {
       "status": "published",
       "type": "evergreen",
-      "post_id": "404324656812406",
+      "post_id": "404678562853746",
       "gate_result": "pass",
       "reason": "",
-      "updated_at": "2026-12-30T04:01:14.472848+00:00"
+      "updated_at": "2026-12-31T04:01:17.319227+00:00"
     },
     "eg_06:00": {
       "status": "published",
       "type": "evergreen",
-      "post_id": "404353888271434",
+      "post_id": "404707789330134",
       "gate_result": "pass",
       "reason": "",
-      "updated_at": "2026-12-30T06:00:11.057821+00:00"
-    },
-    "eg_08:00": {
-      "status": "published",
-      "type": "evergreen",
-      "post_id": "404383380556129",
-      "gate_result": "pass",
-      "reason": "",
-      "updated_at": "2026-12-30T08:00:11.325824+00:00"
-    },
-    "eg_10:00": {
-      "status": "published",
-      "type": "evergreen",
-      "post_id": "404412871221687",
-      "gate_result": "pass",
-      "reason": "",
-      "updated_at": "2026-12-30T10:00:11.192940+00:00"
-    },
-    "eg_11:30": {
-      "status": "published",
-      "type": "evergreen",
-      "post_id": "404434990176140",
-      "gate_result": "pass",
-      "reason": "",
-      "updated_at": "2026-12-30T11:30:11.333531+00:00"
-    },
-    "eg_12:00": {
-      "status": "published",
-      "type": "evergreen",
-      "post_id": "404442364039600",
-      "gate_result": "pass",
-      "reason": "",
-      "updated_at": "2026-12-30T12:00:11.592745+00:00"
-    },
-    "data_13:00": {
-      "status": "published",
-      "type": "data",
-      "post_id": "404457129747547",
-      "gate_result": "pass",
-      "reason": "",
-      "updated_at": "2026-12-30T13:00:16.487956+00:00"
+      "updated_at": "2026-12-31T06:00:12.668218+00:00"
     }
   },
   "fallback_pool": {
