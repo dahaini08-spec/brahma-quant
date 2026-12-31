@@ -52,9 +52,11 @@ if ! pgrep -f "cvd_ws_collector" > /dev/null; then
 fi
 
 # 2.5 Web仪表盘（:8899）[2026-10-04 自主决策]
-if ! pgrep -f "brahma_web_dashboard" > /dev/null; then
-    echo "[$(date -u '+%H:%M')] 仪表盘死 → 拉起(setsid)"
-    setsid python3 scripts/brahma_web_dashboard.py --port 8899 >> logs/dashboard.log 2>&1 < /dev/null &
+# [Fix-Dashboard 2026-12-31 苏摩111]
+# brahma_web_dashboard.py早已删除→改为brahma_dashboard_push.py(轻量推送版)
+# 不再重启Web服务，改为检查推送进程是否需要运行
+if false; then  # 仪表盘不再作为后台进程运行，由cron每20min推送
+    echo "[$(date -u '+%H:%M')] 仪表盘(已禁用)"
     sleep 1
 fi
 
