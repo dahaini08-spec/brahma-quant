@@ -225,84 +225,235 @@ def generate_final_strategy(bus: dict) -> dict:
 # 3. 格式化推送
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 def format_push(strategy: dict, scores: dict) -> str:
-    b = strategy['btc']
-    e = strategy['eth']
+    """
+    [P0-Commander-V2 2027-01-01 苏摩111]
+    指挥官格式: 战场地图 + 清算层 + 资金流 + 一句话操作
+    彻底替换旧版"员工KPI报告"格式
+    """
+    import json, requests, time as _time
+    from pathlib import Path as _Path
+
+    def _sf(v):
+        try: return float(v or 0) or 0
+        except: return 0
+
     ts = datetime.now(timezone.utc).strftime('%H:%M UTC')
+    b = strategy.get('btc', {}); e = strategy.get('eth', {})
 
-    # 员工考核摘要
-    avg_score = sum(scores.values()) / len(scores) if scores else 0
-    low_scores = [f"{k}={v}" for k, v in scores.items() if v < 6]
-    score_line = f"综合{avg_score:.1f}/10"
-    if low_scores:
-        score_line += f" ⚠️低分: {', '.join(low_scores[:3])}"
+    # ── 实时价格（fapi）────────────────────────────────
+    try:
+        rb = requests.get('https://fapi.binance.com/fapi/v1/ticker/price?symbol=BTCUSDT', timeout=4)
+        re_ = requests.get('https://fapi.binance.com/fapi/v1/ticker/price?symbol=ETHUSDT', timeout=4)
+        px_b = float(rb.json()['price']); px_e = float(re_.json()['price'])
+    except Exception:
+        px_b = _sf(b.get('price')); px_e = _sf(e.get('price'))
 
-    # 风险提示
-    risk_txt = ''
-    if strategy['risk_notes']:
-        risk_txt = '\n' + '\n'.join(f"⚠️ {r}" for r in strategy['risk_notes'][:3])
+    # ── state 数据 ────────────────────────────────────
+    BASE_PATH = _Path(__file__).parent.parent
+    try:
+        btc_st = json.loads((BASE_PATH/'data'/'brahma_state_btc.json').read_text())
+        eth_st = json.loads((BASE_PATH/'data'/'brahma_state_eth.json').read_text())
+    except Exception:
+        btc_st = {}; eth_st = {}
 
-    # 红队最高风险
-    red_txt = f"\n🔴 红队: {strategy['red_top']} (prob={strategy['red_prob']:.0%})" \
-              if strategy['red_prob'] > 0.3 else ''
+    def _liq_bar(dist_pct, size='M'):
+        """流动性量级可视化"""
+        bars = {'S':'▪', 'M':'▪▪', 'L':'▪▪▪', 'XL':'▪▪▪▪'}
+        return bars.get(size, '▪')
 
-    # BTC策略
-    btc_ok = b['rr'] >= 1.5 and b['ev'] > 0 and b['entry_hi'] > 0
-    if btc_ok:
-        btc_block = (
-            f"🟢 BTC 多单 | 挂单区 ${b['entry_lo']:,.0f}~${b['entry_hi']:,.0f}\n"
-            f"   SL ${b['sl']:,.0f} | TP ${b['tp']:,.0f} | RR={b['rr']:.2f}\n"
-            f"   EV={b['ev']:+.3f}% Critic={b['critic']}/10 物理={b['phys']}/3\n"
-            f"   距挂单区: {b['gap_pct']:.1f}% | 单子: {b['deal_health']}"
-        )
-    else:
-        btc_block = f"🟡 BTC 等待 | ${b['px']:,.0f} RR={b['rr']:.2f} 条件未满足"
+    def _build_liq_map(state, px, sym):
+        """构建完整清算层地图（对标Kingfisher）"""
+        gex_zf   = _sf(state.get('gex_zero_flip'))
+        eql_lo   = _sf(state.get('eql_lo'));  eql_sw = state.get('eql_lo_swept', False)
+        eqh_hi   = _sf(state.get('eqh_hi'));  eqh_sw = state.get('eqh_hi_swept', False)
+        swing_hi = _sf(state.get('swing_high'))
+        swing_lo = _sf(state.get('swing_low'))
+        liq_up   = _sf(state.get('liq_up'))
+        liq_dn   = _sf(state.get('liq_dn'))
+        liq_layers_up = state.get('liq_layers_up', []) or []
+        liq_layers_dn = state.get('liq_layers_dn', []) or []
+        ob4h_hi  = _sf(state.get('ob_4h_bear_hi') or state.get('ob_4h_hi'))
+        ob4h_lo  = _sf(state.get('ob_4h_bull_lo') or state.get('ob_4h_lo'))
+        fvg1d_bear = _sf(state.get('fvg_1d_bear_lo'))
+        fvg1d_bull = _sf(state.get('fvg_1d_bull_lo'))
+        fvg1h_bear = _sf(state.get('fvg_1h_bear_lo'))
+        fvg1h_bull = _sf(state.get('fvg_1h_bull_lo'))
 
-    # ETH策略
-    eth_ok = e['rr'] >= 1.5 and e['ev'] > 0 and e['entry_hi'] > 0
-    if eth_ok:
-        eth_block = (
-            f"🟢 ETH 多单 | 挂单区 ${e['entry_lo']:,.2f}~${e['entry_hi']:,.2f}\n"
-            f"   SL ${e['sl']:,.2f} | TP ${e['tp']:,.2f} | RR={e['rr']:.2f}\n"
-            f"   EV={e['ev']:+.3f}% Critic={e['critic']}/10 物理={e['phys']}/3\n"
-            f"   距挂单区: {e['gap_pct']:.1f}% | 单子: {e['deal_health']}"
-        )
-    else:
-        eth_block = f"🟡 ETH 等待 | ${e['px']:,.2f} RR={e['rr']:.2f} 条件未满足"
+        # 收集所有层级
+        layers = []
 
-    msg = (
-        f"🧠 Commander #0 · 22员工最终策略 · {ts}\n"
-        f"{'─'*42}\n"
-        f"{btc_block}\n\n"
-        f"{eth_block}\n"
-        f"{'─'*42}\n"
-        f"恐贪={strategy['fear']} {'极恐✅' if strategy['fear']<=10 else ''} "
-        f"| Deribit Skew={strategy['skew']:.1f}%\n"
-        f"员工考核: {score_line}"
-        f"{red_txt}"
-        f"{risk_txt}\n"
-        f"{'─'*42}\n"
-        f"🌿 姓赵不宣 | 不是建议"
-    )
-    return msg
+        if swing_hi > px:   layers.append((swing_hi, f"swing_hi结构止损   ▪▪▪", '↑'))
+        if eqh_hi and not eqh_sw and eqh_hi > px:
+            layers.append((eqh_hi, f"EQH⬜未扫轧空目标 ▪▪▪▪", '↑'))
+        if fvg1d_bear > px: layers.append((fvg1d_bear, f"1D BEAR FVG压制   ▪▪▪", '↑'))
+        if liq_up > px:     layers.append((liq_up, f"清算上墙(实测)    ▪▪▪▪", '↑'))
+        if ob4h_hi and ob4h_hi > px: layers.append((ob4h_hi, f"4H BEAR OB压制   ▪▪", '↑'))
+        if fvg1h_bear > px: layers.append((fvg1h_bear, f"1H BEAR FVG阻力  ▪▪", '↑'))
+        if gex_zf > px:     layers.append((gex_zf, f"GEX ZF负→正Gamma ▪▪▪", '↑'))
+        if eql_lo and eql_sw and eql_lo > px:
+            layers.append((eql_lo, f"EQL✅已扫上方      ▪▪", '↑'))
 
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-# Main
-# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+        layers.sort(key=lambda x: x[0], reverse=True)
 
-# ── [Grok University·Directing Agents 2026-12-29 苏摩111] ────────────────
-# 事件驱动调度：体制切换/GEX穿越/OOM/维度失效 → Commander主动派遣员工
-# 对应课程: Grok University · Directing Agents (同时指挥多个智能体协作)
+        # 现价
+        layers_up = [(v,d,a) for v,d,a in layers if v > px]
 
-EVENT_TRIGGERS = {
-    'regime_change':  {'threshold': 'any',   'assign': '#16体制',    'priority': 'P0'},
-    'gex_zf_cross':   {'threshold': 1.5,     'assign': '#17哨兵',    'priority': 'P0'},
-    'oom_risk':       {'threshold': 800,     'assign': '#21 SRE',   'priority': 'P0'},  # RAM<800MB
-    'hcme_no_data':   {'threshold': 0,       'assign': '#4量研',     'priority': 'P1'},
-    'sc_down':        {'threshold': 'any',   'assign': '#21 SRE',   'priority': 'P0'},
-    'contract_fail':  {'threshold': 1,       'assign': '#3数工',     'priority': 'P0'},
-    'push_truncated': {'threshold': 'any',   'assign': '#19合规官',  'priority': 'P0'},
-    'fvg_empty':      {'threshold': 3,       'assign': '#2信号员',   'priority': 'P1'},
-}
+        # 下方
+        dn_layers = []
+        if gex_zf < px:     dn_layers.append((gex_zf, f"GEX ZF正→负Gamma ▪▪▪", '↓'))
+        if fvg1h_bull and fvg1h_bull < px: dn_layers.append((fvg1h_bull, f"1H BULL FVG支撑  ▪▪", '↓'))
+        if ob4h_lo and ob4h_lo < px:       dn_layers.append((ob4h_lo, f"4H BULL OB支撑   ▪▪▪", '↓'))
+        if liq_dn and liq_dn < px:         dn_layers.append((liq_dn, f"清算下池(实测)    ▪▪▪▪", '↓'))
+        if fvg1d_bull and fvg1d_bull < px: dn_layers.append((fvg1d_bull, f"1D BULL FVG支撑  ▪▪▪", '↓'))
+        if eql_lo and not eql_sw and eql_lo < px:
+            dn_layers.append((eql_lo, f"EQL⬜未扫主力目标 ▪▪▪▪", '↓'))
+        if swing_lo < px:   dn_layers.append((swing_lo, f"swing_lo结构止损  ▪▪▪", '↓'))
+        dn_layers.sort(key=lambda x: x[0], reverse=True)
+
+        lines = []
+        for v, desc, arrow in layers_up[:5]:
+            d = (v - px)/px*100
+            lines.append(f"  {arrow} ${v:>10,.0f} ({d:+.1f}%)  {desc}")
+        lines.append(f"  {'─'*42}")
+        lines.append(f"  ★ ${px:>10,.2f}  现价")
+        lines.append(f"  {'─'*42}")
+        for v, desc, arrow in dn_layers[:5]:
+            d = (v - px)/px*100
+            lines.append(f"  {arrow} ${v:>10,.0f} ({d:+.1f}%)  {desc}")
+
+        return lines
+
+    # ── P0-PREDICT 预判评分 ────────────────────────────
+    def _p0_score(state, px):
+        up = 0; dn = 0; sigs = []
+        gex_zf = _sf(state.get('gex_zero_flip'))
+        cvd = _sf(state.get('cvd_1h')); tk = _sf(state.get('taker_ratio_1h'))
+        stoch1h = _sf(state.get('stoch_rsi_1h')); stoch4h = _sf(state.get('stoch_rsi_4h'))
+        eql_sw = state.get('eql_lo_swept', False)
+        eql_lo = _sf(state.get('eql_lo')); kappa = _sf(state.get('kappa'))
+
+        if gex_zf > 0:
+            d = (px-gex_zf)/px
+            if d > 0.003: up += 1; sigs.append('GEX正Gamma')
+            elif d < -0.003: dn += 1; sigs.append('GEX负Gamma')
+        if cvd > 500 and tk > 1.05: up += 1; sigs.append(f'CVD+{cvd:.0f}')
+        elif cvd < -300 or tk < 0.90: dn += 1; sigs.append(f'CVD{cvd:.0f}')
+        if stoch1h < 8 and stoch4h < 15: up += 1; sigs.append('StochRSI超卖')
+        elif stoch1h > 92: dn += 1; sigs.append('StochRSI超买')
+        if eql_sw: up += 1; sigs.append('EQL已扫')
+        elif eql_lo and abs(px-eql_lo)/px < 0.015: dn += 1; sigs.append('EQL极近')
+        if kappa > 0.05: dn += 1; sigs.append('κ看跌')
+        elif kappa < -0.03: up += 1; sigs.append('κ看涨')
+
+        if up >= 3 and up > dn: dir_ = 'UP↑'; arrow = '🟢'
+        elif dn >= 3 and dn > up: dir_ = 'DOWN↓'; arrow = '🔴'
+        else: dir_ = 'WAIT⚪'; arrow = '🟡'
+        return f"{arrow} UP={up} DN={dn} → {dir_}  [{','.join(sigs[:3])}]"
+
+    # ── 资金流一句话 ──────────────────────────────────
+    def _fund_summary(state, sym):
+        cvd = _sf(state.get('cvd_1h')); tk = _sf(state.get('taker_ratio_1h'))
+        cvd4 = _sf(state.get('cvd_4h')); whale = state.get('whale_signal','')
+        oi   = _sf(state.get('oi_1h_chg')); rsi1h = _sf(state.get('rsi_1h'))
+        if cvd > 500 and tk > 1.05: flow = '买盘主导✅'
+        elif cvd < -300 or tk < 0.9: flow = '卖盘主导🔴'
+        else: flow = '多空博弈⚪'
+        w = f" 鲸鱼={whale}" if whale else ""
+        return f"CVD1H={cvd:+.0f}({flow}) Tk={tk:.2f} OI={oi:+.2f}%{w} RSI1H={rsi1h:.0f}"
+
+    # ── 最优操作一句话 ────────────────────────────────
+    def _best_action(btc_st, eth_st, px_b, px_e, strategy):
+        eql_e = _sf(eth_st.get('eql_lo')); eql_e_sw = eth_st.get('eql_lo_swept',False)
+        eqh_b = _sf(btc_st.get('eqh_hi')); eqh_b_sw = btc_st.get('eqh_hi_swept',False)
+        gex_b = _sf(btc_st.get('gex_zero_flip')); gex_e = _sf(eth_st.get('gex_zero_flip'))
+        stoch_b = _sf(btc_st.get('stoch_rsi_1h'))
+        cvd_b = _sf(btc_st.get('cvd_1h'))
+        liq_dn_b = _sf(btc_st.get('liq_dn'))
+        liq_up_b = _sf(btc_st.get('liq_up'))
+
+        actions = []
+        # ETH EQL未扫且极近 = 最优
+        if not eql_e_sw and eql_e and abs(px_e-eql_e)/px_e < 0.03:
+            actions.append((10, f"等ETH EQL${eql_e:,.0f}被扫反弹做多 TP${gex_e:,.0f} RR≥2.5"))
+        # BTC极度超卖
+        if stoch_b <= 5 and cvd_b > 200:
+            actions.append((9, f"BTC StochRSI极值+CVD正 等站回GEX ZF${gex_b:,.0f}做多"))
+        # BTC被困清算双区间
+        if liq_dn_b and liq_up_b and abs(px_b-liq_dn_b)/px_b < 0.005:
+            actions.append((8, f"BTC贴清算池${liq_dn_b:,.0f} 若反弹做多TP清算墙${liq_up_b:,.0f}"))
+        # EQH未扫且近 = 轧空机会
+        if not eqh_b_sw and eqh_b and (eqh_b-px_b)/px_b < 0.06:
+            actions.append((7, f"BTC上方EQH${eqh_b:,.0f}未扫 反弹至此做空"))
+
+        if actions:
+            actions.sort(reverse=True)
+            return actions[0][1]
+        sig = strategy.get('btc',{}).get('sig','WAIT')
+        return f"信号={sig} 等待明确触发条件"
+
+    # ── 风险预警 ─────────────────────────────────────
+    def _top_risk(btc_st, eth_st, px_b, px_e):
+        risks = []
+        stoch_b = _sf(btc_st.get('stoch_rsi_1h'))
+        gex_b = _sf(btc_st.get('gex_zero_flip'))
+        eql_e = _sf(eth_st.get('eql_lo')); eql_e_sw = eth_st.get('eql_lo_swept',False)
+        swing_lo_b = _sf(btc_st.get('swing_low'))
+        iv = _sf(btc_st.get('iv_pct'))
+
+        if stoch_b <= 5: risks.append(f"BTC RSI1H极超卖({stoch_b:.0f}) 可能继续下探")
+        if not eql_e_sw and eql_e and abs(px_e-eql_e)/px_e < 0.03:
+            risks.append(f"ETH EQL=${eql_e:,.0f}(-{(px_e-eql_e)/px_e*100:.1f}%)极近 下行风险")
+        if abs(px_b-gex_b)/px_b < 0.005: risks.append(f"BTC在GEX ZF临界 方向随时翻转")
+        if iv >= 90: risks.append(f"IV={iv:.0f}%大波动临近 SL必须够宽")
+        return risks[0] if risks else "无重大风险"
+
+    # ── 组装报告 ─────────────────────────────────────
+    liq_b_lines = _build_liq_map(btc_st, px_b, 'BTC')
+    liq_e_lines = _build_liq_map(eth_st, px_e, 'ETH')
+    p0_b = _p0_score(btc_st, px_b)
+    p0_e = _p0_score(eth_st, px_e)
+    fund_b = _fund_summary(btc_st, 'BTC')
+    fund_e = _fund_summary(eth_st, 'ETH')
+    best_act = _best_action(btc_st, eth_st, px_b, px_e, strategy)
+    top_risk = _top_risk(btc_st, eth_st, px_b, px_e)
+
+    regime_b = btc_st.get('regime','?'); regime_e = eth_st.get('regime','?')
+    fear = int(btc_st.get('fear_greed',50) or 50)
+    hurst_b = _sf(btc_st.get('hurst'))
+
+    liq_b_text = '\n'.join(liq_b_lines)
+    liq_e_text = '\n'.join(liq_e_lines)
+
+    report = f"""🏛️ 苏摩指挥官报告 · {ts}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+BTC ${px_b:,.0f} | ETH ${px_e:,.0f}
+体制 BTC={regime_b} | ETH={regime_e}
+fear={fear} | Hurst={hurst_b:.3f}
+
+━━ BTC 清算地图 ━━
+{liq_b_text}
+
+━━ ETH 清算地图 ━━
+{liq_e_text}
+
+━━ 资金流向 ━━
+BTC: {fund_b}
+ETH: {fund_e}
+
+━━ P0预判信号 ━━
+BTC: {p0_b}
+ETH: {p0_e}
+
+⚡ 最优操作:
+  {best_act}
+
+🚨 最大风险:
+  {top_risk}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🌿 梵天24委员会 × #0指挥官"""
+
+    return report
+
 
 def event_dispatch(bus: dict) -> list:
     """[Directing Agents 2026-12-29 苏摩111]
