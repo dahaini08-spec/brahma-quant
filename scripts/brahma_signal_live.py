@@ -196,11 +196,91 @@ def compute_signal(sym: str) -> dict:
         'CHOP_LOW':    ('低位震荡',      1.2,    0.6,     1.0,    -10),
     }
     _rt = _REGIME_TEMPLATE.get(regime, ('未知体制', 1.2, 0.6, 1.0, 0))
-    _regime_strategy  = _rt[0]  # 策略类型文字描述
+    _regime_strategy  = _rt[0]  # 策略类型文字描述（仅描述 不主导方向）
     _regime_sl_mult   = _rt[1]  # SL倍数（相对ATR1H×1.5基准）
     _regime_pos_mult  = _rt[2]  # 仓位基数乘数
     _regime_tp_extend = _rt[3]  # TP延伸倍数
     _regime_long_gate = _rt[4]  # 多单额外门槛（BEAR体制多单需更强信号）
+
+    # ════════════════════════════════════════════════════════════════
+    # [P0-PREDICT 2027-01-01 苏摩111] 预判信号优先层
+    # 根因: 体制是确认系统(EMA滞后4~9H) 不能主导方向判断
+    # 修复: 5维预判信号P1~P5集合投票 3/5同向→方向确定
+    #       体制降权为参数调节器(SL倍数/仓位/TP) 不决定方向
+    # 昨日验证: CVD=-1016+GEX跌破+κ看空 07:00就给出DOWN信号
+    #           体制BULL_TREND到16:00才确认 相差9H
+    # ════════════════════════════════════════════════════════════════
+    _predict_up = 0   # 预判信号看多票数
+    _predict_dn = 0   # 预判信号看空票数
+    _predict_sigs = []  # 预判信号列表（用于日志）
+
+    try:
+        import json as _pjson
+        _pst = _pjson.loads((BASE / 'data' / f'brahma_state_{sym.lower()}.json').read_text())
+        _ppx   = float(_pst.get('last_price', 0) or px)
+        _pgzf  = float(_pst.get('gex_zero_flip', 0) or 0)
+        _pcvd  = float(_pst.get('cvd_1h', 0) or 0)
+        _ptk   = float(_pst.get('taker_ratio_1h', 1) or 1)
+        _pstoch1h = float(_pst.get('stoch_rsi_1h', 50) or 50)
+        _pstoch4h = float(_pst.get('stoch_rsi_4h', 50) or 50)
+        _peql_sw  = bool(_pst.get('eql_lo_swept', False))
+        _peql_lo  = float(_pst.get('eql_lo', 0) or 0)
+        _pkappa   = float(_pst.get('kappa', 0) or 0)
+        _pskew    = float(_pst.get('deribit_skew', 0) or 0)
+        _pfvg1h   = float(_pst.get('fvg_1h_bull_lo', 0) or 0)
+        _pwhale   = str(_pst.get('whale_signal', '') or '')
+        _pb_oi    = float(_pst.get('multiex_bybit_chg', 0) or 0)
+        _pbn_oi   = float(_pst.get('oi_1h_chg', 0) or 0)
+
+        # P1: GEX ZF位置（物理边界 实时）
+        if _pgzf > 0:
+            _pgzf_dist = (_ppx - _pgzf) / _ppx
+            if _pgzf_dist > 0.003:       # 正Gamma区 >0.3%
+                _predict_up += 1; _predict_sigs.append(f'P1_GEX正Gamma+{_pgzf_dist*100:.1f}%')
+            elif _pgzf_dist < -0.003:    # 负Gamma区 >0.3%
+                _predict_dn += 1; _predict_sigs.append(f'P1_GEX负Gamma{_pgzf_dist*100:.1f}%')
+            elif abs(_pgzf_dist) <= 0.003:  # ZF临界 ±0.3%
+                _predict_sigs.append(f'P1_GEX临界{_pgzf_dist*100:.2f}%')
+
+        # P2: CVD+Taker资金流方向（领先1~4H）
+        if _pcvd > 500 and _ptk > 1.05:
+            _predict_up += 1; _predict_sigs.append(f'P2_CVD+{_pcvd:.0f}买主导Tk={_ptk:.2f}')
+        elif _pcvd < -300 or _ptk < 0.90:
+            _predict_dn += 1; _predict_sigs.append(f'P2_CVD{_pcvd:.0f}卖主导Tk={_ptk:.2f}')
+
+        # P3: StochRSI极值（技术超卖/超买 领先15M~2H）
+        if _pstoch1h < 8 and _pstoch4h < 15:
+            _predict_up += 1; _predict_sigs.append(f'P3_StochRSI双超卖{_pstoch1h:.0f}/{_pstoch4h:.0f}')
+        elif _pstoch1h > 92 and _pstoch4h > 80:
+            _predict_dn += 1; _predict_sigs.append(f'P3_StochRSI双超买{_pstoch1h:.0f}/{_pstoch4h:.0f}')
+
+        # P4: EQL/FVG结构磁铁方向（流动性猎杀 实时）
+        if _peql_sw:
+            _predict_up += 1; _predict_sigs.append('P4_EQL已扫底部确认')
+        elif _peql_lo > 0 and abs(_ppx - _peql_lo) / _ppx < 0.015:
+            _predict_dn += 1; _predict_sigs.append(f'P4_EQL极近{abs(_ppx-_peql_lo)/_ppx*100:.1f}%猎杀')
+        if _pfvg1h > 0 and _pfvg1h < _ppx and (_ppx - _pfvg1h) / _ppx < 0.02:
+            _predict_up += 1; _predict_sigs.append(f'P4_FVG1H支撑{(_ppx-_pfvg1h)/_ppx*100:.1f}%内')
+
+        # P5: 期权κ/Skew机构方向（领先数小时~数天）
+        if _pkappa < -0.03:
+            _predict_up += 1; _predict_sigs.append(f'P5_κ={_pkappa:+.3f}机构买CALL看涨')
+        elif _pkappa > 0.05 and _pskew > 12:
+            _predict_dn += 1; _predict_sigs.append(f'P5_κ={_pkappa:+.3f}+Skew={_pskew:+.1f}%机构对冲看跌')
+
+        # 鲸鱼（附加权重 0.5票）
+        if _pwhale == 'WHALE_BULL':
+            _predict_up += 1; _predict_sigs.append('P_鲸鱼看多')
+        elif _pwhale == 'WHALE_BEAR':
+            _predict_dn += 1; _predict_sigs.append('P_鲸鱼看空')
+
+        print(f'[P0-PREDICT] {sym} UP={_predict_up} DN={_predict_dn} '
+              f'sigs={",".join(_predict_sigs[:4])}')
+
+    except Exception as _pe:
+        print(f'[P0-PREDICT] {sym} 预判层异常: {_pe}')
+        _predict_up = 0; _predict_dn = 0
+    # ════════════════════════════════════════════════════════════════
     # ════════════════════════════════════════════════════════════════
 
     # [Fix-MacroGuard 2026-12-11 苏摩111] 大周期守卫先于体制
@@ -251,6 +331,31 @@ def compute_signal(sym: str) -> dict:
         else:
             # 层次④: GEX_ZF最终判断
             direction = 'LONG' if (gex_zf > 0 and px > gex_zf) else 'SHORT'
+
+    # ════════════════════════════════════════════════════════════════
+    # [P0-PREDICT 2027-01-01 苏摩111] 预判信号覆盖层
+    # 优先级: 预判信号集合 > 体制模板 > RSI/GEX单一判断
+    # 3/5预判信号同向 → 强制覆盖方向
+    # 体制 = 只调节SL倍数/仓位 不决定方向
+    # ════════════════════════════════════════════════════════════════
+    _predict_total = _predict_up + _predict_dn
+    if _predict_total >= 3:
+        if _predict_up >= 3 and _predict_up > _predict_dn:
+            _predict_dir = 'LONG'
+        elif _predict_dn >= 3 and _predict_dn > _predict_up:
+            _predict_dir = 'SHORT'
+        else:
+            _predict_dir = direction  # 预判分散 保持原方向
+        if _predict_dir != direction:
+            print(f'[P0-PREDICT] {sym} 方向覆盖: {direction}→{_predict_dir} '
+                  f'(预判UP={_predict_up} DN={_predict_dn} vs 原体制={regime})')
+            direction = _predict_dir
+        else:
+            print(f'[P0-PREDICT] {sym} 方向一致: {direction} '
+                  f'(预判UP={_predict_up} DN={_predict_dn})')
+    else:
+        print(f'[P0-PREDICT] {sym} 预判信号不足({_predict_total}<3) 保持体制方向={direction}')
+    # ════════════════════════════════════════════════════════════════
 
     # 底部区SHORT: 信号降级为「中线挂单」，标注大周期警告
     is_bottom_zone = (macro_bias == 'LONG')   # 1W<25+1D<38
