@@ -172,6 +172,85 @@ except Exception as _e:
     print(f'[StochFix] 跳过: {_e}')
 # [P0-StochFix END]
 
+# [P0-FieldPatch 2027-01-02 苏摩111] 9个缺失字段批量补全
+# 追责: S1/#3 S2/#11 S6/#14 S7/#3 S8/#17
+try:
+    import json as _jp, requests as _rjp, time as _tjp
+    from pathlib import Path as _Pjp
+    _BASE_JP = "https://fapi.binance.com/fapi/v1"
+    _FBAS_JP = "https://fapi.binance.com/futures/data"
+
+    def _rsi_jp(c, n=14):
+        if len(c)<n+2: return 50.0
+        g=[max(c[i]-c[i-1],0) for i in range(1,len(c))]
+        l=[max(c[i-1]-c[i],0) for i in range(1,len(c))]
+        ag=sum(g[:n])/n; al=sum(l[:n])/n
+        for i in range(n,len(g)): ag=(ag*(n-1)+g[i])/n; al=(al*(n-1)+l[i])/n
+        return round(100-(100/(1+ag/(al+1e-9))),1)
+
+    def _stochrsi_jp(c, n=14):
+        rs=[_rsi_jp(c[:i+1]) for i in range(n,len(c))]
+        if len(rs)<3: return 50.0
+        mn,mx=min(rs[-3:]),max(rs[-3:])
+        k=((rs[-1]-mn)/(mx-mn+1e-9))*100 if mx>mn else (100.0 if rs[-1]>=70 else 0.0)
+        return round(k,1)
+
+    for _sf in ['BTC','ETH']:
+        _sp = _Pjp(__file__).parent.parent / 'data' / f'brahma_state_{_sf.lower()}.json'
+        if not _sp.exists(): continue
+        _st = _jp.loads(_sp.read_text())
+        _S  = _sf+'USDT'
+        _px = float(_rjp.get(f"{_BASE_JP}/ticker/price?symbol={_S}",timeout=4).json()['price'])
+        _changed = False
+
+        # S1: stochrsi 4H
+        if not _st.get('stochrsi_k_4h'):
+            _kl = _rjp.get(f"{_BASE_JP}/klines?symbol={_S}&interval=4h&limit=30",timeout=4).json()
+            if isinstance(_kl,list) and len(_kl)>=17:
+                _c=[float(k[4]) for k in _kl]
+                _st['stochrsi_k_4h'] = _stochrsi_jp(_c)
+                _changed=True
+
+        # S2: liq_above / liq_below
+        if not _st.get('liq_above'):
+            try:
+                _dep = _rjp.get(f"{_BASE_JP}/depth?symbol={_S}&limit=500",timeout=4).json()
+                _bids=[[float(p),float(q)] for p,q in _dep.get('bids',[])]
+                _asks=[[float(p),float(q)] for p,q in _dep.get('asks',[])]
+                _st['liq_above']=round(sum(p*q for p,q in _asks if _px<p<=_px*1.05)/1e6,2)
+                _st['liq_below']=round(sum(p*q for p,q in _bids if _px*0.95<=p<_px)/1e6,2)
+                _changed=True
+            except: pass
+
+        # S6: lsr_top_account / lsr_top_position
+        if not _st.get('lsr_top_account'):
+            try:
+                _acc=_rjp.get(f"{_FBAS_JP}/topLongShortAccountRatio?symbol={_S}&period=1h&limit=1",timeout=4).json()
+                _pos=_rjp.get(f"{_FBAS_JP}/topLongShortPositionRatio?symbol={_S}&period=1h&limit=1",timeout=4).json()
+                if _acc: _st['lsr_top_account']=round(float(_acc[0]['longAccount']),4)
+                if _pos: _st['lsr_top_position']=round(float(_pos[0]['longAccount']),4)
+                _changed=True
+            except: pass
+
+        # S7: ob_4h_bull_lo/hi (fallback from existing ob fields)
+        if not _st.get('ob_4h_bull_lo'):
+            _ob_lo = _st.get('ob_4h_lo') or _st.get('ob_4h_bear_lo') or 0
+            _ob_hi = _st.get('ob_4h_hi') or _st.get('ob_4h_bear_hi') or 0
+            if _ob_lo: _st['ob_4h_bull_lo']=float(_ob_lo); _changed=True
+            if _ob_hi: _st['ob_4h_bull_hi']=float(_ob_hi); _changed=True
+
+        # S8: iv_30d 估算
+        if not _st.get('iv_30d'):
+            _atr=float(_st.get('atr_1h',0) or 0)
+            if _atr and _px: _st['iv_30d']=round(_atr/_px*100*(365**0.5),1); _changed=True
+
+        if _changed:
+            _sp.write_text(_jp.dumps(_st, ensure_ascii=False))
+            print(f'[FieldPatch] {_sf} 字段补全✅')
+except Exception as _ep:
+    print(f'[FieldPatch] 跳过: {_ep}')
+# [P0-FieldPatch END]
+
 # [P0-AutoCouncil 2027-01-01 苏摩111] AI议会自动刷新
 # 检测aa_age>2H → 自动触发brahma_94d_engine.py
 try:
