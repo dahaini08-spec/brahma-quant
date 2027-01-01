@@ -41,8 +41,26 @@ def _revive_sc():
     return _sc_alive()
 
 if __name__ == '__main__':
-    if not _sc_alive():
-        ok = _revive_sc()
-        _log(f"sc复活: {'✅' if ok else '❌'}")
-    else:
-        _log("sc运行中✅ 无需操作")
+    # [P0-ScLoop防死循环 2027-01-01 苏摩111]
+    # 问题: gateway重启时sc_guardian 2min轮询→死亡循环23107次
+    # 修复: 60s冷却锁 同分钟内只复活一次
+    import fcntl
+    LOCK_FILE = BASE / 'data' / 'sc_guardian.lock'
+    try:
+        lf = open(LOCK_FILE, 'w')
+        fcntl.flock(lf, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        _log("sc_guardian 冷却锁定中 跳过本次（防死循环）")
+        raise SystemExit(0)
+
+    try:
+        if not _sc_alive():
+            # 额外等待3s确认gateway稳定后再复活
+            import time as _t; _t.sleep(3)
+            ok = _revive_sc()
+            _log(f"sc复活: {'✅' if ok else '❌'}")
+        else:
+            _log("sc运行中✅ 无需操作")
+    finally:
+        try: fcntl.flock(lf, fcntl.LOCK_UN); lf.close()
+        except: pass

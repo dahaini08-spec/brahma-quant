@@ -523,3 +523,6 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 
 # [sc永久守护 P0-scGuardian 2027-01-01 苏摩111] 每2分钟检测sc存活
 */2 * * * * cd /root/.openclaw/workspace/trading-system && python3 scripts/sc_guardian_daemon.py >> logs/sc_guardian.log 2>&1
+
+# [P0-GatewayWatch 2027-01-01 苏摩111] gateway重启预警+sc状态监控
+*/5 * * * * cd /root/.openclaw/workspace/trading-system && python3 scripts/brahma_gateway_watchdog.py >> logs/gateway_watchdog.log 2>&1
