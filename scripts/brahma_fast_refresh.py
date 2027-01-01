@@ -134,9 +134,35 @@ def run():
                 print(f"[fast_refresh] {sym} err: {e}")
                 results[sym] = {}
     elapsed = time.time() - t0
-    print(f"[fast_refresh] 完成 {elapsed:.2f}s")
     return results
 
 
 if __name__ == "__main__":
     run()
+
+# [P0-AutoCouncil 2027-01-01 苏摩111] AI议会自动刷新
+# 检测aa_age>2H → 自动触发brahma_94d_engine.py
+try:
+    import subprocess as _sp
+    _aa = Path(__file__).parent.parent / 'data' / 'auto_analysis_latest.json'
+    _aa_age = 999
+    if _aa.exists():
+        try:
+            _d = json.loads(_aa.read_text())
+            _ts = float(_d.get('ts') or _d.get('timestamp') or 0)
+            if _ts > 0: _aa_age = (time.time() - _ts) / 3600
+        except: pass
+    if _aa_age > 2.0:
+        print(f'[AutoCouncil] 议会裁决过期{_aa_age:.1f}H > 2H 自动触发94d引擎...')
+        import subprocess as subprocess  # noqa
+        _sp.Popen(
+            ['python3', str(Path(__file__).parent / 'brahma_94d_engine.py')],
+            stdout=open(Path(__file__).parent.parent / 'logs' / 'auto_council.log', 'ab'),
+            stderr=subprocess.STDOUT,
+            start_new_session=True
+        )
+    else:
+        print(f'[AutoCouncil] 议会新鲜 age={_aa_age:.1f}H ✅')
+except Exception as _e:
+    print(f'[AutoCouncil] 跳过: {_e}')
+# [P0-AutoCouncil END]

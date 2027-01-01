@@ -210,8 +210,11 @@ def compute_signal(sym: str) -> dict:
     # 昨日验证: CVD=-1016+GEX跌破+κ看空 07:00就给出DOWN信号
     #           体制BULL_TREND到16:00才确认 相差9H
     # ════════════════════════════════════════════════════════════════
-    _predict_up = 0   # 预判信号看多票数
-    _predict_dn = 0   # 预判信号看空票数
+    _predict_up = 0.0  # [P0-WeightTune 2027-01-01 苏摩111] 加权预判看多分
+    _predict_dn = 0.0  # 加权预判看空分
+    # 权重: GEX×1.5 CVD×1.3 StochRSI×1.0 EQL×1.2 κ×1.0
+    _W_GEX=1.5; _W_CVD=1.3; _W_STOCH=1.0; _W_EQL=1.2; _W_KAPPA=1.0
+    # [P0-WeightTune END]
     _predict_sigs = []  # 预判信号列表（用于日志）
 
     try:
@@ -236,17 +239,17 @@ def compute_signal(sym: str) -> dict:
         if _pgzf > 0:
             _pgzf_dist = (_ppx - _pgzf) / _ppx
             if _pgzf_dist > 0.003:       # 正Gamma区 >0.3%
-                _predict_up += 1; _predict_sigs.append(f'P1_GEX正Gamma+{_pgzf_dist*100:.1f}%')
+                _predict_up += _W_GEX; _predict_sigs.append(f'P1_GEX正Gamma+{_pgzf_dist*100:.1f}%(×{_W_GEX})')
             elif _pgzf_dist < -0.003:    # 负Gamma区 >0.3%
-                _predict_dn += 1; _predict_sigs.append(f'P1_GEX负Gamma{_pgzf_dist*100:.1f}%')
+                _predict_dn += _W_GEX; _predict_sigs.append(f'P1_GEX负Gamma{_pgzf_dist*100:.1f}%(×{_W_GEX})')
             elif abs(_pgzf_dist) <= 0.003:  # ZF临界 ±0.3%
                 _predict_sigs.append(f'P1_GEX临界{_pgzf_dist*100:.2f}%')
 
         # P2: CVD+Taker资金流方向（领先1~4H）
         if _pcvd > 500 and _ptk > 1.05:
-            _predict_up += 1; _predict_sigs.append(f'P2_CVD+{_pcvd:.0f}买主导Tk={_ptk:.2f}')
+            _predict_up += _W_CVD; _predict_sigs.append(f'P2_CVD+{_pcvd:.0f}买主导Tk={_ptk:.2f}(×{_W_CVD})')
         elif _pcvd < -300 or _ptk < 0.90:
-            _predict_dn += 1; _predict_sigs.append(f'P2_CVD{_pcvd:.0f}卖主导Tk={_ptk:.2f}')
+            _predict_dn += _W_CVD; _predict_sigs.append(f'P2_CVD{_pcvd:.0f}卖主导Tk={_ptk:.2f}(×{_W_CVD})')
 
         # P3: StochRSI极值（技术超卖/超买 领先15M~2H）
         if _pstoch1h < 8 and _pstoch4h < 15:
@@ -256,9 +259,9 @@ def compute_signal(sym: str) -> dict:
 
         # P4: EQL/FVG结构磁铁方向（流动性猎杀 实时）
         if _peql_sw:
-            _predict_up += 1; _predict_sigs.append('P4_EQL已扫底部确认')
+            _predict_up += _W_EQL; _predict_sigs.append(f'P4_EQL已扫底部确认(×{_W_EQL})')
         elif _peql_lo > 0 and abs(_ppx - _peql_lo) / _ppx < 0.015:
-            _predict_dn += 1; _predict_sigs.append(f'P4_EQL极近{abs(_ppx-_peql_lo)/_ppx*100:.1f}%猎杀')
+            _predict_dn += _W_EQL; _predict_sigs.append(f'P4_EQL极近{abs(_ppx-_peql_lo)/_ppx*100:.1f}%猎杀(×{_W_EQL})')
         if _pfvg1h > 0 and _pfvg1h < _ppx and (_ppx - _pfvg1h) / _ppx < 0.02:
             _predict_up += 1; _predict_sigs.append(f'P4_FVG1H支撑{(_ppx-_pfvg1h)/_ppx*100:.1f}%内')
 

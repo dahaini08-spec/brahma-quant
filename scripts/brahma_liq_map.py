@@ -265,3 +265,36 @@ def run_all() -> dict:
 
 if __name__ == '__main__':
     run_all()
+
+def get_liq_depth_usd(sym: str, price: float) -> dict:
+    """[P1-DepthLiq 2027-01-01 苏摩111] fapi/v1/depth量级标注
+    返回买卖双侧前5档的真实$金额
+    """
+    import requests, json
+    try:
+        r = requests.get(
+            f"https://fapi.binance.com/fapi/v1/depth",
+            params={"symbol": f"{sym.upper()}USDT", "limit": 100},
+            timeout=8
+        ).json()
+        bids = r.get('bids', [])  # [[price, qty], ...]
+        asks = r.get('asks', [])
+
+        # 计算最近5%价格区间内的买卖量
+        bid_usd = sum(float(p)*float(q) for p,q in bids if float(p) >= price*0.95)
+        ask_usd = sum(float(p)*float(q) for p,q in asks if float(p) <= price*1.05)
+
+        # 找最大买单墙（价格聚集）
+        bid_walls = sorted([(float(p)*float(q), float(p)) for p,q in bids], reverse=True)[:3]
+        ask_walls = sorted([(float(p)*float(q), float(p)) for p,q in asks], reverse=True)[:3]
+
+        return {
+            "bid_5pct_usd": round(bid_usd/1e6, 2),   # 下方5%买单 $M
+            "ask_5pct_usd": round(ask_usd/1e6, 2),   # 上方5%卖单 $M
+            "bid_walls": [{"price": p, "usd_m": round(u/1e6,2)} for u,p in bid_walls],
+            "ask_walls": [{"price": p, "usd_m": round(u/1e6,2)} for u,p in ask_walls],
+            "buy_sell_ratio": round(bid_usd/(ask_usd+1), 2),
+        }
+    except Exception as e:
+        return {"error": str(e)}
+# [P1-DepthLiq END]
