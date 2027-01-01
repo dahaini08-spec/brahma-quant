@@ -515,3 +515,8 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 # [Dashboard推送 2026-12-30 苏摩111] 每20min推送仪表盘到Jarvis
 # 职责: 让苏摩不需要手动查，自动收到系统状态
 */20 * * * * cd /root/.openclaw/workspace/trading-system && timeout 30 python3 scripts/brahma_dashboard_push.py >> logs/dashboard_push.log 2>&1
+
+# [P0-MomentumAlert 2027-01-01 苏摩111] 3%行情前置预警 每5分钟
+# 职责: 90天回测窄幅横盘83%命中率 GEX跌破+CVD+鲸鱼四层评分 ≥30分推送
+# 解决: 今日BTC -3.9% 梵天评分47分但未推送的根本问题
+*/5 * * * * cd /root/.openclaw/workspace/trading-system && timeout 25 python3 scripts/brahma_momentum_alert.py >> logs/momentum_alert.log 2>&1
