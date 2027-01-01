@@ -140,6 +140,38 @@ def run():
 if __name__ == "__main__":
     run()
 
+# [P0-StochFix 2027-01-02 苏摩111] 补全缺失字段 stochrsi_k_1h
+try:
+    import json as _jf, requests as _rqf, time as _tf
+    from pathlib import Path as _Pf
+    _BASE_F = "https://fapi.binance.com/fapi/v1"
+    for _sf_sym in ['BTC','ETH']:
+        _sf_st_p = _Pf(__file__).parent.parent / 'data' / f'brahma_state_{_sf_sym.lower()}.json'
+        if not _sf_st_p.exists(): continue
+        _sf_st = _jf.loads(_sf_st_p.read_text())
+        if _sf_st.get('stochrsi_k_1h'): continue  # 已有跳过
+        # 实时计算stochrsi_k_1h
+        _kl = _rqf.get(f"{_BASE_F}/klines?symbol={_sf_sym}USDT&interval=1h&limit=25", timeout=5).json()
+        if isinstance(_kl, list) and len(_kl) >= 17:
+            _c = [float(k[4]) for k in _kl]
+            # RSI
+            def _sr(arr, n=14):
+                g=[max(arr[i]-arr[i-1],0) for i in range(1,len(arr))]
+                l=[max(arr[i-1]-arr[i],0) for i in range(1,len(arr))]
+                ag=sum(g[:n])/n; al=sum(l[:n])/n
+                for i in range(n,len(g)): ag=(ag*(n-1)+g[i])/n; al=(al*(n-1)+l[i])/n
+                return 100-(100/(1+ag/(al+1e-9)))
+            _rs=[_sr(_c[:i+1]) for i in range(14,len(_c))]
+            if len(_rs)>=3:
+                mn,mx=min(_rs[-3:]),max(_rs[-3:])
+                _k=((_rs[-1]-mn)/(mx-mn+1e-9))*100 if mx>mn else (100.0 if _rs[-1]>=70 else 0.0)
+                _sf_st['stochrsi_k_1h'] = round(_k, 1)
+                _sf_st_p.write_text(_jf.dumps(_sf_st))
+                print(f'[StochFix] {_sf_sym} stochrsi_k_1h={round(_k,1)} 补全✅')
+except Exception as _e:
+    print(f'[StochFix] 跳过: {_e}')
+# [P0-StochFix END]
+
 # [P0-AutoCouncil 2027-01-01 苏摩111] AI议会自动刷新
 # 检测aa_age>2H → 自动触发brahma_94d_engine.py
 try:
