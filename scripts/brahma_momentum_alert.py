@@ -64,6 +64,8 @@ def load_state():
         return {}
 
 def save_state(st):
+    import time as _t
+    st['ts'] = _t.time()  # [P0-TsFix 2027-01-01 苏摩111]
     STATE_FILE.write_text(json.dumps(st, indent=2))
 
 # ─── 数据获取 ─────────────────────────────────────────────────

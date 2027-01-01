@@ -526,3 +526,6 @@ DERIBIT_SECRET=J6kL7mN8oP9qR0sT1uV
 
 # [P0-GatewayWatch 2027-01-01 苏摩111] gateway重启预警+sc状态监控
 */5 * * * * cd /root/.openclaw/workspace/trading-system && python3 scripts/brahma_gateway_watchdog.py >> logs/gateway_watchdog.log 2>&1
+
+# [P0-CrossReview 2027-01-01 苏摩111] ECC跨Context独立审查 每日02:00 UTC
+0 2 * * * cd /root/.openclaw/workspace/trading-system && timeout 90 python3 scripts/brahma_cross_context_review.py --commit HEAD --focus 'P0-PREDICT方向逻辑+SL铁律+体制参数化' >> logs/cross_review.log 2>&1

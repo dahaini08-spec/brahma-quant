@@ -42,6 +42,7 @@ def write_bus(updates: dict) -> bool:
         bus = read_bus()
         bus.update(updates)
         bus['ts_updated'] = time.time()
+        bus['ts'] = bus['ts_updated']  # [P0-TsFix 2027-01-01 苏摩111] 健康检查兼容字段
         BUS_PATH.parent.mkdir(parents=True, exist_ok=True)
         # 原子写入
         tmp = BUS_PATH.with_suffix('.tmp')
