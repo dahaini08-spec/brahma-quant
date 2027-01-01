@@ -2,7 +2,7 @@
 brahma_signal_live.py — 5min实时信号+EV计算
 [梵天200-Phase1 2026-12-10 苏摩111]
 
-职责: 读取实时体制→查WR矩阵→计算EV→生成entry/SL/TP→写SSOT
+职责: 读取实时信号(P0-PREDICT主导方向)→查WR矩阵→计算EV→生成entry/SL/TP→写SSOT
 接入: brahma-event-trigger cron 调用（regime_live之后）
 输出: 自动调用 write_ssot()
 
@@ -348,13 +348,13 @@ def compute_signal(sym: str) -> dict:
             _predict_dir = direction  # 预判分散 保持原方向
         if _predict_dir != direction:
             print(f'[P0-PREDICT] {sym} 方向覆盖: {direction}→{_predict_dir} '
-                  f'(预判UP={_predict_up} DN={_predict_dn} vs 原体制={regime})')
+                  f'(预判UP={_predict_up} DN={_predict_dn} → 覆盖)')
             direction = _predict_dir
         else:
             print(f'[P0-PREDICT] {sym} 方向一致: {direction} '
                   f'(预判UP={_predict_up} DN={_predict_dn})')
     else:
-        print(f'[P0-PREDICT] {sym} 预判信号不足({_predict_total}<3) 保持体制方向={direction}')
+        print(f'[P0-PREDICT] {sym} 预判信号不足({_predict_total}<3) 保持原方向={direction}(P0-PREDICT需3/5)')
     # ════════════════════════════════════════════════════════════════
 
     # 底部区SHORT: 信号降级为「中线挂单」，标注大周期警告

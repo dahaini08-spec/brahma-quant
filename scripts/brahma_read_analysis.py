@@ -764,7 +764,7 @@ def mode_full(results: list, NOW: str):
             print(f"\n{'╔'+'═'*54+'╗'}")
             print(f"║  SSOT唯一裁决 · {sym} ${_px_u:,.{_fmt_u}f}  ║")
             print(f"{'╚'+'═'*54+'╝'}")
-            print(f"  体制={_regime_u} Hurst={_hurst_u:.3f} fear={_fear_u}")
+            print(f"  体制(仅SL参数)={_regime_u} Hurst={_hurst_u:.3f} fear={_fear_u}  # 体制已废除 只影响SL倍数")
             print(f"  sig={_sig_u} gap={_gap_u:.1f}% RR={_rr_u:.2f} EV={_ev_u:+.3f}%")
             print(f"  entry=${_elo_u:,.{_fmt_u}f}~${_ehi_u:,.{_fmt_u}f}")
             print(f"  SL=${_sl_u:,.{_fmt_u}f}({'✅' if _sl_ok_u else '❌'}) TP=${_tp_u:,.{_fmt_u}f}({'✅' if _tp_ok_u else '❌'})")
@@ -1300,7 +1300,7 @@ def mode_full(results: list, NOW: str):
             _btc_eth16=bool(_s16.get('btc_eth_regime_aligned',False))
             _ev_val16=float(_s16.get('ev_val',0) or 0)
             _entry_src16=_s16.get('entry_src','')
-            print(f"  体制={_regime16} Critic={_crit16}/10")
+            print(f"  体制(仅SL参数)={_regime16} Critic={_crit16}/10  # 方向由P0-PREDICT决定")
             if _council_v16:
                 _cv_icon='✅' if _council_v16=='PASS' else '❌'
                 print(f"  议会裁决={_council_v16}{_cv_icon} ({_council_n16}/3赞成)")
@@ -1421,7 +1421,7 @@ def mode_full(results: list, NOW: str):
             _regime25 = _s25.get('regime', '')
             _hurst25 = float(_s25.get('hurst', 0) or 0)
             print(f"\n▌ S0 宏观基础层")
-            print(f"  体制={_regime25} Hurst={_hurst25:.3f} fear={_fear25}({_fear_z})")
+            print(f"  体制(仅SL参数)={_regime25} Hurst={_hurst25:.3f} fear={_fear25}({_fear_z})  # 体制已废除")
             print(f"  FR={_fr25*100:.4f}% 趋势={_fr_tr}")
             if _fear25 <= 10:
                 print(f"  🚨 极度恐慌({_fear25}) = 历史底部信号，大级别做多机会")
@@ -2040,7 +2040,7 @@ def mode_full(results: list, NOW: str):
                 print(f"  ⚠️MC警示: P(Up,4H)={_mc_p25:.3f}<0.48 短线胜率偏低 → 控仓0.4%NAV")
 
             # [新増] 体制vs共振时间框架说明 [2026-12-22 苏摩111]
-            if _res_sc < -50 and _regime_c in ('BULL_TREND','BULL_EARLY') and _sig25=='LONG':
+            if _res_sc < -50 and _sig25=='LONG':  # [体制废除] 移除体制条件
                 print(f"  ⏰时间框架: 体制(4H+Hurst)=中长期趋势 vs 共振(5M~1W RSI/EMA)=短期动能")
                 print(f"  » 长多短空=回调布局期 不是追涨期 等回踩支撇入场")
 
@@ -2616,7 +2616,7 @@ def main():
                 # 兜底：摘要模式
                 rsi_warn = '🚨极端超卖' if r['rsi_1d']<15 else '⚠️超卖' if r['rsi_1d']<30 else '中性'
                 macd_desc = '双金叉' if r['mh1']>0 and r['mh4']>0 else '1H金叉' if r['mh1']>0 else '双死叉' if r['mh1']<0 and r['mh4']<0 else '1H死叉'
-                print(f"体制={r['regime']}  score={r['score']}  Hurst={r['hurst']:.2f}")
+                print(f"体制(仅SL参数)={r['regime']}  score={r['score']}  Hurst={r['hurst']:.2f}")
                 print(f"cf={r['cf']}  s11={r['s11v']}  RF={r['rf']}({r['rfp']:.0%})")
                 print(f"达摩院={r['nodes']}/8  GEX={r['gex']:.3f}% {'✅' if r['gex']>=0.5 else '⚠️'}")
                 print(f"RSI 1H={r['rsi_1h']}  1D={r['rsi_1d']} {rsi_warn}")
