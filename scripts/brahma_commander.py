@@ -237,6 +237,15 @@ def format_push(strategy: dict, scores: dict) -> str:
         try: return float(v or 0) or 0
         except: return 0
 
+    # ── FieldAlias统一读取 [P0-FieldAlias 2027-01-01] ──
+    import sys as _sys
+    _sys.path.insert(0, str(_Path(__file__).parent))
+    try:
+        from brahma_field_alias import get_field as _gf, get_all_dimensions as _get_dims
+    except ImportError:
+        _gf = lambda st, k, d=0: st.get(k, d)
+        _get_dims = lambda st, px: {}
+
     ts = datetime.now(timezone.utc).strftime('%H:%M UTC')
     b = strategy.get('btc', {}); e = strategy.get('eth', {})
 
@@ -326,11 +335,15 @@ def format_push(strategy: dict, scores: dict) -> str:
     # ── P0-PREDICT 预判评分 ────────────────────────────
     def _p0_score(state, px):
         up = 0; dn = 0; sigs = []
-        gex_zf = _sf(state.get('gex_zero_flip'))
-        cvd = _sf(state.get('cvd_1h')); tk = _sf(state.get('taker_ratio_1h'))
-        stoch1h = _sf(state.get('stoch_rsi_1h')); stoch4h = _sf(state.get('stoch_rsi_4h'))
+        dims = _get_dims(state, px) if _get_dims else {}
+        gex_zf = _gf(state,'gex_zero_flip') if _gf else _sf(state.get('gex_zero_flip'))
+        cvd = _gf(state,'cvd_1h') if _gf else _sf(state.get('cvd_1h'))
+        tk  = _gf(state,'taker_1h') if _gf else _sf(state.get('taker_ratio_1h'))
+        stoch1h = _gf(state,'stoch_1h') if _gf else _sf(state.get('stochrsi_k_1h'))
+        stoch4h = _gf(state,'stoch_4h') if _gf else 50
         eql_sw = state.get('eql_lo_swept', False)
-        eql_lo = _sf(state.get('eql_lo')); kappa = _sf(state.get('kappa'))
+        eql_lo = _gf(state,'eql_lo') if _gf else _sf(state.get('eql_lo'))
+        kappa = _gf(state,'kappa') if _gf else _sf(state.get('kappa'))
 
         if gex_zf > 0:
             d = (px-gex_zf)/px
