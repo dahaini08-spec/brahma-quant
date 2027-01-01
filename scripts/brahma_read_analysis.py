@@ -2444,8 +2444,8 @@ def mode_full(results: list, NOW: str):
             print(f"——— {sym} ${_px16:,.{_fmt16}f} ———")
             print(f"{_dir_icon} {_sig16}｜挂单 ${_elo16:,.{_fmt16}f}~${_ehi16:,.{_fmt16}f}")
             print(f"止损 ${_sl16:,.{_fmt16}f}｜目标 ${_tp16:,.{_fmt16}f} RR={_rr16:.2f}")
-            if _regime16 in ('BEAR_EARLY','BEAR_TREND') and _sig16=='LONG':
-                print(f"⚠️ 逆势抄底 仓位≤5%")
+            if _sig16 in ('LONG','SHORT'):  # [P0-RegimeAbolish 2027-01-01] 体制条件移除
+                print(f"⚠️ 仓位≤5% SL≥1.5×ATR")
         else:
             print(f"\n  → 系统拒绝入场 等待EV转正或结构确认")
 

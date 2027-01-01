@@ -141,10 +141,10 @@ def _is_dead_combo(regime: str, direction: str) -> bool:
     """体制死穴检查（同 auto_executor 铁律）
     注意：CHOP_MID 不在死穴内，由 chop_breakout_detector 单独判断
     """
-    DEAD = {
-        ('BEAR_TREND',   'LONG'),    # 铁律封票1: 熊市做多
-        ('BULL_TREND',   'SHORT'),   # 铁律封票2: 牛市做空
-    }
+    # [P0-RegimeAbolish 2027-01-01 苏摩111] 体制封票已废除
+    # 体制不再封禁方向 方向由P0-PREDICT 5维决定
+    # 原铁律封票(BEAR_TREND:LONG / BULL_TREND:SHORT)已删除
+    DEAD = set()   # 空集 = 不封禁任何方向
     return (regime, direction) in DEAD
 
 def main():
