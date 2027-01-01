@@ -430,7 +430,10 @@ def format_push(strategy: dict, scores: dict) -> str:
     best_act = _best_action(btc_st, eth_st, px_b, px_e, strategy)
     top_risk = _top_risk(btc_st, eth_st, px_b, px_e)
 
+    # [体制废除宪法 2027-01-01] 体制只影响SL倍数 不决定方向
     regime_b = btc_st.get('regime','?'); regime_e = eth_st.get('regime','?')
+    regime_b_label = f'{regime_b}(仅SL参数)'
+    regime_e_label = f'{regime_e}(仅SL参数)'
     fear = int(btc_st.get('fear_greed',50) or 50)
     hurst_b = _sf(btc_st.get('hurst'))
 
@@ -440,7 +443,7 @@ def format_push(strategy: dict, scores: dict) -> str:
     report = f"""🏛️ 苏摩指挥官报告 · {ts}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 BTC ${px_b:,.0f} | ETH ${px_e:,.0f}
-体制 BTC={regime_b} | ETH={regime_e}
+体制(仅SL参数) BTC={regime_b_label} | ETH={regime_e_label}
 fear={fear} | Hurst={hurst_b:.3f}
 
 ━━ BTC 清算地图 ━━

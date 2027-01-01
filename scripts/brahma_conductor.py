@@ -237,23 +237,43 @@ def assess(sym: str, ssot: dict = None) -> dict:
     elif state == 'RANGING':      conf = 10  # 震荡区不可信
     else:                         conf = 40
 
-    # action决策
-    if state == 'RANGING':
-        action = 'WAIT'
-        action_reason = f'ZF震荡区${ntz.get("lo",0):,.0f}~${ntz.get("hi",0):,.0f}，信号全是噪声'
-    elif state == 'BEFORE_DUMP':
-        action = 'SHORT_READY'
-        action_reason = 'LSR危险区+Taker持续弱，崩跌预警中'
-    elif state in ('EXTREME_FEAR', 'BEFORE_PUMP'):
+    # [P0-PREDICT覆盖层 2027-01-01 苏摩111 体制废除宪法]
+    # 体制已废除 action由P0-PREDICT 5维预判信号决定 体制只影响SL倍数
+    _p0_up = 0; _p0_dn = 0
+    _gex_zf = float(ssot.get('gex_zero_flip', zf) or zf)
+    _cvd    = float(ssot.get('cvd_1h', 0) or 0)
+    _tk     = float(ssot.get('taker_ratio_1h', 1) or 1)
+    _stoch  = float(ssot.get('stochrsi_k_1h', 50) or 50)
+    _eql_sw = ssot.get('eql_lo_swept', False)
+    _eql_lo = float(ssot.get('eql_lo', 0) or 0)
+    _eqh_hi = float(ssot.get('eql_hi', 0) or 0)
+    _eqh_sw = ssot.get('eql_hi_swept', False)
+    _kappa  = float(ssot.get('kappa', 0) or 0)
+    if _gex_zf > 0:
+        _d = (px - _gex_zf) / px * 100
+        if _d > 0.3:    _p0_up += 1
+        elif _d < -0.3: _p0_dn += 1
+    if _cvd > 500 and _tk > 1.05:   _p0_up += 1
+    elif _cvd < -300 or _tk < 0.90: _p0_dn += 1
+    if _stoch < 8:    _p0_up += 1
+    elif _stoch > 92: _p0_dn += 1
+    if _eql_sw: _p0_up += 1
+    elif _eql_lo and px > 0 and abs(px - _eql_lo) / px < 0.02: _p0_dn += 1
+    if not _eqh_sw and _eqh_hi and px > 0 and (_eqh_hi - px) / px < 0.04: _p0_dn += 1
+    if _kappa > 0.05:    _p0_dn += 1
+    elif _kappa < -0.03: _p0_up += 1
+    if _p0_up >= 3 and _p0_up > _p0_dn:
         action = 'LONG_READY'
-        action_reason = '物理底部+主力吸筹，等触发条件'
-    elif state == 'TRENDING':
-        action = 'LONG_READY' if px > zf else 'SHORT_READY'
-        action_reason = f'趋势延续，Hurst={hurst:.3f}'
+        action_reason = f'P0-PREDICT UP={_p0_up}/5 预判做多（体制不参与方向）'
+    elif _p0_dn >= 3 and _p0_dn > _p0_up:
+        action = 'SHORT_READY'
+        action_reason = f'P0-PREDICT DN={_p0_dn}/5 预判做空（体制不参与方向）'
+    elif state == 'RANGING':
+        action = 'WAIT'
+        action_reason = f'P0平票(UP={_p0_up} DN={_p0_dn}) + ZF震荡区'
     else:
         action = 'WAIT'
-        action_reason = '中性状态，等待明确信号'
-
+        action_reason = f'P0信号不足3/5(UP={_p0_up} DN={_p0_dn}) 等分化'
     return {
         'sym': sym,
         'ts': time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime()),
