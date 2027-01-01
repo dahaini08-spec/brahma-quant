@@ -177,8 +177,8 @@ def _trigger_list(sym: str, s: dict, state: str) -> list:
                 'sl': f'${ob4h_lo*0.985:{fmt}}',
                 'tp': f'${tp1:{fmt}}',
                 # [P1 RR重算] SSOT TP计算真实RR
-                '_tp_c': float(ssot.get('tp1', tp1) or tp1),
-                'rr': round(abs(float(s.get('tp1',tp1) or tp1)-ob4h_lo)/abs(ob4h_lo-float(s.get('sl',sl_a) or sl_a)), 2) if abs(ob4h_lo-float(s.get('sl',sl_a) or sl_a))>0 else 0,
+                '_tp_c': float(s.get('tp1', tp1) or tp1),
+                'rr': round(abs(float(s.get('tp1',tp1) or tp1)-ob4h_lo)/abs(ob4h_lo-(ob4h_lo*0.985)), 2) if ob4h_lo > 0 else 0,
                 'confirm': 'Taker>1.0 + OI净增',
                 'dist_pct': ob_dist,
             })
