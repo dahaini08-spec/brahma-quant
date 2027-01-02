@@ -818,6 +818,20 @@ def compute_signal(sym: str) -> dict:
         _kelly_pct = 0.0
         if direction not in ['WAIT', '']:
             print(f'[Kelly] {sym} edge={_edge_k:+.3f}≤0 → 不分配仓位')
+    # [P0-KellyFix 2027-01-02 苏摩111] kelly_fraction写入state
+    # 根因: 之前只print不写state 导致D92字段永远缺失
+    try:
+        import json as _jkf
+        from pathlib import Path as _Pkf
+        _kf_path = _Pkf(__file__).parent.parent / 'data' / f'brahma_state_{sym.lower()}.json'
+        if _kf_path.exists():
+            _kf_st = _jkf.loads(_kf_path.read_text())
+            _kf_st['kelly_fraction'] = round(_f_kelly, 4)
+            _kf_st['kelly_pct']      = _kelly_pct
+            _kf_st['mc_prob_up_4h']  = round(_p_win_k, 4)
+            _kf_path.write_text(_jkf.dumps(_kf_st, ensure_ascii=False))
+    except Exception as _ek: pass
+    # [P0-KellyFix END]
 
     # [P2-RegimePenalty 2026-12-23 苏摩111] 体制惩罚系数应用
     # 配合state_refresh P2-RegimeWeight: 逆势方向EV×0.7
