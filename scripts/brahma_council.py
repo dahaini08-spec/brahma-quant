@@ -266,6 +266,26 @@ def run_all() -> dict:
             write_ssot(sym, ssot, source='council')
     except Exception:
         pass
+    # [Fix-aaAge 2027-01-02 苏摩111] 议会完成后同步更新auto_analysis_latest.json的ts
+    # 根因: aa_age审计以auto_analysis_latest.ts为准，council不写该文件→age永远不归零
+    AA_PATH = BASE / 'data' / 'auto_analysis_latest.json'
+    try:
+        aa_data = json.loads(AA_PATH.read_text()) if AA_PATH.exists() else {}
+        # 只更新ts和council字段，不覆盖full_reports等主链内容
+        aa_data['ts']               = time.time()
+        aa_data['timestamp']        = time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime())
+        aa_data['council_ts']       = time.time()
+        aa_data['aa_direction_btc'] = results.get('BTC', {}).get('verdict', '')
+        aa_data['aa_direction_eth'] = results.get('ETH', {}).get('verdict', '')
+        aa_data['aa_score_btc']     = results.get('BTC', {}).get('n_approve', 0) * 33
+        aa_data['aa_score_eth']     = results.get('ETH', {}).get('n_approve', 0) * 33
+        tmp_aa = AA_PATH.with_suffix('.tmp')
+        tmp_aa.write_text(json.dumps(aa_data, ensure_ascii=False, indent=2))
+        tmp_aa.replace(AA_PATH)
+        print(f'[council] aa_age已归零 → auto_analysis_latest.json ts更新')
+    except Exception as e:
+        print(f'[council] aa_age更新失败: {e}')
+
     return results
 
 

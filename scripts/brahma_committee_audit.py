@@ -51,8 +51,8 @@ ALIASES = {
     # btc_dominance → 直接用原字段（不是btc_dom）
     "btc_dominance":   "btc_dominance",
     # aa来自auto_analysis_latest.json
-    "aa_direction":   None,
-    "aa_score":       None,
+    "aa_direction":   "aa_direction_btc",   # council写入的字段
+    "aa_score":       "aa_score_btc",
 }
 
 def get_val(state, aa, field):
