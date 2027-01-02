@@ -56,8 +56,11 @@ ALIASES = {
 }
 
 def get_val(state, aa, field):
-    if ALIASES.get(field) is None and field.startswith("aa_"):
-        return aa.get(field.replace("aa_","")) if aa else None
+    # aa_开头字段：从auto_analysis_latest.json读（不是state）
+    if field.startswith("aa_"):
+        if aa is None: return None
+        real = ALIASES.get(field, field)   # aa_direction→aa_direction_btc
+        return aa.get(real)
     real = ALIASES.get(field, field)
     v = state.get(real) if real else state.get(field)
     return v
@@ -78,7 +81,7 @@ def check_field(state, aa, field):
         return True, v  # 非零数字直接有效
     if isinstance(v, str):
         # 'NONE'是SMC结构的合法值（代表无突破/无逆转）
-        if v in ('NONE','BULL','BEAR','BULL_REVERSAL','BEAR_REVERSAL',
+        if v in ('NONE','BULL','BEAR','BULL_REVERSAL','BEAR_REVERSAL','WAIT',
                  'MILD_BULL','MILD_BEAR','STRONG_BULL','STRONG_BEAR',
                  'TRENDING','BULL_TREND','BEAR_TREND','CHOP',
                  'BEAR_RECOVERY','NORMAL','EXTREME_LONG','EXTREME_SHORT',
