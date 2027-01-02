@@ -251,6 +251,53 @@ except Exception as _ep:
     print(f'[FieldPatch] 跳过: {_ep}')
 # [P0-FieldPatch END]
 
+# [P0-OBStability 2027-01-02 苏摩111] 买墙稳定性追踪+OI转向检测
+try:
+    import json as _jt, time as _tt, requests as _rt
+    from pathlib import Path as _Pt
+    _BASE_T = "https://fapi.binance.com/fapi/v1"
+    _FBAS_T = "https://fapi.binance.com/futures/data"
+    _hist_p = _Pt(__file__).parent.parent / 'data' / 'ob_stability_hist.json'
+    _hist = _jt.loads(_hist_p.read_text()) if _hist_p.exists() else {'BTC':[],'ETH':[]}
+    for _sf in ['BTC','ETH']:
+        _S = _sf+'USDT'
+        _dep = _rt.get(f"{_BASE_T}/depth?symbol={_S}&limit=500",timeout=5).json()
+        _bids = [[float(a),float(b)] for a,b in _dep.get('bids',[])]
+        _asks = [[float(a),float(b)] for a,b in _dep.get('asks',[])]
+        _bw   = sorted(_bids,key=lambda x:-x[0]*x[1])
+        _aw   = sorted(_asks,key=lambda x:-x[0]*x[1])
+        _bid_w1_usd = _bw[0][0]*_bw[0][1]/1e6 if _bw else 0
+        _ask_w1_usd = _aw[0][0]*_aw[0][1]/1e6 if _aw else 0
+        _now = _tt.time()
+        _hist[_sf].append({'ts':_now,'bid_w1':_bid_w1_usd,'ask_w1':_ask_w1_usd})
+        _hist[_sf] = _hist[_sf][-10:]  # 保留最近10次
+        # OI15M连续转向检测
+        _oi_r = _rt.get(f"{_FBAS_T}/openInterestHist?symbol={_S}&period=15m&limit=4",timeout=5).json()
+        _oi_vals = []
+        if _oi_r and len(_oi_r)>=3:
+            for i in range(len(_oi_r)-1):
+                _v0=float(_oi_r[i]['sumOpenInterestValue']); _v1=float(_oi_r[i+1]['sumOpenInterestValue'])
+                _oi_vals.append((_v0-_v1)/(_v1+1)*100)
+        _oi_declining = all(v < 0 for v in _oi_vals[-2:]) if len(_oi_vals)>=2 else False
+        # 买墙稳定性（连续3次>$2M）
+        _recent = _hist[_sf][-3:]
+        _wall_stable = len(_recent)>=3 and all(e['bid_w1']>2.0 for e in _recent)
+        # 写入state
+        _sp = _Pt(__file__).parent.parent / 'data' / f'brahma_state_{_sf.lower()}.json'
+        if _sp.exists():
+            _st = _jt.loads(_sp.read_text())
+            _st['ob_bid_wall_stable'] = _wall_stable
+            _st['oi_15m_declining']   = _oi_declining
+            _st['ob_bid_wall_1_usd']  = round(_bid_w1_usd,3)
+            _st['ob_ask_wall_1_usd']  = round(_ask_w1_usd,3)
+            _sp.write_text(_jt.dumps(_st,ensure_ascii=False))
+        _status = f"wall_stable={_wall_stable}(${_bid_w1_usd:.2f}M) oi_declining={_oi_declining}"
+        print(f'[OBStability] {_sf}: {_status}')
+    _hist_p.write_text(_jt.dumps(_hist,ensure_ascii=False))
+except Exception as _et:
+    print(f'[OBStability] 跳过: {_et}')
+# [P0-OBStability END]
+
 # [P0-AutoCouncil 2027-01-01 苏摩111] AI议会自动刷新
 # 检测aa_age>2H → 自动触发brahma_94d_engine.py
 try:
